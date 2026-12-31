@@ -16,7 +16,7 @@ use tt_core::settings::SwitcherLayout;
 use tt_core::switcher::{Open, RectF, Snapshot};
 use tt_win::window_style::Rect;
 
-use super::fake::{Harness, snapshot};
+use super::fake::{Harness, fake_tabs, snapshot};
 use super::render::{load_fixture_icons, tabs_forty, tabs_three, two_browser_windows_fixture};
 use crate::system::Screen;
 use crate::ui::{SwitcherData, Tokens};
@@ -467,7 +467,22 @@ fn moving_across_the_windows_of_one_app_repaints_the_marker_only() {
 #[test]
 fn the_tooltip_waits_for_the_pointer_to_rest() {
     on_a_thread(|| {
-        let mut desk = Desk::browser(SwitcherLayout::Columns, false);
+        let mut desk = Desk::new(
+            SwitcherLayout::Columns,
+            two_browser_windows_fixture(),
+            false,
+        );
+        desk.wait(120);
+        // only a title that is cut has a tooltip
+        let long = "A title that is far too long for a row of one column ".repeat(4);
+        let titles = [
+            (long.as_str(), true),
+            ("b", false),
+            ("c", false),
+            ("d", false),
+        ];
+        desk.h.deliver_tabs(2, fake_tabs(&titles, false));
+        desk.wait(600);
         let tabs = desk.tabs_of_the_window_in_use();
         let row = tabs[0].rect;
         let x = row.x + row.width * 0.5;
@@ -483,4 +498,51 @@ fn the_tooltip_waits_for_the_pointer_to_rest() {
         desk.wait(FRAME);
         assert_eq!(desk.ink(tabs[3].rect), below);
     });
+}
+
+/// An app of one window has no group to unfold: its tabs lie right under its line, for the
+/// keys and for the pointer, and no tooltip covers them.
+#[test]
+fn an_app_of_one_window_opens_its_tabs_in_the_lists() {
+    for layout in [SwitcherLayout::List, SwitcherLayout::Compact] {
+        on_a_thread(move || {
+            let long = "Research on the cost of coding agents, with many more words ".repeat(3);
+            let windows = snapshot(&[
+                (1, "Editor", "main.rs"),
+                (2, "msedge", &long),
+                (3, "chrome", &long),
+                (4, "Mail", "Inbox"),
+            ]);
+            let mut desk = Desk::new(layout, windows, false);
+            let line = |desk: &Desk, app: usize| {
+                let opening = desk.h.opening();
+                let data = opening.ui.global::<SwitcherData<'_>>();
+                let row = data.get_fold_apps().row_data(app).expect("an app");
+                assert!(row.shown, "{layout:?}");
+                (row.x + row.width * 0.5, row.y, data.get_row_height())
+            };
+            // the window in use before is selected at opening
+            desk.wait(120);
+            assert!(desk.h.deliver_tabs(2, tabs_three()));
+            desk.wait(600);
+            let (_, y, height) = line(&desk, 1);
+            let tabs = desk.tabs();
+            assert_eq!(tabs.len(), 3, "{layout:?}: by the keys");
+            assert!(tabs.iter().all(|t| t.rect.y >= y + height), "{layout:?}");
+            assert!(line(&desk, 2).1 > tabs[2].rect.y, "{layout:?}");
+
+            let (x, y, _) = line(&desk, 2);
+            desk.pointer(x - 8.0, y + 10.0);
+            desk.pointer(x, y + 10.0);
+            desk.wait(200);
+            assert!(desk.h.deliver_tabs(3, tabs_three()));
+            desk.wait(SETTLE);
+            assert_eq!(line(&desk, 2).1, y, "{layout:?}: the pointed line moved");
+            let below = desk.tabs().iter().filter(|t| t.rect.y > y).count();
+            assert_eq!(below, 3, "{layout:?}: by the pointer");
+            let without = desk.frame.clone();
+            desk.wait(700);
+            assert!(same(&desk.frame, &without), "{layout:?}: a tooltip");
+        });
+    }
 }

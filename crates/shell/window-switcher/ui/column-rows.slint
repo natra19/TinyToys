@@ -7,6 +7,8 @@ export component ColumnRow inherits Rectangle {
     in property <ItemView> item;
     callback clicked();
     callback hovered(bool);
+    property <bool> tipped: area.has-hover && self.item.tab-badge == "";
+    changed tipped => { root.hovered(self.tipped); }
 
     property <color> ink: self.item.selected ? Tokens.glass-selected-ink : Tokens.glass-ink;
     // the marker's room is always kept: selecting a row must not move its text
@@ -110,7 +112,6 @@ export component ColumnRow inherits Rectangle {
 
     area := TouchArea {
         clicked => { root.clicked(); }
-        changed has-hover => { root.hovered(self.has-hover); }
     }
 }
 
@@ -118,6 +119,8 @@ export component ColumnTabRow inherits Rectangle {
     in property <TabView> tab;
     callback clicked();
     callback hovered(bool);
+    property <bool> tipped: area.has-hover && title.cut;
+    changed tipped => { root.hovered(self.tipped); }
 
     property <color> ink: self.tab.selected ? Tokens.glass-selected-ink
         : self.tab.active ? Tokens.glass-ink : Tokens.glass-ink2;
@@ -165,7 +168,7 @@ export component ColumnTabRow inherits Rectangle {
                 accessible-role: none;
             }
         }
-        GlassText {
+        title := GlassText {
             horizontal-stretch: 1;
             text: root.tab.title;
             ink: root.ink;
@@ -176,6 +179,5 @@ export component ColumnTabRow inherits Rectangle {
 
     area := TouchArea {
         clicked => { root.clicked(); }
-        changed has-hover => { root.hovered(self.has-hover); }
     }
 }

@@ -2,6 +2,19 @@
 
 use super::*;
 
+/// `List` and `Compact`: the marker is on the line of a folded app. An app of one window has
+/// no line of its own, only that window's row.
+pub(super) fn on_app_line(
+    session: &Session,
+    counts: &[usize],
+    selected: Option<(usize, usize)>,
+    unfolded: &[usize],
+) -> bool {
+    session.on_app_line()
+        || (session.query().is_empty()
+            && selected.is_some_and(|(col, _)| counts[col] >= 2 && !unfolded.contains(&col)))
+}
+
 impl View {
     pub(crate) fn set_pointer_driven(&mut self, pointer: bool) {
         self.pointer_driven = pointer;
@@ -156,9 +169,7 @@ impl View {
                     .iter()
                     .filter_map(|&app_idx| shown.columns.iter().position(|c| c.app == app_idx))
                     .collect();
-                let on_app_line = session.on_app_line()
-                    || (!searching
-                        && sel_pos.is_some_and(|(col, _)| !unfolded_cols.contains(&col)));
+                let on_app_line = on_app_line(session, &counts, sel_pos, &unfolded_cols);
                 self.frame.arrange_folded_with_tabs(
                     &counts,
                     &tab_counts,

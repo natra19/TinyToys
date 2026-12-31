@@ -43,6 +43,7 @@ export component GlassText inherits Rectangle {
     in property <bool> centred;
     in property <color> ink: Tokens.glass-ink;
     out property <length> text-width: label.preferred-width;
+    out property <bool> cut: self.text-width > self.width + 1px;
     label := Text {
         width: parent.width;
         height: parent.height;
@@ -282,7 +283,10 @@ export component PreviewPlate inherits Rectangle {
 export component FoldAppRow inherits Rectangle {
     in property <FoldAppView> app;
     callback clicked();
+    // for the tooltip: a title that is cut, unless its tabs lie right below
     callback hovered(bool);
+    property <bool> tipped: area.has-hover && title.cut && self.app.tab-badge == "";
+    changed tipped => { root.hovered(self.tipped); }
 
     property <length> pad: SwitcherData.dense ? 9px : 12px;
     property <color> ink: self.app.selected ? Tokens.glass-selected-ink : Tokens.glass-ink;
@@ -341,7 +345,7 @@ export component FoldAppRow inherits Rectangle {
                 shadow-pad: SwitcherData.row-shadow-pad;
             }
         }
-        GlassText {
+        title := GlassText {
             horizontal-stretch: 1;
             text: root.app.name;
             ink: root.ink;
@@ -418,7 +422,6 @@ export component FoldAppRow inherits Rectangle {
 
     area := TouchArea {
         clicked => { root.clicked(); }
-        changed has-hover => { root.hovered(self.has-hover); }
     }
 }
 
@@ -426,7 +429,10 @@ export component FoldAppRow inherits Rectangle {
 export component FoldChildRow inherits Rectangle {
     in property <ItemView> item;
     callback clicked();
+    // for the tooltip: a title that is cut, unless its tabs lie right below
     callback hovered(bool);
+    property <bool> tipped: area.has-hover && title.cut && self.item.tab-badge == "";
+    changed tipped => { root.hovered(self.tipped); }
 
     property <color> ink: self.item.selected ? Tokens.glass-selected-ink : Tokens.glass-ink;
 
@@ -456,7 +462,7 @@ export component FoldChildRow inherits Rectangle {
         padding-left: 12px;
         padding-right: 10px;
         spacing: 8px;
-        GlassText {
+        title := GlassText {
             horizontal-stretch: 1;
             text: root.item.title;
             ink: root.ink;
@@ -496,7 +502,6 @@ export component FoldChildRow inherits Rectangle {
 
     area := TouchArea {
         clicked => { root.clicked(); }
-        changed has-hover => { root.hovered(self.has-hover); }
     }
 }
 
@@ -504,7 +509,10 @@ export component FoldChildRow inherits Rectangle {
 export component FoldTabRow inherits Rectangle {
     in property <TabView> tab;
     callback clicked();
+    // for the tooltip: a title that is cut, unless its tabs lie right below
     callback hovered(bool);
+    property <bool> tipped: area.has-hover && title.cut;
+    changed tipped => { root.hovered(self.tipped); }
 
     property <color> ink: self.tab.selected ? Tokens.glass-selected-ink
         : self.tab.active ? Tokens.glass-ink : Tokens.glass-ink2;
@@ -552,7 +560,7 @@ export component FoldTabRow inherits Rectangle {
                 accessible-role: none;
             }
         }
-        GlassText {
+        title := GlassText {
             horizontal-stretch: 1;
             text: root.tab.title;
             ink: root.ink;
@@ -563,6 +571,5 @@ export component FoldTabRow inherits Rectangle {
 
     area := TouchArea {
         clicked => { root.clicked(); }
-        changed has-hover => { root.hovered(self.has-hover); }
     }
 }

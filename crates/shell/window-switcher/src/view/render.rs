@@ -83,9 +83,7 @@ impl View {
                     .iter()
                     .filter_map(|&app_idx| shown.columns.iter().position(|c| c.app == app_idx))
                     .collect();
-                let on_app_line = session.on_app_line()
-                    || (!searching
-                        && sel_pos.is_some_and(|(col, _)| !unfolded_cols.contains(&col)));
+                let on_app_line = open::on_app_line(session, &counts, sel_pos, &unfolded_cols);
                 self.follow_open_tabs(session, &shown, on_app_line);
                 let layout = self.frame.arrange_folded_with_tabs(
                     &counts,
