@@ -1,0 +1,273 @@
+// A note window: frameless, a title strip to drag it by, then the text in one of its two states.
+import { Palette } from "std-widgets.slint";
+import { Tokens, Tool, Icons, Icon, IconButton, NoteColor, NotePaper, FocusTipLayer } from "@tt-ui/widgets.slint";
+import { ReadingView, NoteLine } from "reading.slint";
+import { SourceEditor, Toolbar } from "editing.slint";
+
+export enum NoteState { reading, editing }
+
+component Strip inherits Rectangle {
+    in property <NotePaper> paper;
+    in property <bool> pinned;
+    in property <bool> rolled;
+    in property <bool> not-saved;
+    in property <bool> reveal;
+    in property <string> title;
+    in property <string> progress;
+    callback drag();
+    callback roll();
+    callback pin();
+    callback dismiss();
+    callback color-menu(length);
+    callback more-menu(length);
+
+    property <length> button: 28px;
+    // a button with keyboard focus keeps all of them visible
+    property <bool> shown: self.reveal || pin.has-focus || colour.has-focus || rolling.has-focus
+        || more.has-focus || closing.has-focus;
+
+    height: 32px;
+    background: self.paper.strip;
+
+    TouchArea {
+        property <bool> dragging;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) { self.dragging = false; }
+        }
+        // only a moving pointer starts a drag, so that a double click stays a click
+        moved => {
+            if (self.pressed && !self.dragging && (abs(self.mouse-x - self.pressed-x) > 3px
+                || abs(self.mouse-y - self.pressed-y) > 3px)) {
+                self.dragging = true;
+                root.drag();
+            }
+        }
+        double-clicked => { root.roll(); }
+    }
+
+    pin := IconButton {
+        x: Tokens.space-1;
+        y: (parent.height - self.height) / 2;
+        width: root.button;
+        height: root.button;
+        on-block: true;
+        icon: Icons.pin;
+        label: root.pinned ? "Unpin (Ctrl+Shift+T)" : "Pin on top (Ctrl+Shift+T)";
+        tool: Tool.notes;
+        checkable: true;
+        checked: root.pinned;
+        accessible-id: "note-pin";
+        opacity: root.shown || root.pinned ? 1 : 0;
+        clicked => { root.pin(); }
+    }
+    HorizontalLayout {
+        x: pin.x + pin.width + Tokens.space-1;
+        width: (root.shown ? colour.x : root.width) - self.x - Tokens.space-2;
+        spacing: Tokens.space-2;
+        if root.not-saved: HorizontalLayout {
+            spacing: Tokens.space-1;
+            horizontal-stretch: 0;
+            accessible-role: text;
+            accessible-id: "note-not-saved";
+            accessible-label: "Not saved";
+            VerticalLayout { alignment: center; Icon { source: Icons.warning; size: Tokens.icon-small; tint: Tokens.danger; } }
+            Text { text: "Not saved"; color: Tokens.danger; font-size: Tokens.font-small; vertical-alignment: center; accessible-role: none; }
+        }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.rolled ? root.title : "";
+            color: Tokens.text;
+            font-size: Tokens.font-small;
+            font-weight: Tokens.weight-strong;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: text;
+            accessible-id: "note-title";
+            accessible-label: self.text;
+        }
+        if root.rolled && root.progress != "": Text {
+            text: root.progress;
+            color: Tokens.text2;
+            font-size: Tokens.font-small;
+            vertical-alignment: center;
+            accessible-id: "note-progress";
+        }
+    }
+    colour := IconButton {
+        x: root.width - 4 * root.button - Tokens.space-1;
+        y: (parent.height - self.height) / 2;
+        width: root.button;
+        height: root.button;
+        on-block: true;
+        icon: Icons.color;
+        label: "Colour";
+        tool: Tool.notes;
+        accessible-id: "note-colour";
+        opacity: root.shown ? 1 : 0;
+        clicked => { root.color-menu(self.x); }
+    }
+    rolling := IconButton {
+        x: colour.x + root.button;
+        y: (parent.height - self.height) / 2;
+        width: root.button;
+        height: root.button;
+        on-block: true;
+        icon: root.rolled ? Icons.chevron-down : Icons.chevron-up;
+        label: root.rolled ? "Roll down" : "Roll up";
+        tool: Tool.notes;
+        accessible-id: "note-roll";
+        opacity: root.shown ? 1 : 0;
+        clicked => { root.roll(); }
+    }
+    more := IconButton {
+        x: rolling.x + root.button;
+        y: (parent.height - self.height) / 2;
+        width: root.button;
+        height: root.button;
+        on-block: true;
+        icon: Icons.more-horizontal;
+        label: "More";
+        tool: Tool.notes;
+        accessible-id: "note-more";
+        opacity: root.shown ? 1 : 0;
+        clicked => { root.more-menu(self.x); }
+    }
+    closing := IconButton {
+        x: more.x + root.button;
+        y: (parent.height - self.height) / 2;
+        width: root.button;
+        height: root.button;
+        on-block: true;
+        icon: Icons.dismiss;
+        label: "Close (Ctrl+W)";
+        tool: Tool.notes;
+        accessible-id: "note-close";
+        opacity: root.shown ? 1 : 0;
+        clicked => { root.dismiss(); }
+    }
+}
+
+export component NoteWindowUi inherits Window {
+    in property <NoteColor> note-color;
+    in property <NoteState> state;
+    in property <[NoteLine]> lines;
+    in property <bool> empty;
+    in property <int> text-size: 14;
+    in property <bool> pinned;
+    in property <bool> rolled;
+    in property <bool> not-saved;
+    in property <string> title-text;
+    in property <string> progress;
+    in property <bool> hovered;
+    in property <bool> ctrl;
+    out property <int> anchor: editor.anchor;
+    out property <int> cursor: editor.cursor;
+    in-out property <string> source <=> editor.text;
+
+    callback edit-line(int);
+    callback edit-end();
+    callback toggle(int);
+    callback link(string);
+    callback edited();
+    /// (event, typed in the editor); true when used up.
+    callback key(KeyEvent, bool) -> bool;
+    callback drag();
+    callback roll();
+    callback pin();
+    callback dismiss();
+    callback color-menu(length);
+    callback more-menu(length);
+    callback format(int);
+    callback more-format(length, int);
+
+    public function select(from: int, to: int) { editor.select(from, to); }
+    public function focus-editor() { editor.take-focus(); }
+    public function focus-reading() { keys.focus(); }
+
+    property <NotePaper> note-paper: Tokens.note(self.note-color);
+    property <length> size: self.text-size * 1px;
+    property <bool> is-dark: Tokens.dark;
+
+    changed is-dark => { Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light; }
+    init => { Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light; }
+
+    title: "Note";
+    no-frame: true;
+    always-on-top: self.pinned;
+    resize-border-width: 5px;
+    background: self.note-paper.paper;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+    min-width: 180px;
+    min-height: self.rolled ? 32px : 120px;
+    max-height: self.rolled ? 32px : 100000px;
+    preferred-width: 280px;
+    preferred-height: 240px;
+    forward-focus: keys;
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            root.key(event, false) ? EventResult.accept : EventResult.reject
+        }
+
+        strip := Strip {
+            y: 0;
+            width: parent.width;
+            paper: root.note-paper;
+            pinned: root.pinned;
+            rolled: root.rolled;
+            not-saved: root.not-saved;
+            reveal: root.hovered;
+            title: root.title-text;
+            progress: root.progress;
+            drag => { root.drag(); }
+            roll => { root.roll(); }
+            pin => { root.pin(); }
+            dismiss => { root.dismiss(); }
+            color-menu(x) => { root.color-menu(x); }
+            more-menu(x) => { root.more-menu(x); }
+        }
+        ReadingView {
+            y: strip.height + Tokens.space-2;
+            width: parent.width;
+            height: max(0px, parent.height - self.y - Tokens.space-2);
+            visible: root.state == NoteState.reading && !root.rolled;
+            lines: root.lines;
+            empty: root.empty;
+            size: root.size;
+            ctrl: root.ctrl;
+            accessible-role: groupbox;
+            accessible-id: "note-reading";
+            accessible-label: "Note";
+            edit(at) => { root.edit-line(at); }
+            edit-end => { root.edit-end(); }
+            toggle(at) => { root.toggle(at); }
+            link(url) => { root.link(url); }
+        }
+        editor := SourceEditor {
+            y: strip.height + Tokens.space-2;
+            width: parent.width;
+            height: max(0px, parent.height - self.y - toolbar.height - Tokens.space-1);
+            visible: root.state == NoteState.editing && !root.rolled;
+            size: root.size;
+            edited => { root.edited(); }
+            key(event) => { root.key(event, true) }
+        }
+        toolbar := Toolbar {
+            y: parent.height - self.height;
+            width: parent.width;
+            visible: root.state == NoteState.editing && !root.rolled;
+            paper: root.note-paper;
+            format(at) => { root.format(at); }
+            more(x, shown) => { root.more-format(x, shown); }
+        }
+    }
+    // a line around the paper: the window has no frame of its own
+    Rectangle {
+        border-width: Tokens.hairline;
+        border-color: root.note-paper.strip;
+        border-radius: Tokens.radius-window;
+    }
+    FocusTipLayer {}
+}

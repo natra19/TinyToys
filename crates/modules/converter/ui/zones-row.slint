@@ -1,0 +1,270 @@
+// One place: its label block, row actions and hour grid.
+import { Tokens, Tool, Icons, Icon, Pressable } from "@tt-ui/widgets.slint";
+import { ZonesData, ZoneRow, ZoneCommand } from "zones-data.slint";
+import { ZoneDim } from "zones-dim.slint";
+
+component Tip inherits Rectangle {
+    in property <string> text;
+    background: Tokens.raised;
+    border-color: Tokens.control-border;
+    border-width: Tokens.hairline;
+    border-radius: Tokens.radius-small;
+    HorizontalLayout {
+        padding: Tokens.space-1;
+        padding-left: Tokens.space-2;
+        padding-right: Tokens.space-2;
+        Text { text: root.text; color: Tokens.text; font-size: Tokens.font-small; }
+    }
+}
+
+// a row action: not a Tab stop, the keys do the same
+component Action inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <string> tip;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    width: ZoneDim.action-width;
+    height: ZoneDim.action-height;
+    border-radius: ZoneDim.action-radius;
+    // high contrast has no fills, so it keeps an outline
+    border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+    border-color: Tokens.text;
+    background: area.has-hover && root.enabled && !ZonesData.covered ? Tokens.hover : Tokens.off;
+    // the specification dims a disabled action instead of giving it its own colours
+    opacity: root.enabled ? 1 : 0.4;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-description: root.tip;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.icon;
+        size: Tokens.icon-small;
+        tint: Tokens.text;
+    }
+    area := TouchArea {
+        clicked => { if (root.enabled) { root.clicked(); } }
+    }
+    if !ZonesData.covered: Tooltip { Tip { text: root.tip; } }
+}
+
+component Label inherits Text {
+    accessible-role: none;
+    overflow: elide;
+    vertical-alignment: center;
+}
+
+export component PlaceRow inherits Rectangle {
+    in property <ZoneRow> data;
+    in property <int> index;
+    in property <int> count;
+    in property <length> label-width;
+    in property <length> cell-width;
+    in property <bool> narrow;
+    // two or three letters for a weekday
+    in property <bool> short-days;
+    in property <bool> focus-ring;
+    // the pointer was used on this row: the list takes the keyboard without a ring
+    callback touched();
+
+    property <bool> current: self.index == ZonesData.selected;
+    property <bool> actions: self.current || (area.has-hover && !ZonesData.covered);
+    property <length> top: min((self.height - ZoneDim.content-height) / 2,
+        self.height - ZoneDim.content-height - ZoneDim.actions-room);
+
+    function act(command: ZoneCommand) {
+        root.touched();
+        ZonesData.row-command(root.index, command);
+    }
+    function pick(x: length) {
+        ZonesData.pick(root.index, clamp(floor(x / root.cell-width), 0, ZonesData.columns - 1));
+    }
+
+    accessible-role: list-item;
+    accessible-id: "place-" + self.index;
+    accessible-label: self.data.spoken;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.current;
+    accessible-item-index: self.index;
+    accessible-action-default => { ZonesData.select(self.index); }
+
+    // the selected row is raised with an outline; the hovered one is raised
+    Rectangle {
+        x: Tokens.stroke;
+        y: Tokens.stroke;
+        width: parent.width - 2 * self.x;
+        height: parent.height - 2 * self.y;
+        border-radius: Tokens.radius-item;
+        border-width: root.current ? Tokens.stroke : 0px;
+        border-color: Tokens.tool(Tool.converter).mid;
+        background: root.current || (area.has-hover && !ZonesData.covered) ? Tokens.raised : transparent;
+    }
+    area := TouchArea {
+        clicked => {
+            root.touched();
+            ZonesData.select(root.index);
+        }
+
+        HorizontalLayout {
+            x: ZoneDim.label-padding;
+            y: root.top;
+            width: root.label-width - ZoneDim.label-padding - Tokens.space-1;
+            height: ZoneDim.content-height;
+            spacing: Tokens.space-1;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    height: ZoneDim.name-line;
+                    spacing: Tokens.space-1;
+                    if root.data.home: VerticalLayout {
+                        alignment: center;
+                        Icon { source: Icons.home; size: Tokens.icon-small; tint: Tokens.tool(Tool.converter).mid; }
+                    }
+                    Label {
+                        text: root.data.name;
+                        color: Tokens.text;
+                        font-weight: Tokens.weight-strong;
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        max-width: self.preferred-width;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        Icon {
+                            source: root.data.daytime ? Icons.weather-sunny : Icons.weather-moon;
+                            size: Tokens.icon-small;
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Label {
+                    height: ZoneDim.meta-line;
+                    text: root.data.meta;
+                    color: Tokens.text2;
+                    font-size: Tokens.font-small;
+                    min-width: 0px;
+                }
+            }
+            Label {
+                text: root.data.time;
+                color: Tokens.text;
+                overflow: clip;
+                font-family: ZoneDim.display-font;
+                font-size: root.narrow ? ZoneDim.time-narrow : ZoneDim.time-wide;
+                font-weight: Tokens.weight-strong;
+                letter-spacing: ZoneDim.time-tracking;
+                horizontal-alignment: right;
+            }
+        }
+
+        if root.actions: HorizontalLayout {
+            x: ZoneDim.label-padding;
+            y: root.top + ZoneDim.content-height + Tokens.stroke;
+            width: self.preferred-width;
+            height: ZoneDim.action-height;
+            spacing: Tokens.space-1;
+            Action {
+                icon: Icons.arrow-up;
+                label: "Move up " + root.data.name;
+                tip: "Move up (Alt+Up)";
+                enabled: root.index > 0;
+                accessible-id: "place-" + root.index + "-up";
+                clicked => { root.act(ZoneCommand.move-up); }
+            }
+            Action {
+                icon: Icons.arrow-down;
+                label: "Move down " + root.data.name;
+                tip: "Move down (Alt+Down)";
+                enabled: root.index < root.count - 1;
+                accessible-id: "place-" + root.index + "-down";
+                clicked => { root.act(ZoneCommand.move-down); }
+            }
+            Action {
+                icon: Icons.home;
+                label: "Set as home " + root.data.name;
+                tip: "Set as home (H)";
+                enabled: !root.data.home;
+                accessible-id: "place-" + root.index + "-home";
+                clicked => { root.act(ZoneCommand.set-home); }
+            }
+            Action {
+                icon: Icons.delete;
+                label: "Remove " + root.data.name;
+                tip: "Remove (Delete)";
+                enabled: !root.data.home;
+                accessible-id: "place-" + root.index + "-remove";
+                clicked => { root.act(ZoneCommand.remove); }
+            }
+        }
+
+        // the hour grid: hidden from accessibility, the overlap sentence carries its meaning
+        hours := Rectangle {
+            x: root.label-width;
+            y: root.top;
+            width: root.cell-width * ZonesData.columns;
+            height: ZoneDim.content-height;
+
+            for group in root.data.groups: Rectangle {
+                x: group.start * root.cell-width + ZoneDim.group-gap / 2;
+                width: group.length * root.cell-width - ZoneDim.group-gap;
+                height: parent.height;
+                border-radius: Tokens.radius-item;
+                // high contrast has no warm fill: an outline tells awake from night
+                border-width: Tokens.high-contrast && group.state == 1 ? Tokens.hairline : 0px;
+                border-color: Tokens.text;
+                background: group.state == 0 ? Tokens.zone-work : group.state == 1 ? Tokens.zone-awake : Tokens.zone-night;
+            }
+            for group in root.data.groups: Rectangle {
+                x: group.start * root.cell-width;
+                y: parent.height + ZoneDim.weekend-gap;
+                width: group.weekend ? group.length * root.cell-width : 0px;
+                height: Tokens.stroke;
+                if group.weekend: Image {
+                    width: 100%;
+                    height: 100%;
+                    source: @image-url("dot.svg");
+                    horizontal-tiling: repeat;
+                    horizontal-alignment: left;
+                    colorize: Tokens.control-border;
+                    accessible-role: none;
+                }
+            }
+            for cell[column] in root.data.cells: Text {
+                property <bool> at: column == ZonesData.column;
+                x: column * root.cell-width;
+                width: root.cell-width;
+                height: parent.height;
+                text: root.short-days ? cell.narrow : cell.label;
+                // `text2` is too faint on the night colour of the light theme
+                color: cell.working || cell.midnight || self.at || !Tokens.dark ? Tokens.text : Tokens.text2;
+                font-size: Tokens.font-small;
+                font-weight: cell.working || cell.midnight || self.at ? Tokens.weight-strong : Tokens.weight-normal;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            grid := TouchArea {
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                        root.touched();
+                        root.pick(self.mouse-x);
+                    }
+                }
+                moved => { if (self.pressed) { root.pick(self.mouse-x); } }
+            }
+        }
+    }
+    // keyboard focus: a second ring outside the outline, in the text colour
+    if root.focus-ring && root.current: Rectangle {
+        border-width: Tokens.stroke;
+        border-color: Tokens.text;
+        border-radius: Tokens.radius-block;
+    }
+    if !ZonesData.covered: Tooltip { Tip { text: root.data.tooltip; } }
+}

@@ -1,0 +1,144 @@
+// The Timeline tab of the response: per exchange a waterfall on a common time axis, then the
+// events in order.
+import { Tokens } from "@tt-ui/widgets.slint";
+import { ScrollArea } from "@tt-ui/widgets/scroll.slint";
+import { Hint } from "common.slint";
+
+// `step`: name lookup, connect, TLS, sending, waiting, download; `start` and `length` are
+// parts of the whole time
+export struct TimelineBar { name: string, step: int, start: float, length: float, time: string, failed: bool }
+export struct TimelineRow { label: string, method: string, url: string, status: string, total: string, reused: bool, failed: bool, bars: [TimelineBar] }
+export struct TimelineEvent { time: string, text: string, failed: bool }
+
+export global TimelineData {
+    // a Send of this tab has recorded something
+    in property <bool> available;
+    in property <[TimelineRow]> rows;
+    in property <[TimelineEvent]> events;
+    in property <string> total;
+}
+
+component Figure inherits Text {
+    color: Tokens.text;
+    font-size: Tokens.font-small;
+    horizontal-alignment: right;
+    vertical-alignment: center;
+}
+
+component Phase inherits HorizontalLayout {
+    in property <TimelineBar> bar;
+    height: 20px;
+    spacing: Tokens.space-2;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.bar.name + " " + root.bar.time + (root.bar.failed ? ", failed" : "");
+    pure function hue(step: int) -> color {
+        if (Tokens.high-contrast) { return Tokens.text; }
+        return step == 0 ? Tokens.converter.mid
+            : step == 1 ? Tokens.awake.mid
+            : step == 2 ? Tokens.notes.mid
+            : step == 3 ? Tokens.color-picker.mid
+            : step == 4 ? Tokens.copy.mid
+            : Tokens.compare.mid;
+    }
+    Text {
+        width: 92px;
+        text: root.bar.name;
+        color: root.bar.failed ? Tokens.danger : Tokens.text2;
+        font-size: Tokens.font-small;
+        font-weight: root.bar.failed ? Tokens.weight-strong : 400;
+        vertical-alignment: center;
+    }
+    track := Rectangle {
+        horizontal-stretch: 1;
+        preferred-width: 0px;
+        min-width: 40px;
+        Rectangle { height: Tokens.hairline; y: (parent.height - self.height) / 2; background: Tokens.line; }
+        Rectangle {
+            x: min(parent.width - self.width, parent.width * root.bar.start);
+            y: (parent.height - self.height) / 2;
+            width: max(3px, parent.width * root.bar.length);
+            height: 10px;
+            border-radius: 2px;
+            background: root.bar.failed ? Tokens.danger : root.hue(root.bar.step);
+        }
+    }
+    Figure { width: 88px; text: root.bar.failed ? "failed " + root.bar.time : root.bar.time; color: root.bar.failed ? Tokens.danger : Tokens.text; }
+}
+
+export component TimelinePage inherits ScrollArea {
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Timeline";
+    accessible-id: "http-timeline";
+    VerticalLayout {
+        padding-right: Tokens.space-3;
+        spacing: Tokens.space-3;
+        alignment: start;
+        for row in TimelineData.rows: VerticalLayout {
+            spacing: 2px;
+            HorizontalLayout {
+                height: 24px;
+                spacing: Tokens.space-2;
+                accessible-role: AccessibleRole.text;
+                accessible-label: row.label + " " + row.method + " " + row.url + " " + row.status + " " + row.total;
+                Text {
+                    text: row.status;
+                    color: row.failed ? Tokens.danger : Tokens.text;
+                    font-weight: Tokens.weight-strong;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: row.method;
+                    color: Tokens.text;
+                    font-weight: Tokens.weight-strong;
+                    vertical-alignment: center;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    preferred-width: 0px;
+                    min-width: 40px;
+                    text: row.url;
+                    color: Tokens.text;
+                    font-family: Tokens.mono-font;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if row.label != "": Hint { text: row.label; vertical-alignment: center; }
+                if row.reused: Hint { text: "Connection reused"; vertical-alignment: center; }
+                Figure { text: row.total; font-weight: Tokens.weight-strong; }
+            }
+            for bar in row.bars: Phase { bar: bar; }
+        }
+        if TimelineData.rows.length > 0: HorizontalLayout {
+            height: 18px;
+            spacing: Tokens.space-2;
+            Rectangle { width: 92px; }
+            Rectangle {
+                horizontal-stretch: 1;
+                Rectangle { y: 0; height: Tokens.hairline; background: Tokens.control-border; }
+                Hint { x: 0; y: 2px; width: 60px; text: "0"; }
+                Hint { x: parent.width - self.width; y: 2px; width: 90px; horizontal-alignment: right; text: TimelineData.total; }
+            }
+            Rectangle { width: 88px; }
+        }
+        Text { text: "Events"; color: Tokens.text; font-weight: Tokens.weight-strong; }
+        VerticalLayout {
+            spacing: 2px;
+            for event in TimelineData.events: HorizontalLayout {
+                spacing: Tokens.space-3;
+                accessible-role: AccessibleRole.text;
+                accessible-label: event.time + " " + event.text;
+                Figure { width: 64px; text: event.time; color: Tokens.text2; vertical-alignment: top; }
+                Text {
+                    horizontal-stretch: 1;
+                    preferred-width: 0px;
+                    min-width: 40px;
+                    text: event.text;
+                    color: event.failed ? Tokens.danger : Tokens.text;
+                    font-size: Tokens.font-small;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,101 @@
+// Name, value and secret of variables: an environment, `Globals`, a collection or a folder. The
+// last row is the empty new one.
+import { ListView } from "std-widgets.slint";
+import { Tokens, Tool, Icons, Checkbox, IconButton } from "@tt-ui/widgets.slint";
+import { HttpData, EnvRow } from "data.slint";
+import { Field } from "field.slint";
+import { Hint } from "common.slint";
+
+export component VariableTable inherits VerticalLayout {
+    in property <[EnvRow]> rows;
+    // of the cell keys and the actions: env or set
+    in property <string> prefix;
+    spacing: Tokens.space-2;
+    // the sentence about secrets stays right under the last row
+    alignment: start;
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            height: 20px;
+            Hint { width: 150px; text: "Name"; }
+            Hint { width: 54px; text: "Secret"; horizontal-alignment: center; }
+            Hint { horizontal-stretch: 1; text: "Value"; }
+            Rectangle { width: 2 * Tokens.control-height + Tokens.space-2; }
+        }
+        ListView {
+            preferred-height: root.rows.length * (Tokens.control-height + 4px);
+            min-height: min(2, root.rows.length) * (Tokens.control-height + 4px);
+            for row[index] in root.rows: Rectangle {
+                height: Tokens.control-height + 4px;
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    padding-bottom: 4px;
+                    Field {
+                        width: 150px;
+                        key: root.prefix + ":" + index + ":name";
+                        label: "Name " + (index + 1);
+                        placeholder: row.blank ? "Add variable" : "";
+                        value: row.name;
+                        // the caret of a new environment is in its first, empty row
+                        property <bool> wanted: HttpData.env-focus && root.prefix == "env" && index == 0;
+                        function take() {
+                            if (self.wanted) { self.focus-all(); HttpData.env-focus = false; }
+                        }
+                        changed wanted => { self.take(); }
+                        init => { self.take(); }
+                    }
+                    Rectangle {
+                        width: 54px;
+                        // the whole 32 px square takes the click, not the 18 px mark alone
+                        TouchArea {
+                            width: 32px;
+                            height: 32px;
+                            clicked => { HttpData.act(root.prefix + "-toggle", index); }
+                        }
+                        Checkbox {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            label: row.blank ? "Secret, new variable" : "Secret " + row.name;
+                            tool: Tool.http;
+                            checked: row.secret;
+                            toggled => { HttpData.act(root.prefix + "-toggle", index); }
+                        }
+                    }
+                    Field {
+                        horizontal-stretch: 1;
+                        key: root.prefix + ":" + index + ":value";
+                        label: "Value " + (index + 1);
+                        placeholder: row.no-value ? "No value on this PC" : row.blank ? "Value" : "";
+                        secret: row.secret;
+                        revealed: row.revealed;
+                        value: row.value;
+                    }
+                    Rectangle {
+                        width: Tokens.control-height;
+                        if row.secret && !row.blank: IconButton {
+                            x: 0;
+                            y: (parent.height - self.height) / 2;
+                            icon: row.revealed ? Icons.eye-off : Icons.eye;
+                            label: row.revealed ? "Hide value" : "Show value";
+                            tool: Tool.http;
+                            clicked => { HttpData.act(root.prefix + "-reveal", index); }
+                        }
+                    }
+                    Rectangle {
+                        width: Tokens.control-height;
+                        if !row.blank: IconButton {
+                            x: 0;
+                            y: (parent.height - self.height) / 2;
+                            icon: Icons.dismiss;
+                            label: "Remove variable";
+                            tool: Tool.http;
+                            clicked => { HttpData.act(root.prefix + "-remove", index); }
+                        }
+                    }
+                }
+            }
+        }
+    Hint {
+        text: "For a token or password, select Secret before entering its value.";
+        wrap: word-wrap;
+    }
+}

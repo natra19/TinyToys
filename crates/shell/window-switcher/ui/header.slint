@@ -1,0 +1,93 @@
+// The search line, the hint and the failure message.
+import { Tokens } from "@tt-ui/widgets.slint";
+import { GlassSearch, GlassRule } from "@tt-ui/widgets/glass.slint";
+import { SwitcherData } from "data.slint";
+import { GlassText, Metrics } from "parts.slint";
+
+export component Header inherits Rectangle {
+    public function focus-input() {
+        search.take-focus();
+    }
+
+    height: Metrics.header;
+    property <length> inner: self.width - 2 * Metrics.header-side;
+    // the field gives way down to this, then the hint is cut
+    property <length> hint-width: min(max(hint.text-width, alert.text-width),
+        self.inner - Metrics.search-least - Metrics.header-gap);
+
+    search := GlassSearch {
+        x: Metrics.header-side;
+        y: (parent.height - self.height) / 2;
+        width: parent.inner - parent.hint-width - Metrics.header-gap;
+        placeholder: "Type to search";
+        label: "Search windows";
+        id: "sw-search";
+        text <=> SwitcherData.query;
+        text-size: SwitcherData.searching ? 24px : 20px;
+        icon-size: Metrics.search-icon;
+        gap: Metrics.search-gap;
+        icon-color: SwitcherData.searching ? Tokens.glass-accent : Tokens.glass-ink;
+        edited(text) => { SwitcherData.query-edited(text); }
+    }
+    // until search mode, a click on the field is what starts it
+    if !SwitcherData.searching: TouchArea {
+        x: search.x;
+        y: search.y;
+        width: search.width;
+        height: search.height;
+        clicked => { SwitcherData.search-clicked(); }
+    }
+
+    hint := GlassText {
+        x: parent.width - Metrics.header-side - self.width;
+        y: (parent.height - self.height - (alert.visible ? alert.height : 0px)) / 2;
+        width: parent.hint-width;
+        height: Metrics.line;
+        text: SwitcherData.hint;
+        ink: Tokens.glass-ink2;
+        font-size: SwitcherData.single ? Tokens.font-small : Metrics.font-hint;
+        to-right: true;
+    }
+    Rectangle {
+        x: hint.x;
+        y: hint.y;
+        width: hint.width;
+        height: hint.height;
+        accessible-role: text;
+        accessible-label: SwitcherData.hint;
+        accessible-id: "sw-hint";
+    }
+    alert := Rectangle {
+        x: parent.width - Metrics.header-side - self.width;
+        y: hint.y + hint.height;
+        width: parent.hint-width;
+        height: Metrics.line;
+        visible: SwitcherData.message != "";
+        property <length> text-width: self.visible ? min(message.text-width, Metrics.message-width) : 0px;
+        accessible-role: groupbox;
+        accessible-label: SwitcherData.message;
+        accessible-live-region: assertive;
+        accessible-id: self.visible ? "sw-message" : "";
+        message := GlassText {
+            width: parent.width;
+            height: parent.height;
+            text: SwitcherData.message;
+            font-size: Metrics.font-hint;
+            strong: true;
+            to-right: true;
+        }
+    }
+
+    if SwitcherData.searching: GlassRule {
+        x: Metrics.header-side;
+        y: parent.height - self.height;
+        width: parent.inner;
+    }
+    if !SwitcherData.searching: Rectangle {
+        x: Metrics.header-side;
+        y: parent.height - self.height;
+        width: parent.inner;
+        height: Tokens.hairline;
+        background: Tokens.glass-line;
+    }
+}

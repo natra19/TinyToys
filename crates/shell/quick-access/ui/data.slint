@@ -1,0 +1,248 @@
+// What Rust shows in the popup, and what the popup asks of it.
+import { Tokens, Tool, ToolColors } from "@tt-ui/widgets.slint";
+
+/// The hue of a folder or tool; `neutral` is grey.
+export enum Hue { neutral, blue, rose, green, sand, lilac, teal, olive, plum }
+
+/// Where a tile or line is: on the board, in the open folder, or in a list.
+export enum Place { board, folder, list }
+
+/// A tile of the board or of the open folder.
+export struct TileData {
+    x: length, y: length, w: length, h: length,
+    name: string,
+    id: string,
+    accessible: string,
+    icon: image,
+    /// The contact shadow under the icon.
+    shadow: image,
+    /// The icon is one of ours and takes the ink colour; a shell icon keeps its colours.
+    colorize: bool,
+    badge: string,
+    warn: bool,
+    dim: bool,
+    running: bool,
+    selected: bool,
+    /// Being dragged.
+    lifted: bool,
+    /// A folder: a plate with up to four small icons.
+    folder: bool,
+    hue: Hue,
+    mini-a: image, mini-b: image, mini-c: image, mini-d: image,
+    /// How many small icons there are, and which of them are ours.
+    minis: int,
+    ink-a: bool, ink-b: bool, ink-c: bool, ink-d: bool,
+    order: int,
+}
+
+/// A line of All apps, Recent or the search results.
+export struct RowData {
+    heading: bool,
+    /// The heading of a letter, in the accent colour.
+    letter: bool,
+    name: string,
+    detail: string,
+    time: string,
+    icon: image,
+    colorize: bool,
+    running: bool,
+    selected: bool,
+    pinned: bool,
+    id: string,
+    accessible: string,
+    pin-id: string,
+    pin-label: string,
+    badge: string,
+}
+
+export struct LetterData { letter: string, enabled: bool }
+
+/// A line of a menu.
+export struct MenuLine { label: string, id: string, enabled: bool, checked: bool, hue: Hue, swatch: bool }
+
+export struct MenuData {
+    shown: bool,
+    x: length, y: length, h: length,
+    selected: int,
+}
+
+/// The folder that is open over the board.
+export struct FolderData {
+    /// Kept while a member is dragged out of it, so that the drag goes on.
+    there: bool,
+    shown: bool,
+    x: length, y: length, w: length, h: length,
+    name: string,
+    count: int,
+    hue: Hue,
+    content: length,
+    group: int,
+}
+
+/// What a drag shows.
+export struct DragData {
+    active: bool,
+    icon: image,
+    colorize: bool,
+    x: length, y: length,
+    /// The insertion line.
+    line: bool, line-x: length, line-y: length, line-h: length,
+    /// The rim and plus of grouping or adding.
+    rim: bool, rim-x: length, rim-y: length, rim-w: length, rim-h: length,
+    /// The pointer is on the Pinned tab, which takes it.
+    on-pinned: bool,
+}
+
+/// The box a folder or pin is renamed in, placed on the popup.
+export struct NameData { shown: bool, x: length, y: length, w: length }
+
+export struct WindowRow { title: string, minimized: bool }
+
+export struct CardData {
+    shown: bool,
+    title: string,
+    body: string,
+    primary: string,
+    remove: string,
+    windows: [WindowRow],
+    /// The app's icon, in front of each window title.
+    icon: image,
+    colorize: bool,
+}
+
+/// One entry of the TinyToys rail.
+export struct RailData {
+    id: string,
+    name: string,
+    icon: image,
+    selected: bool,
+    /// The filter matches it, or it does not while something is typed.
+    marked: bool,
+    dimmed: bool,
+}
+
+export global Qa {
+    in property <length> width: 824px;
+    in property <length> height: 600px;
+    in property <bool> rail-shown: true;
+    in property <[RailData]> rail;
+    /// The selection is in the rail, which then stays open.
+    in property <bool> rail-selected;
+    /// The tiles rise once this is set.
+    in property <bool> opened;
+    /// Off with the Windows "Animation effects" setting.
+    in property <bool> motion: true;
+    in property <float> scale: 1.0;
+
+    /// 0 Pinned, 1 All apps, 2 Recent.
+    in property <int> view;
+    /// Something is typed: the list of results replaces the view.
+    in property <bool> searching;
+    /// The board of tiles shows, not a list.
+    in property <bool> tiled: true;
+
+    in property <[TileData]> tiles;
+    in property <[TileData]> members;
+    in property <FolderData> folder;
+    in property <length> board-height;
+    in property <length> board-x: 20px;
+    in property <length> board-y: 127px;
+    in property <length> tile-icon: 40px;
+    in property <length> shadow-pad: 6px;
+    in property <length> tile-icon-y: 14px;
+    in property <length> tile-dash-y: 57px;
+    in property <length> tile-text-y: 64px;
+    in-out property <length> scroll;
+    in-out property <length> folder-scroll;
+    /// The one highlight that slides.
+    in property <bool> mark-shown;
+    in property <length> mark-x;
+    in property <length> mark-y;
+    in property <length> mark-w;
+    in property <length> mark-h;
+    /// The item whose icon pulses as it opens.
+    in property <string> pulse-id;
+
+    in property <[RowData]> rows;
+    in property <[LetterData]> letters;
+    in-out property <length> list-scroll;
+
+    in property <string> hint;
+    /// Beside the views: what just happened, or what a drag would do.
+    in property <string> status;
+    in property <bool> undo-shown;
+    /// The number of apps in All apps.
+    in property <string> count;
+    /// Recent has something to clear, or is on.
+    in property <bool> recent-on;
+    in property <bool> recent-clear;
+    /// Why the layout cannot be changed, or empty.
+    in property <string> edit-blocked;
+    /// In place of the board or list.
+    in property <string> empty-title;
+    in property <string> empty-body;
+    /// Offer Add apps and Import from Start under the text.
+    in property <bool> empty-invite;
+    /// Offer to try again, or to turn Recent on.
+    in property <string> empty-action;
+    in property <string> error;
+    in property <bool> error-dismissable;
+    in property <CardData> card;
+    in property <MenuData> menu;
+    in property <[MenuLine]> menu-lines;
+    in property <DragData> drag;
+    in property <NameData> name;
+    in-out property <string> name-text;
+
+    callback filter-edited(string);
+    /// Before anything else sees a key: text, Ctrl, Alt, Shift.
+    callback shortcut(string, bool, bool, bool) -> bool;
+    callback filter-key(string, bool) -> bool;
+    callback board-key(string, bool) -> bool;
+    /// Keys nothing else used: the text, Ctrl, and Alt or Win.
+    callback key(string, bool, bool) -> bool;
+    callback clicked(Place, int, bool);
+    callback pin-clicked(int);
+    /// Right click: what, and where on the popup.
+    callback context(Place, int, length, length);
+    callback drag-move(Place, int, length, length);
+    callback drag-end(bool);
+    callback view-chosen(int);
+    callback letter-clicked(int);
+    callback add-menu();
+    callback more-menu();
+    callback folder-menu();
+    callback folder-add();
+    callback folder-rename();
+    callback folder-close();
+    callback menu-chosen(int);
+    callback menu-close();
+    callback named();
+    callback name-cancel();
+    callback recent-clear-clicked();
+    callback recent-turn-off();
+    callback empty-clicked();
+    callback settings-clicked();
+    callback invite-clicked();
+    callback import-clicked();
+    callback rail-clicked(int);
+    callback card-cancel();
+    callback card-primary();
+    callback card-remove();
+    callback card-window(int);
+    callback dismiss-error();
+    callback undo();
+
+    public pure function colors(hue: Hue) -> ToolColors {
+        if (Tokens.high-contrast) { return Tokens.tool(Tool.app); }
+        return hue == Hue.blue ? Tokens.tool(Tool.copy)
+            : hue == Hue.rose ? Tokens.tool(Tool.pin)
+            : hue == Hue.green ? Tokens.tool(Tool.color)
+            : hue == Hue.sand ? Tokens.tool(Tool.awake)
+            : hue == Hue.lilac ? Tokens.tool(Tool.notes)
+            : hue == Hue.teal ? Tokens.tool(Tool.converter)
+            : hue == Hue.olive ? Tokens.tool(Tool.compare)
+            : hue == Hue.plum ? Tokens.tool(Tool.performance)
+            : Tokens.neutral;
+    }
+}

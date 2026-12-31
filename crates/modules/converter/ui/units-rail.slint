@@ -1,0 +1,130 @@
+// The category rail: one Tab stop, arrows change the category.
+import { Tokens, Tool, Icons, Icon, Focusable, FocusRing, FocusTip } from "@tt-ui/widgets.slint";
+import { TipBox } from "@tt-ui/widgets/base.slint";
+import { Dim } from "parts.slint";
+
+export component CategoryRail inherits Focusable {
+    in property <[string]> names;
+    in property <int> current;
+    /// Icons only, with the names as tooltips.
+    in property <bool> compact;
+    callback requested(int);
+
+    // in the order of the categories
+    property <[image]> icons: [
+        Icons.ruler, Icons.scales, Icons.temperature, Icons.drop, Icons.square, Icons.top-speed,
+        Icons.timer, Icons.database, Icons.arrow-download, Icons.gas-pump, Icons.flash,
+        Icons.plug-connected, Icons.gauge, Icons.gauge,
+    ];
+    property <length> edge: self.compact ? Tokens.space-1 + Tokens.stroke : Tokens.space-2;
+    property <length> item: clamp(floor((self.height - 3 * Tokens.space-1
+        - max(0, self.names.length - 1) * Tokens.hairline) / max(1, self.names.length) / 1px) * 1px,
+        Dim.rail-item-min, Dim.rail-item-max);
+    property <length> marker-y: Tokens.space-1 + self.current * (self.item + Tokens.hairline);
+    // nothing slides while the rail first appears
+    property <bool> moved;
+    changed current => { self.moved = true; }
+    // the pointer chose last: no ring
+    property <bool> pointed;
+
+    property <string> tip: self.compact && self.ring && self.current >= 0 && self.current < self.names.length
+        ? self.names[self.current] : "";
+    property <int> shown-tip;
+    changed tip => {
+        if (self.tip != "") {
+            self.shown-tip = FocusTip.show(self.tip,
+                self.absolute-position.x + self.width + Tokens.tooltip-offset,
+                self.absolute-position.y + self.marker-y);
+        } else {
+            FocusTip.hide(self.shown-tip);
+        }
+    }
+
+    function go(to: int) {
+        self.pointed = false;
+        if (to >= 0 && to < self.names.length && to != self.current) { self.requested(to); }
+    }
+
+    width: self.compact ? Dim.rail-compact : Dim.rail-width;
+    horizontal-stretch: 0;
+    accessible-role: list;
+    accessible-label: "Category";
+    accessible-item-count: self.names.length;
+
+    key-pressed(event) => {
+        if (event.text == Key.UpArrow || event.text == Key.LeftArrow) { self.go(self.current - 1); return accept; }
+        if (event.text == Key.DownArrow || event.text == Key.RightArrow) { self.go(self.current + 1); return accept; }
+        if (event.text == Key.Home) { self.go(0); return accept; }
+        if (event.text == Key.End) { self.go(self.names.length - 1); return accept; }
+        reject
+    }
+
+    Rectangle { background: Tokens.bg; }
+    Rectangle {
+        x: root.edge;
+        y: root.marker-y;
+        width: parent.width - 2 * self.x;
+        height: root.item;
+        border-radius: Tokens.radius-item;
+        background: Tokens.tool(Tool.converter).tint;
+        border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+        border-color: Tokens.tool(Tool.converter).mid;
+        animate y { duration: root.moved ? Tokens.move : 0ms; }
+        Rectangle {
+            x: 0px;
+            y: Tokens.space-1 + Tokens.stroke;
+            width: Tokens.nav-bar;
+            height: parent.height - 2 * self.y;
+            border-radius: Tokens.radius-small;
+            background: Tokens.tool(Tool.converter).mid;
+        }
+    }
+    for name[index] in root.names: Rectangle {
+        property <bool> on: index == root.current;
+        x: root.edge;
+        y: Tokens.space-1 + index * (root.item + Tokens.hairline);
+        width: root.width - 2 * self.x;
+        height: root.item;
+        border-radius: Tokens.radius-item;
+        background: !self.on && touch.has-hover ? Tokens.hover : transparent;
+
+        accessible-role: list-item;
+        accessible-id: "category-" + index;
+        accessible-label: name;
+        accessible-description: root.compact ? name : "";
+        accessible-item-selectable: true;
+        accessible-item-selected: self.on;
+        accessible-item-index: index;
+        accessible-action-default => { root.requested(index); }
+
+        touch := TouchArea {
+            clicked => {
+                root.pointed = true;
+                root.focus();
+                root.requested(index);
+            }
+        }
+        icon := Icon {
+            x: root.compact ? (parent.width - self.width) / 2 : Tokens.space-2;
+            y: (parent.height - self.height) / 2;
+            source: index < root.icons.length ? root.icons[index] : Icons.gauge;
+            size: Tokens.icon-small;
+            tint: parent.on ? Tokens.tool(Tool.converter).text : Tokens.text2;
+        }
+        if !root.compact: Text {
+            x: icon.x + icon.width + Tokens.space-2;
+            width: parent.width - self.x;
+            height: parent.height;
+            text: name;
+            color: Tokens.text;
+            font-weight: parent.on ? Tokens.weight-strong : Tokens.weight-normal;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        if root.ring && !root.pointed && self.on: FocusRing { tool: Tool.converter; radius: Tokens.radius-item; inset: true; }
+        if root.compact: Tooltip {
+            TipBox { text: name; }
+        }
+    }
+}

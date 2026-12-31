@@ -1,0 +1,322 @@
+// The trim window: a silent preview, the timeline with its two grips and `Save a copy`.
+import { Tokens, Tool, Icons, Icon, Button, ButtonKind, IconButton, Block, FocusTipLayer } from "@tt-ui/widgets.slint";
+
+component Grip inherits Rectangle {
+    in property <string> name;
+    in property <string> value;
+    in property <bool> live;
+    width: 12px;
+    border-radius: Tokens.radius-small;
+    background: self.live ? Tokens.tool(Tool.capture).mid : Tokens.off;
+    accessible-role: slider;
+    accessible-label: self.name;
+    accessible-value: self.value;
+    // the mark to take hold of
+    Rectangle {
+        width: 2px;
+        height: 16px;
+        border-radius: 1px;
+        background: root.live ? Tokens.tool(Tool.capture).on-mid : Tokens.off-text;
+    }
+}
+
+export component TrimWindow inherits Window {
+    // "loading", "broken", "ready", "playing", "saving" or "asking"
+    in property <string> state: "loading";
+    in property <image> picture;
+    in property <[image]> thumbs;
+    // 0 to 1
+    in property <float> start;
+    in property <float> end: 1.0;
+    in property <float> at;
+    in property <string> time;
+    in property <string> length;
+    in property <string> range;
+    in property <string> note;
+    in property <string> error;
+    in property <string> start-text;
+    in property <string> end-text;
+    in property <float> progress;
+    // another recording was to be trimmed while this copy was being saved
+    in property <bool> reminded;
+    // lower on a small screen; the picture takes what is left
+    in property <length> tall: 598px;
+
+    callback act(string);
+    /// A press or a drag on the timeline: where, and how wide the timeline is.
+    callback press(length, length);
+    callback drag(length, length);
+    public function grab-focus() { keys.focus(); }
+    public function focus-keep() { keys.focus(); keep.focus(); }
+
+    property <bool> open: self.state == "ready" || self.state == "playing";
+    property <bool> shown: self.state != "loading" && self.state != "broken";
+
+    title: "Trim recording";
+    preferred-width: 760px;
+    preferred-height: self.tall;
+    min-width: 760px;
+    min-height: self.tall;
+    max-width: 760px;
+    max-height: self.tall;
+    background: Tokens.bg;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.act("escape"); return accept; }
+            if (event.text == " ") { root.act("play"); return accept; }
+            if (event.text == "i" || event.text == "I") { root.act("mark-start"); return accept; }
+            if (event.text == "o" || event.text == "O") { root.act("mark-end"); return accept; }
+            if (event.text == Key.LeftArrow) { root.act("back"); return accept; }
+            if (event.text == Key.RightArrow) { root.act("forward"); return accept; }
+            if (event.modifiers.control && (event.text == "s" || event.text == "S")) { root.act("save"); return accept; }
+            reject
+        }
+        Rectangle {
+            accessible-role: groupbox;
+            accessible-label: "Trim recording";
+            accessible-id: "rec-trim-window";
+        }
+        VerticalLayout {
+            padding: Tokens.space-3;
+            spacing: Tokens.space-2;
+            Rectangle {
+                vertical-stretch: 1;
+                // whatever the picture's size, the rows below keep their place
+                min-height: 0px;
+                preferred-height: 0px;
+                border-radius: Tokens.radius-control;
+                background: Tokens.quiet;
+                clip: true;
+                accessible-role: image;
+                accessible-label: "Preview, no sound";
+                if root.shown: Image {
+                    width: 100%;
+                    height: 100%;
+                    source: root.picture;
+                    image-fit: contain;
+                }
+                if !root.shown: Text {
+                    width: parent.width - 2 * Tokens.space-5;
+                    text: root.state == "loading" ? "Opening the recording\u{2026}" : root.error;
+                    color: root.state == "loading" ? Tokens.text2 : Tokens.danger;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    accessible-id: "rec-trim-message";
+                    accessible-live-region: polite;
+                }
+            }
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                height: Tokens.control-height;
+                IconButton {
+                    icon: root.state == "playing" ? Icons.pause : Icons.play;
+                    label: root.state == "playing" ? "Pause" : "Play";
+                    hint: root.state == "playing" ? "Pause  Space" : "Play  Space";
+                    tool: Tool.capture;
+                    enabled: root.open;
+                    accessible-id: "rec-trim-play";
+                    clicked => { root.act("play"); }
+                }
+                Text {
+                    text: root.time;
+                    color: Tokens.text;
+                    vertical-alignment: center;
+                    accessible-id: "rec-trim-time";
+                }
+                Rectangle { horizontal-stretch: 1; }
+                if root.state != "broken": Text {
+                    text: "I / O set start and end, arrows step. The preview has no sound.";
+                    color: Tokens.text2;
+                    font-size: Tokens.font-small;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
+            }
+            strip := Rectangle {
+                height: 56px;
+                Rectangle {
+                    border-radius: Tokens.radius-control;
+                    background: Tokens.quiet;
+                    clip: true;
+                    for thumb[index] in root.thumbs: Image {
+                        x: index * parent.width / root.thumbs.length;
+                        width: parent.width / root.thumbs.length;
+                        height: parent.height;
+                        source: thumb;
+                        image-fit: cover;
+                    }
+                    // what is left out
+                    Rectangle {
+                        x: 0px;
+                        width: root.start * parent.width;
+                        background: Tokens.bg.with-alpha(0.75);
+                    }
+                    Rectangle {
+                        x: root.end * parent.width;
+                        width: parent.width - self.x;
+                        background: Tokens.bg.with-alpha(0.75);
+                    }
+                }
+                if root.shown: Rectangle {
+                    x: root.start * parent.width;
+                    width: (root.end - root.start) * parent.width;
+                    border-width: Tokens.stroke;
+                    border-color: Tokens.tool(Tool.capture).mid;
+                }
+                if root.shown: Rectangle {
+                    x: clamp(root.at * parent.width - 1px, 0px, parent.width - 2px);
+                    width: 2px;
+                    background: Tokens.text;
+                }
+                TouchArea {
+                    enabled: root.open;
+                    pointer-event(event) => {
+                        if (event.button != PointerEventButton.left) { return; }
+                        if (event.kind == PointerEventKind.down) { root.press(self.mouse-x, self.width); }
+                        if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) { root.act("release"); }
+                    }
+                    moved => { if (self.pressed) { root.drag(self.mouse-x, self.width); } }
+                }
+                if root.shown: Grip {
+                    x: clamp(root.start * parent.width - self.width / 2, 0px, parent.width - self.width);
+                    name: "Start";
+                    value: root.start-text;
+                    live: root.open;
+                    accessible-id: "rec-trim-start";
+                }
+                if root.shown: Grip {
+                    x: clamp(root.end * parent.width - self.width / 2, 0px, parent.width - self.width);
+                    name: "End";
+                    value: root.end-text;
+                    live: root.open;
+                    accessible-id: "rec-trim-end";
+                }
+            }
+            Block {
+                tool: Tool.capture;
+                height: 64px;
+                HorizontalLayout {
+                    padding: Tokens.space-3;
+                    spacing: Tokens.space-3;
+                    if root.state != "saving" && root.state != "asking": HorizontalLayout {
+                        spacing: Tokens.space-3;
+                        horizontal-stretch: 1;
+                        Text {
+                            text: root.length;
+                            color: Tokens.text;
+                            font-size: Tokens.font-live;
+                            font-weight: Tokens.weight-strong;
+                            vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            Text {
+                                text: root.range;
+                                color: Tokens.text;
+                                font-size: Tokens.font-small;
+                                overflow: elide;
+                                accessible-id: "rec-trim-range";
+                            }
+                            Text {
+                                // a failed save says why where the note was
+                                text: root.state == "broken" ? "" : root.error != "" ? root.error : root.note;
+                                color: root.error != "" ? Tokens.danger : Tokens.text2;
+                                font-size: Tokens.font-small;
+                                overflow: elide;
+                                accessible-id: "rec-trim-note";
+                                accessible-live-region: polite;
+                            }
+                        }
+                    }
+                    if root.state == "saving": VerticalLayout {
+                        alignment: center;
+                        spacing: Tokens.space-2;
+                        horizontal-stretch: 1;
+                        Text {
+                            text: root.reminded ? "A copy is still being saved\u{2026}" : "Saving a copy\u{2026}";
+                            accessible-id: "rec-trim-saving";
+                            color: Tokens.text;
+                            font-weight: Tokens.weight-strong;
+                            accessible-live-region: polite;
+                        }
+                        Rectangle {
+                            height: 6px;
+                            border-radius: 3px;
+                            background: Tokens.raised;
+                            accessible-role: progress-indicator;
+                            accessible-label: "Saving a copy";
+                            accessible-value: round(root.progress * 100) + "%";
+                            Rectangle {
+                                x: 0px;
+                                width: parent.width * root.progress;
+                                border-radius: 3px;
+                                background: Tokens.tool(Tool.capture).mid;
+                            }
+                        }
+                    }
+                    if root.state == "asking": Text {
+                        horizontal-stretch: 1;
+                        text: "Stop saving the copy? The original stays as it is.";
+                        color: Tokens.text;
+                        font-weight: Tokens.weight-strong;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                    }
+                    // Not `if`: the focus is given to Keep saving as soon as the question shows.
+                    VerticalLayout {
+                        alignment: center;
+                        keep := Button {
+                            visible: root.state == "asking";
+                            width: self.visible ? self.preferred-width : 0px;
+                            text: "Keep saving";
+                            kind: ButtonKind.primary;
+                            tool: Tool.capture;
+                            enabled: root.state == "asking";
+                            accessible-id: "rec-trim-keep";
+                            clicked => { root.act("keep"); }
+                        }
+                    }
+                    if root.state == "asking": VerticalLayout {
+                        alignment: center;
+                        Button {
+                            text: "Stop";
+                            tool: Tool.capture;
+                            on-block: true;
+                            accessible-id: "rec-trim-stop";
+                            clicked => { root.act("stop"); }
+                        }
+                    }
+                    if root.state != "asking": VerticalLayout {
+                        alignment: center;
+                        Button {
+                            text: root.state == "broken" ? "Close" : "Cancel";
+                            tool: Tool.capture;
+                            on-block: true;
+                            hint: root.state == "saving" ? "Stop saving  Esc" : "Close  Esc";
+                            accessible-id: "rec-trim-cancel";
+                            clicked => { root.act(root.state == "saving" ? "cancel-save" : "close"); }
+                        }
+                    }
+                    if root.state != "asking" && root.state != "saving" && root.state != "broken": VerticalLayout {
+                        alignment: center;
+                        Button {
+                            text: "Save a copy";
+                            icon: Icons.save;
+                            kind: ButtonKind.primary;
+                            tool: Tool.capture;
+                            enabled: root.open;
+                            hint: "Save a copy  Ctrl+S";
+                            accessible-id: "rec-trim-save";
+                            clicked => { root.act("save"); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    FocusTipLayer { }
+}

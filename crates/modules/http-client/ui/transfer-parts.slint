@@ -1,0 +1,176 @@
+// What the Import dialog, the report and the Export dialog are made of. Rust owns every value.
+import { ListView } from "std-widgets.slint";
+import { Tokens, Tool, FocusRing } from "@tt-ui/widgets.slint";
+
+// `Where` and what is left out of an import or an export
+export struct LeftRow { at: string, what: string }
+
+export global TransferData {
+    // cURL, Postman, .http, Bruno, OpenAPI, HAR
+    in property <int> kind;
+    in property <string> command;
+    in property <string> command-lines;
+    in property <string> command-note;
+    in property <string> source;
+    in property <string> save-in;
+    // only for a file that holds environments alone
+    in property <[string]> into-choices;
+    in property <int> into;
+    in property <bool> to-existing;
+    in property <string> hint;
+    // of the dialog that is up
+    in property <string> busy;
+    in property <string> error;
+    in property <bool> ready;
+
+    in property <string> report-title;
+    in property <string> report-summary;
+    in property <string> report-notes;
+    in property <[LeftRow]> report-rows;
+    in property <string> report-more;
+    in property <string> scripts;
+
+    in property <string> export-title;
+    // Postman 2.1, .http
+    in property <int> format;
+    in property <string> target;
+    in property <bool> secrets;
+    in property <string> left-title;
+    in property <[LeftRow]> export-rows;
+    in property <string> export-note;
+    // files that would be replaced; the question is in the dialog
+    in property <string> replace;
+}
+
+export component Note inherits Text {
+    color: Tokens.text2;
+    font-size: Tokens.font-small;
+    wrap: word-wrap;
+}
+
+export component Problem inherits Rectangle {
+    in property <string> text;
+    background: Tokens.warning-fill;
+    border-radius: Tokens.radius-control;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    accessible-live-region: polite;
+    VerticalLayout {
+        padding: Tokens.space-2;
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-3;
+        Text {
+            text: root.text;
+            color: Tokens.text;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+}
+
+// A chosen path, shown only: the pickers set it.
+export component PathBox inherits Rectangle {
+    in property <string> text;
+    in property <string> placeholder;
+    in property <string> label;
+    horizontal-stretch: 1;
+    height: Tokens.control-height;
+    border-radius: Tokens.radius-control;
+    border-width: Tokens.hairline;
+    border-color: Tokens.control-border;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.label + ": " + (root.text == "" ? root.placeholder : root.text);
+    Text {
+        x: Tokens.space-2;
+        width: parent.width - 2 * self.x;
+        height: parent.height;
+        text: root.text == "" ? root.placeholder : root.text;
+        color: root.text == "" ? Tokens.text2 : Tokens.text;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: AccessibleRole.none;
+    }
+}
+
+export component Label inherits Text {
+    width: 72px;
+    color: Tokens.text;
+    vertical-alignment: center;
+}
+
+// Two columns under their headings; only the rows in view are made. Up and Down scroll it.
+export component LeftTable inherits FocusScope {
+    in property <[LeftRow]> rows;
+    in property <string> second;
+    in property <string> label;
+    property <length> first-width: (self.width - 2 * Tokens.space-2) * 0.38;
+    min-height: 56px;
+    preferred-height: 28px + max(1, self.rows.length) * 30px;
+    accessible-role: AccessibleRole.table;
+    accessible-label: root.label;
+    key-pressed(e) => {
+        if (e.text == Key.UpArrow) { list.content-y = min(0px, list.content-y + 30px); return accept; }
+        if (e.text == Key.DownArrow) {
+            list.content-y = max(min(0px, list.visible-height - list.content-height), list.content-y - 30px);
+            return accept;
+        }
+        reject
+    }
+    Text {
+        x: Tokens.space-2;
+        y: 0px;
+        width: root.first-width;
+        height: 24px;
+        text: "Where";
+        color: Tokens.text2;
+        font-size: Tokens.font-small;
+        vertical-alignment: center;
+    }
+    Text {
+        x: Tokens.space-2 + root.first-width;
+        y: 0px;
+        width: parent.width - self.x;
+        height: 24px;
+        text: root.second;
+        color: Tokens.text2;
+        font-size: Tokens.font-small;
+        vertical-alignment: center;
+    }
+    Rectangle { y: 24px; height: Tokens.hairline; background: Tokens.line; }
+    list := ListView {
+        y: 25px;
+        height: parent.height - self.y;
+        for row in root.rows: Rectangle {
+            height: max(28px, max(at.preferred-height, what.preferred-height) + Tokens.space-2);
+            accessible-role: AccessibleRole.list-item;
+            accessible-label: row.at + ": " + row.what;
+            at := Text {
+                x: Tokens.space-2;
+                width: root.first-width - Tokens.space-2;
+                height: parent.height;
+                text: row.at;
+                color: Tokens.text;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                accessible-role: AccessibleRole.none;
+            }
+            what := Text {
+                x: Tokens.space-2 + root.first-width;
+                // room for the scroll bar
+                width: max(0px, parent.width - self.x - Tokens.space-4);
+                height: parent.height;
+                text: row.what;
+                color: Tokens.text;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                accessible-role: AccessibleRole.none;
+            }
+            Rectangle {
+                y: parent.height - self.height;
+                height: Tokens.hairline;
+                background: Tokens.line;
+            }
+        }
+    }
+    if self.has-focus: FocusRing { tool: Tool.http; inset: true; }
+}

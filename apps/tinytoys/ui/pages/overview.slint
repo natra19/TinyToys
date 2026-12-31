@@ -1,0 +1,196 @@
+import { Tokens, InlineMessage, Severity, ScrollArea } from "@tt-ui/widgets.slint";
+import { AppState, ToolGroup } from "../state.slint";
+import { PageTitle } from "../components/page.slint";
+import { ShellCard, ToolCard } from "overview-blocks.slint";
+
+component ShellSection inherits VerticalLayout {
+    in property <length> content-width;
+    in property <int> max-cols;
+    in property <length> gap;
+    in property <length> card-height;
+    callback open-shell(int);
+
+    property <int> count: AppState.shell-features.length;
+    property <int> cols: max(1, min(self.count, self.max-cols));
+    property <length> cell-width: (self.content-width - (self.cols - 1) * self.gap) / self.cols;
+
+    padding-top: Tokens.space-2;
+    spacing: Tokens.space-1;
+    width: self.content-width;
+    accessible-role: groupbox;
+    accessible-label: "Open & switch";
+
+    Text {
+        text: "Open & switch";
+        color: Tokens.text2;
+        font-size: Tokens.font-body;
+        font-weight: Tokens.weight-strong;
+        accessible-role: none;
+    }
+
+    if root.cols >= 2: HorizontalLayout {
+        width: root.content-width;
+        spacing: root.gap;
+        alignment: start;
+        ShellCard {
+            width: root.cell-width;
+            min-height: root.card-height;
+            index: 0;
+            open => { root.open-shell(0); }
+        }
+        if root.count > 1: ShellCard {
+            width: root.cell-width;
+            min-height: root.card-height;
+            index: 1;
+            open => { root.open-shell(1); }
+        }
+    }
+    if root.cols == 1: VerticalLayout {
+        width: root.content-width;
+        spacing: root.gap;
+        for offset in root.count: ShellCard {
+            width: root.cell-width;
+            min-height: root.card-height;
+            index: offset;
+            open => { root.open-shell(offset); }
+        }
+    }
+}
+
+component GroupSection inherits VerticalLayout {
+    in property <ToolGroup> group;
+    in property <length> content-width;
+    in property <int> max-cols;
+    in property <length> gap;
+    in property <length> card-height;
+    callback open-tool(int);
+
+    property <int> cols: max(1, min(self.group.count, self.max-cols));
+    property <length> cell-width: (self.content-width - (self.cols - 1) * self.gap) / self.cols;
+
+    padding-top: Tokens.space-2;
+    spacing: Tokens.space-1;
+    width: self.content-width;
+    // Slint 1.19 has no `heading` role; `groupbox` with `accessible-label` matches `SettingGroup`.
+    accessible-role: groupbox;
+    accessible-label: self.group.name;
+
+    Text {
+        text: root.group.name;
+        color: Tokens.text2;
+        font-size: Tokens.font-body;
+        font-weight: Tokens.weight-strong;
+        accessible-role: none;
+    }
+
+    // Real cards laid out in row bands so any long status or wrapped name grows its whole grid row together.
+    if root.cols >= 3: HorizontalLayout {
+        width: root.content-width;
+        spacing: root.gap;
+        alignment: start;
+        for offset in root.group.count: ToolCard {
+            width: root.cell-width;
+            min-height: root.card-height;
+            index: root.group.start + offset;
+            open => { root.open-tool(root.group.start + offset); }
+        }
+    }
+    if root.cols == 2: VerticalLayout {
+        width: root.content-width;
+        spacing: root.gap;
+        HorizontalLayout {
+            spacing: root.gap;
+            alignment: start;
+            ToolCard {
+                width: root.cell-width;
+                min-height: root.card-height;
+                index: root.group.start;
+                open => { root.open-tool(root.group.start); }
+            }
+            if root.group.count > 1: ToolCard {
+                width: root.cell-width;
+                min-height: root.card-height;
+                index: root.group.start + 1;
+                open => { root.open-tool(root.group.start + 1); }
+            }
+        }
+        if root.group.count > 2: HorizontalLayout {
+            spacing: root.gap;
+            alignment: start;
+            ToolCard {
+                width: root.cell-width;
+                min-height: root.card-height;
+                index: root.group.start + 2;
+                open => { root.open-tool(root.group.start + 2); }
+            }
+            if root.group.count > 3: ToolCard {
+                width: root.cell-width;
+                min-height: root.card-height;
+                index: root.group.start + 3;
+                open => { root.open-tool(root.group.start + 3); }
+            }
+        }
+    }
+    if root.cols == 1: VerticalLayout {
+        width: root.content-width;
+        spacing: root.gap;
+        for offset in root.group.count: ToolCard {
+            width: root.cell-width;
+            min-height: root.card-height;
+            index: root.group.start + offset;
+            open => { root.open-tool(root.group.start + offset); }
+        }
+    }
+}
+
+export component OverviewPage inherits ScrollArea {
+    in property <length> window-height: 720px;
+    callback open-tool(int);
+
+    edge-lines: true;
+
+    // P = page width - 16 each side; capped at 864 px. Columns: 3 from 650, 2 from 440, else 1.
+    property <length> side-pad: Tokens.space-4;
+    property <length> content-width: min(max(0px, self.width - 2 * self.side-pad), 864px);
+    property <int> max-cols: self.content-width >= 650px ? 3 : self.content-width >= 440px ? 2 : 1;
+    property <length> gap: Tokens.space-2;
+    // Real cards keep icon, name, 32 px switch, status and 22 px keycaps cleanly at every height (84..88 px).
+    property <length> card-height: 84px + 4px * clamp((self.window-height - 528px) / 172px, 0, 1);
+    property <bool> has-shell: AppState.shell-features.length > 0;
+
+    VerticalLayout {
+        padding-left: root.side-pad;
+        padding-right: root.side-pad;
+        padding-top: Tokens.space-3;
+        padding-bottom: Tokens.space-3;
+        alignment: start;
+
+        PageTitle { title: "Overview"; }
+        if AppState.attention != "": VerticalLayout {
+            padding-top: Tokens.space-2;
+            width: root.content-width;
+            InlineMessage {
+                text: AppState.attention;
+                severity: Severity.warning;
+                action-text: "Fix";
+                action-id: "fix-shortcut";
+                action => { root.open-tool(AppState.attention-tool); }
+            }
+        }
+        if root.has-shell: ShellSection {
+            content-width: root.content-width;
+            max-cols: root.max-cols;
+            gap: root.gap;
+            card-height: root.card-height;
+            open-shell(offset) => { root.open-tool(AppState.tools.length + offset); }
+        }
+        for group in AppState.groups: GroupSection {
+            group: group;
+            content-width: root.content-width;
+            max-cols: root.max-cols;
+            gap: root.gap;
+            card-height: root.card-height;
+            open-tool(tool) => { root.open-tool(tool); }
+        }
+    }
+}

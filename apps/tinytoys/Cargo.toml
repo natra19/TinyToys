@@ -1,0 +1,51 @@
+[package]
+name = "tinytoys"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Slint's generated code carries its own `allow(unsafe_code)`, which `forbid` rejects.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+
+[dependencies]
+advanced-copy.workspace = true
+always-on-top.workspace = true
+anyhow.workspace = true
+awake.workspace = true
+color-picker.workspace = true
+compare-format.workspace = true
+converter.workspace = true
+desk-notes.workspace = true
+http-client.workspace = true
+performance.workspace = true
+quick-access.workspace = true
+screen-capture.workspace = true
+# `system-tray` for the tray icon; `unstable-winit-030` to read raw key presses while
+# recording a shortcut and to set window attributes. Slint is pinned to an exact version.
+slint = { workspace = true, features = ["system-tray", "unstable-winit-030"] }
+thiserror.workspace = true
+tracing.workspace = true
+tracing-appender.workspace = true
+tracing-subscriber.workspace = true
+tt-core.workspace = true
+tt-ui.workspace = true
+tt-win.workspace = true
+window-switcher.workspace = true
+
+[build-dependencies]
+embed-resource.workspace = true
+sha2.workspace = true
+slint-build.workspace = true
+tt-ui.workspace = true
+
+[dev-dependencies]
+i-slint-backend-testing.workspace = true
+# the Overview and sidebar tests can save what they draw (`TT_SHOTS`)
+png.workspace = true
+tempfile.workspace = true

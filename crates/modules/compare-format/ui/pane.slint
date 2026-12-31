@@ -1,0 +1,45 @@
+// What both halves of a tab are made of: the plain surface and its header. No frame: the halves
+// are divided by the page's 1 px line.
+import { Tokens } from "@tt-ui/widgets.slint";
+
+export component PaneFrame inherits Rectangle {
+    background: Tokens.surface;
+    horizontal-stretch: 1;
+    // equal halves, whatever they hold
+    preferred-width: 0px;
+    min-width: 0px;
+
+    VerticalLayout {
+        @children
+    }
+}
+
+export component PaneHeader inherits Rectangle {
+    in property <string> title;
+    in property <length> inset: Tokens.space-4;
+    height: 40px;
+
+    HorizontalLayout {
+        padding-left: root.inset;
+        padding-right: Tokens.space-2;
+        padding-top: Tokens.space-1;
+        padding-bottom: Tokens.space-1;
+        spacing: Tokens.space-1;
+        Text {
+            text: root.title;
+            color: Tokens.text;
+            font-size: Tokens.font-small;
+            font-weight: Tokens.weight-strong;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            overflow: elide;
+        }
+        @children
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: Tokens.hairline;
+        background: Tokens.line;
+    }
+}

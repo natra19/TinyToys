@@ -1,0 +1,285 @@
+// Text on glass, rows, the caption and the preview's stand-in.
+import { Tokens, Icon, Icons } from "@tt-ui/widgets.slint";
+import { GlassSelection } from "@tt-ui/widgets/glass.slint";
+import { SwitcherData, ItemView } from "data.slint";
+
+// The sizes of the design "Index".
+export global Metrics {
+    out property <length> header: 68px;
+    out property <length> header-side: 24px;
+    out property <length> header-gap: 12px;
+    out property <length> search-icon: 24px;
+    out property <length> search-gap: 12px;
+    out property <length> search-least: 200px;
+    out property <length> message-width: 420px;
+    out property <length> line: 20px;
+    out property <length> font-hint: 13px;
+    out property <length> font-label: 15px;
+    out property <length> font-title: 20px;
+    out property <length> font-empty: 22px;
+    out property <length> row-radius: 9px;
+    out property <length> marker: 20px;
+    out property <length> digit: 18px;
+    out property <length> mark: 19px;
+    out property <length> row-icon: 22px;
+    out property <length> row-icon-dense: 20px;
+    out property <length> caption: 48px;
+    out property <length> caption-icon: 40px;
+    out property <length> preview-icon: 64px;
+    out property <length> key-width: 25px;
+    out property <length> key-height: 26px;
+    out property <length> key-radius: 5px;
+    out property <length> tip-width: 360px;
+    out property <duration> open: 90ms;
+    out property <duration> hover: 80ms;
+}
+
+// One line on the glass.
+export component GlassText inherits Rectangle {
+    in property <string> text;
+    in property <length> font-size: Tokens.font-body;
+    in property <bool> strong;
+    in property <bool> to-right;
+    in property <bool> centred;
+    in property <color> ink: Tokens.glass-ink;
+    out property <length> text-width: label.preferred-width;
+    label := Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: root.ink;
+        font-size: root.font-size;
+        font-weight: root.strong ? Tokens.weight-strong : Tokens.weight-normal;
+        horizontal-alignment: root.to-right ? TextHorizontalAlignment.right
+            : root.centred ? TextHorizontalAlignment.center : TextHorizontalAlignment.left;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+}
+
+// The app's icon over its contact shadow, or a plain tile while it is loading.
+export component AppIcon inherits Rectangle {
+    in property <bool> has-icon;
+    in property <image> icon;
+    in property <image> shadow;
+    in property <length> size;
+    in property <length> shadow-pad;
+    width: self.size;
+    height: self.size;
+    if !root.has-icon: Rectangle {
+        border-radius: Tokens.radius-small;
+        background: Tokens.glass-line;
+    }
+    if root.has-icon && !Tokens.high-contrast: Image {
+        x: -root.shadow-pad;
+        y: -root.shadow-pad;
+        width: root.size + 2 * root.shadow-pad;
+        height: root.size + 2 * root.shadow-pad;
+        source: root.shadow;
+        accessible-role: none;
+    }
+    if root.has-icon: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.icon;
+        accessible-role: none;
+    }
+}
+
+export component ItemRow inherits Rectangle {
+    in property <ItemView> item;
+    callback clicked();
+    callback hovered(bool);
+    property <length> pad: SwitcherData.dense ? 9px : 12px;
+    property <color> ink: self.item.selected ? Tokens.glass-selected-ink : Tokens.glass-ink;
+
+    visible: self.item.shown;
+    accessible-role: list-item;
+    accessible-label: self.item.shown ? self.item.name : "";
+    accessible-id: self.item.id;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.item.selected;
+    accessible-action-default => { root.clicked(); }
+
+    // above the first row of a group
+    if root.item.rule: Rectangle {
+        x: SwitcherData.dense ? 35px : 39px;
+        y: SwitcherData.dense ? -3px : -4px;
+        width: parent.width - self.x - 9px;
+        height: Tokens.hairline;
+        background: Tokens.glass-line;
+    }
+    Rectangle {
+        border-radius: Metrics.row-radius;
+        border-width: area.has-hover && !root.item.selected ? Tokens.hairline : 0px;
+        border-color: Tokens.glass-line;
+        background: area.has-hover && !root.item.selected ? Tokens.glass-hover : transparent;
+        animate background { duration: SwitcherData.motion ? Metrics.hover : 0ms; easing: cubic-bezier(0, 0, 0.2, 1); }
+    }
+    if root.item.selected: GlassSelection {
+        border-radius: Metrics.row-radius;
+        bar: Metrics.marker;
+    }
+
+    HorizontalLayout {
+        padding-left: root.pad;
+        padding-right: root.pad;
+        spacing: root.pad;
+        GlassText {
+            width: Metrics.digit;
+            text: root.item.digit;
+            ink: root.item.selected ? root.ink : Tokens.glass-ink2;
+            font-size: Metrics.font-hint;
+            centred: true;
+        }
+        VerticalLayout {
+            alignment: center;
+            AppIcon {
+                has-icon: root.item.has-icon;
+                icon: root.item.icon;
+                shadow: root.item.shadow;
+                size: SwitcherData.row-icon-size;
+                shadow-pad: SwitcherData.row-shadow-pad;
+            }
+        }
+        GlassText {
+            horizontal-stretch: 1;
+            text: root.item.title;
+            ink: root.ink;
+            strong: root.item.selected;
+        }
+        if root.item.minimized || root.item.warning: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.item.warning ? Icons.warning : Icons.subtract;
+                tint: root.ink;
+                size: Metrics.mark;
+            }
+        }
+    }
+    area := TouchArea {
+        clicked => { root.clicked(); }
+        changed has-hover => { root.hovered(self.has-hover); }
+    }
+}
+
+// The selected window's app and title above the preview; with one window it is the option.
+export component Caption inherits Rectangle {
+    in property <bool> option;
+    callback clicked();
+    callback hovered(bool);
+    height: Metrics.caption;
+    property <length> start: root.option ? 16px : 0px;
+    property <length> end: root.option ? Metrics.key-width + 12px : 0px;
+    property <length> text-x: self.start + Metrics.caption-icon + 12px;
+
+    if root.option: Rectangle {
+        accessible-role: list-item;
+        accessible-label: SwitcherData.caption.name;
+        accessible-id: SwitcherData.caption.id;
+        accessible-item-selectable: true;
+        accessible-item-selected: true;
+        accessible-action-default => { root.clicked(); }
+    }
+    if root.option: Rectangle {
+        x: 0;
+        width: 4px;
+        border-radius: 2px;
+        background: Tokens.glass-accent;
+    }
+    AppIcon {
+        x: root.start;
+        y: round(((parent.height - self.height) / 2 / 1px) * SwitcherData.scale) / SwitcherData.scale * 1px;
+        has-icon: SwitcherData.caption.has-icon;
+        icon: SwitcherData.caption.icon;
+        shadow: SwitcherData.caption.shadow;
+        size: SwitcherData.caption-icon-size;
+        shadow-pad: SwitcherData.caption-shadow-pad;
+    }
+    GlassText {
+        x: root.text-x;
+        y: 0;
+        width: root.width - self.x - root.end;
+        height: Metrics.line;
+        text: SwitcherData.caption-app;
+        ink: Tokens.glass-ink2;
+    }
+    GlassText {
+        x: root.text-x;
+        y: Metrics.line;
+        width: root.width - self.x - root.end;
+        height: root.height - self.y;
+        text: SwitcherData.caption.title;
+        font-size: Metrics.font-title;
+        strong: true;
+    }
+    if root.option: Rectangle {
+        x: parent.width - self.width;
+        y: (parent.height - self.height) / 2;
+        width: Metrics.key-width;
+        height: Metrics.key-height;
+        border-width: Tokens.hairline;
+        border-color: Tokens.glass-selected-rim;
+        border-radius: Metrics.key-radius;
+        Text {
+            text: SwitcherData.caption.digit;
+            color: Tokens.glass-ink2;
+            font-size: Metrics.font-hint;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    area := TouchArea {
+        clicked => { root.clicked(); }
+        changed has-hover => { root.hovered(self.has-hover); }
+    }
+}
+
+// Stands in for the live preview, which Windows draws over the window.
+export component PreviewStandIn inherits Rectangle {
+    background: Tokens.glass-well;
+    // an empty group: the preview is not read
+    accessible-role: groupbox;
+    accessible-id: "sw-preview";
+    VerticalLayout {
+        alignment: center;
+        spacing: 10px;
+        HorizontalLayout {
+            alignment: center;
+            AppIcon {
+                has-icon: SwitcherData.preview-has-icon;
+                icon: SwitcherData.preview-icon;
+                shadow: SwitcherData.preview-shadow;
+                size: SwitcherData.preview-icon-size;
+                shadow-pad: SwitcherData.preview-shadow-pad;
+            }
+        }
+        if SwitcherData.preview-minimized: HorizontalLayout {
+            alignment: center;
+            GlassText {
+                width: self.text-width;
+                height: Metrics.line;
+                text: "Minimized";
+                font-size: Metrics.font-label;
+            }
+        }
+    }
+}
+
+// Without glass the preview pane lies on a plate of its own. Paint only: no geometry of the
+// pane follows from it.
+export component PreviewPlate inherits Rectangle {
+    border-radius: 12px;
+    border-width: Tokens.hairline;
+    border-color: Tokens.glass-line;
+    background: Tokens.glass-plate;
+    Rectangle {
+        x: parent.border-radius;
+        y: Tokens.hairline;
+        width: parent.width - 2 * self.x;
+        height: Tokens.hairline;
+        background: Tokens.glass-glint;
+    }
+}

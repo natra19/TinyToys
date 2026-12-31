@@ -1,0 +1,101 @@
+// The FPS group of the Performance page. Its dialogs are in `performance.slint`, outside the
+// scrolling page.
+import { Tool, SettingGroup, RowList, SettingRow, Button, InlineMessage, Severity } from "@tt-ui/widgets.slint";
+import { PerformanceState } from "performance-state.slint";
+
+// Takes the keyboard back after a dialog, also when it appears only after the change.
+component FpsButton inherits Button {
+    // moves when a dialog is cancelled: only the buttons already there react
+    in property <int> back;
+    // a confirmed dialog changes the state: the next button to appear takes it, once
+    in property <bool> due;
+    callback taken();
+
+    tool: Tool.performance;
+    init => { if (self.due) { self.focus(); self.taken(); } }
+    changed back => { self.focus(); }
+}
+
+export component FpsGroup inherits SettingGroup {
+    in property <bool> on;
+    in property <int> back;
+    in-out property <bool> refocus;
+    callback ask-turn-on();
+    callback ask-remove();
+
+    property <int> view: PerformanceState.fps-view;
+    property <bool> turn-on: self.view == 1 || self.view == 8;
+    property <bool> retry: self.view == 2 || self.view == 6
+        || self.view == 10 || self.view == 11;
+    property <bool> remove: PerformanceState.fps-added
+        && (self.view == 3 || self.view == 4 || self.view == 5 || self.view == 6);
+
+    title: "FPS";
+    enabled: root.on;
+    // Windows is read each time the page is opened, also with the tool switched off
+    init => { PerformanceState.fps-check(); }
+
+    RowList {
+        SettingRow {
+            title: [
+                "Waiting for Windows...",
+                "FPS is off.",
+                "Windows didn't allow the change. Nothing was changed.",
+                "Access added. FPS will show after you next sign in to Windows.",
+                "FPS is on.",
+                "FPS is on. No game detected.",
+                "FPS is blocked on this PC. A policy may not allow this access.",
+                "FPS is on. Your account already had this access, so TinyToys won't remove it.",
+                "Access removed. It ends fully after you sign out.",
+                "TinyToys can't turn on FPS for this type of Windows account.",
+                "TinyToys couldn't read your access to FPS.",
+                "TinyToys couldn't save its settings. Nothing was changed.",
+                "This version of TinyToys can't turn on FPS. FPS works if your account is already in the Windows group \"Performance Log Users\".",
+            ][root.view];
+            description: !root.on && PerformanceState.fps-added && (root.view >= 3 && root.view <= 6)
+                ? "Turning Performance off keeps this access." : "";
+            title-id: "set-perf-fps-state";
+            enabled: root.on;
+            if root.turn-on: VerticalLayout {
+                alignment: center;
+                FpsButton {
+                    text: "Turn on FPS";
+                    enabled: root.on;
+                    back: root.back;
+                    due: root.refocus;
+                    taken => { root.refocus = false; }
+                    accessible-id: "set-perf-fps-turn-on";
+                    clicked => { root.ask-turn-on(); }
+                }
+            }
+            if root.retry: VerticalLayout {
+                alignment: center;
+                FpsButton {
+                    text: "Try again";
+                    enabled: root.on;
+                    back: root.back;
+                    due: root.refocus;
+                    taken => { root.refocus = false; }
+                    accessible-id: "set-perf-fps-retry";
+                    clicked => { PerformanceState.fps-retry(); }
+                }
+            }
+            if root.remove: VerticalLayout {
+                alignment: center;
+                FpsButton {
+                    text: "Remove access";
+                    enabled: root.on;
+                    back: root.retry ? 0 : root.back;
+                    due: !root.retry && root.refocus;
+                    taken => { root.refocus = false; }
+                    accessible-id: "set-perf-fps-remove";
+                    clicked => { root.ask-remove(); }
+                }
+            }
+        }
+    }
+    if PerformanceState.fps-message != "": InlineMessage {
+        text: PerformanceState.fps-message;
+        severity: Severity.warning;
+    }
+}

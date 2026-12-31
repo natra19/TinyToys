@@ -1,0 +1,69 @@
+// The launcher's own parts on the glass; the shared ones are in "@tt-ui/widgets/glass.slint".
+import { Tokens, FocusRing, Focusable } from "@tt-ui/widgets.slint";
+import { Qa } from "data.slint";
+
+/// A button without a box: a wash under the pointer.
+export component GlassButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <string> label: root.text;
+    in property <string> id;
+    in property <bool> enabled: true;
+    /// The one main action of its row.
+    in property <bool> primary;
+    /// It lies on the selected line and takes that ink.
+    in property <bool> on-selection;
+    callback clicked();
+
+    height: 36px;
+    width: max(36px, content.preferred-width);
+    border-radius: 8px;
+    background: self.primary ? Tokens.glass-selected
+        : self.enabled && (touch.has-hover || focus.has-focus) ? Tokens.glass-control-hover : transparent;
+    border-width: self.primary ? 1px
+        : focus.has-focus ? 2px : Tokens.high-contrast && touch.has-hover ? 1px : 0px;
+    border-color: focus.has-focus ? Tokens.glass-accent
+        : Tokens.high-contrast ? Tokens.glass-ink : Tokens.glass-selected-rim;
+    opacity: self.enabled ? 1 : 0.45;
+
+    accessible-role: button;
+    accessible-label: self.label;
+    accessible-id: self.id;
+    accessible-enabled: self.enabled;
+    accessible-action-default => { if (self.enabled) { self.clicked(); } }
+
+    content := HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        spacing: 7px;
+        alignment: center;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Image {
+                width: 18px;
+                height: 18px;
+                source: root.icon;
+                colorize: root.on-selection ? Tokens.glass-selected-ink
+                    : root.enabled && (touch.has-hover || root.primary) ? Tokens.glass-ink : Tokens.glass-ink2;
+                accessible-role: none;
+            }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: root.enabled && (touch.has-hover || root.primary) ? Tokens.glass-ink : Tokens.glass-ink2;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}

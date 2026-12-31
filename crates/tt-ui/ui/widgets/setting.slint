@@ -1,0 +1,139 @@
+import { Tokens, Tool } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Pressable, FocusRing, Icon } from "base.slint";
+
+/// Label and description on the left, the control (children) on the right, hairline below.
+/// Stacks the control below the copy when width < 200 + 12 + control preferred width.
+/// Rows that follow each other go in a `RowList`, which hides the last hairline.
+export component SettingRow inherits Rectangle {
+    in property <string> title;
+    in property <string> description;
+    in property <bool> enabled: true;
+    /// For a title that shows a value e2e tests read.
+    in property <string> title-id;
+    /// False where something other than a row follows inside the same `RowList`.
+    in property <bool> line: true;
+
+    property <length> pad-v: Tokens.space-1 + Tokens.stroke; // 6 px
+    property <bool> stacked: control.preferred-width > 0px
+        && self.width < 200px + Tokens.space-3 + control.preferred-width;
+    property <length> body-height: self.stacked
+        ? copy.preferred-height + Tokens.space-2 + control.preferred-height
+        : max(copy.preferred-height, control.preferred-height);
+
+    min-height: max(Tokens.row-height, self.body-height + 2 * self.pad-v);
+    preferred-height: self.min-height;
+
+    copy := VerticalLayout {
+        x: 0px;
+        width: root.stacked ? root.width : max(0px, root.width - control.preferred-width - Tokens.space-3);
+        height: self.preferred-height;
+        y: root.stacked ? root.pad-v : (root.height - self.height) / 2;
+        alignment: center;
+        Text {
+            text: root.title;
+            color: root.enabled ? Tokens.text : Tokens.disabled;
+            wrap: word-wrap;
+            accessible-id: root.title-id;
+        }
+        if root.description != "": Text {
+            text: root.description;
+            color: root.enabled ? Tokens.text2 : Tokens.disabled;
+            font-size: Tokens.font-small;
+            wrap: word-wrap;
+        }
+    }
+    Rectangle {
+        width: min(root.width, control.preferred-width);
+        height: control.preferred-height;
+        x: root.stacked ? 0px : max(0px, root.width - self.width);
+        y: root.stacked ? root.pad-v + copy.height + Tokens.space-2 : (root.height - self.height) / 2;
+        control := HorizontalLayout {
+            spacing: Tokens.space-3;
+            alignment: start;
+            @children
+        }
+    }
+    if root.line: Rectangle {
+        y: parent.height - self.height;
+        height: Tokens.hairline;
+        background: Tokens.line;
+    }
+}
+
+/// Hairlines go between rows only: this covers the one under the last row, whichever it is
+/// (conditional, hidden or from a loop). For pages, on `surface`.
+export component RowList inherits Rectangle {
+    min-height: rows.min-height;
+    preferred-height: rows.preferred-height;
+
+    rows := VerticalLayout {
+        @children
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: min(Tokens.hairline, parent.height);
+        background: Tokens.surface;
+    }
+}
+
+export component SettingGroup inherits VerticalLayout {
+    in property <string> title;
+    in property <bool> enabled: true;
+
+    padding-top: Tokens.space-4;
+    accessible-role: groupbox;
+    accessible-label: self.title;
+
+    Text {
+        text: root.title;
+        color: root.enabled ? Tokens.text : Tokens.disabled;
+        font-size: Tokens.font-block;
+        font-weight: Tokens.weight-strong;
+        accessible-role: none;
+    }
+    Rectangle { height: Tokens.space-1 + Tokens.stroke; }
+    @children
+}
+
+/// The "More ..." toggle; the caller shows the extra rows with `if open`.
+export component Disclosure inherits Pressable {
+    in property <string> text;
+    in property <bool> open;
+    in property <Tool> tool;
+    callback toggled(bool);
+
+    min-width: row.preferred-width;
+    preferred-width: self.min-width;
+    height: Tokens.control-height;
+    horizontal-stretch: 0;
+
+    accessible-role: button;
+    accessible-label: self.text;
+    accessible-enabled: self.enabled;
+    accessible-expandable: true;
+    accessible-expanded: self.open;
+    accessible-action-default => { if (self.enabled) { self.toggled(!self.open); } }
+    accessible-action-expand => { if (self.enabled) { self.toggled(!self.open); } }
+    activated => { self.toggled(!self.open); }
+
+    row := HorizontalLayout {
+        spacing: Tokens.space-1;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.open ? Icons.chevron-down : Icons.chevron-right;
+                size: Tokens.icon-small;
+                tint: root.enabled ? Tokens.tool(root.tool).text : Tokens.disabled;
+            }
+        }
+        Text {
+            text: root.text;
+            color: root.enabled ? Tokens.tool(root.tool).text : Tokens.disabled;
+            font-weight: Tokens.weight-strong;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    if root.ring: FocusRing { tool: root.tool; }
+}

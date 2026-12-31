@@ -1,0 +1,89 @@
+import { Tokens, Tool, SettingGroup, RowList, SettingRow, Select, InlineMessage, Severity } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { ToolPage } from "../components/tool-page.slint";
+
+// Rust owns every value; the UI only displays it and sends intent.
+export global ConverterState {
+    // positions in the two lists: start 00:00 to 23:00, end 01:00 to 24:00
+    in property <int> work-start;
+    in property <int> work-end;
+    // why the last choice was refused, or empty
+    in property <string> hours-error;
+    // shown here and on the About page
+    in property <string> zone-data;
+    in property <string> city-names;
+
+    callback open();
+    callback choose-work-start(int);
+    callback choose-work-end(int);
+}
+
+export component ConverterPage inherits ToolPage {
+    index: 8;
+    description: "Convert units, timestamps and time zones.";
+    shortcuts-title: "Shortcut";
+    shortcut-note: "Press again to close the window.";
+    open-label: "Open Converter";
+    open-id: "open-converter";
+    open => { ConverterState.open(); }
+    property <bool> on: AppState.tools[8].on;
+    property <[string]> hours: [
+        "00:00", "01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00", "08:00", "09:00",
+        "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00",
+        "20:00", "21:00", "22:00", "23:00",
+    ];
+    property <[string]> end-hours: [
+        "01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00", "08:00", "09:00", "10:00",
+        "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00",
+        "21:00", "22:00", "23:00", "24:00",
+    ];
+
+    SettingGroup {
+        title: "Time zones";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Working hours";
+                description: "Shaded in every place, Monday to Friday.";
+                line: ConverterState.hours-error == "";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    Select {
+                        width: Tokens.number-width;
+                        label: "Working hours start";
+                        tool: Tool.converter;
+                        enabled: root.on;
+                        options: root.hours;
+                        current: ConverterState.work-start;
+                        accessible-id: "work-start";
+                        selection-requested(choice) => { ConverterState.choose-work-start(choice); }
+                    }
+                }
+                Text {
+                    text: "to";
+                    color: root.on ? Tokens.text2 : Tokens.disabled;
+                    font-size: Tokens.font-small;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Select {
+                        width: Tokens.number-width;
+                        label: "Working hours end";
+                        tool: Tool.converter;
+                        enabled: root.on;
+                        options: root.end-hours;
+                        current: ConverterState.work-end;
+                        accessible-id: "work-end";
+                        selection-requested(choice) => { ConverterState.choose-work-end(choice); }
+                    }
+                }
+            }
+            if ConverterState.hours-error != "": InlineMessage {
+                text: ConverterState.hours-error;
+                severity: Severity.error;
+            }
+        }
+    }
+}

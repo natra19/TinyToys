@@ -1,0 +1,236 @@
+import { Tokens, Tool, SettingGroup, RowList, SettingRow, Button, ButtonKind, IconButton, RadioGroup, Tabs, NumberField, Icons, Pressable, FocusRing } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { ToolPage } from "../components/tool-page.slint";
+
+// `hex` names the color; `swatch` is the same color to paint
+export struct RecentColor { hex: string, swatch: color }
+
+// Rust owns every value; the UI only displays it and sends intent.
+export global ColorPickerState {
+    // 0 HEX, 1 RGB, 2 HSL, 3 OKLCH
+    in property <int> format;
+    // the last picked color in each format
+    in property <string> sample-hex;
+    in property <string> sample-rgb;
+    in property <string> sample-hsl;
+    in property <string> sample-oklch;
+    // 0 Copy and close, 1 Show color details
+    in property <int> after-pick;
+    in property <int> history-size;
+    in property <[RecentColor]> recent;
+
+    callback pick();
+    callback choose-format(int);
+    callback choose-after-pick(int);
+    callback set-history-size(int);
+    callback copy-recent(int);
+    callback remove-recent(int);
+    callback clear-recent();
+}
+
+component Recent inherits Rectangle {
+    in property <RecentColor> item;
+    in property <int> index;
+    in property <bool> on;
+
+    width: Tokens.recent-width;
+    height: copy.height;
+
+    accessible-role: list-item;
+    accessible-label: root.item.hex;
+
+    copy := Pressable {
+        width: parent.width;
+        height: Tokens.swatch-large + Tokens.row-height / 2 + Tokens.space-1;
+        enabled: root.on;
+        accessible-role: button;
+        accessible-id: "recent-" + root.index;
+        accessible-label: "Copy " + root.item.hex;
+        accessible-enabled: root.on;
+        accessible-action-default => { if (root.on) { ColorPickerState.copy-recent(root.index); } }
+        activated => { ColorPickerState.copy-recent(root.index); }
+
+        Rectangle {
+            border-radius: Tokens.radius-item;
+            background: copy.hovered ? Tokens.tool(Tool.color).tint : transparent;
+        }
+        VerticalLayout {
+            spacing: Tokens.space-1;
+            Rectangle {
+                height: Tokens.swatch-large;
+                border-radius: Tokens.radius-item;
+                border-width: Tokens.hairline;
+                border-color: Tokens.line;
+                // the color stays while the tool is off: it is what the entry is
+                background: root.item.swatch;
+            }
+            Text {
+                text: root.item.hex;
+                color: root.on ? Tokens.text : Tokens.disabled;
+                font-size: Tokens.font-small;
+                horizontal-alignment: center;
+                accessible-role: none;
+            }
+        }
+        if copy.ring: FocusRing { tool: Tool.color; inset: true; }
+    }
+    Rectangle {
+        x: parent.width - self.width - Tokens.stroke;
+        y: Tokens.stroke;
+        width: Tokens.control-height;
+        height: Tokens.control-height;
+        border-radius: Tokens.radius-control;
+        // high contrast has no fills, so it keeps an outline
+        border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+        border-color: root.on ? Tokens.control-border : Tokens.line;
+        background: Tokens.raised;
+        IconButton {
+            icon: Icons.dismiss;
+            label: "Remove " + root.item.hex;
+            tool: Tool.color;
+            enabled: root.on;
+            accessible-id: "remove-recent-" + root.index;
+            clicked => { ColorPickerState.remove-recent(root.index); }
+        }
+    }
+}
+
+/// As many cells to a row as the width takes.
+component RecentGrid inherits Rectangle {
+    in property <bool> on;
+    property <length> step-x: Tokens.recent-width + Tokens.space-3;
+    property <length> step-y: Tokens.swatch-large + Tokens.row-height / 2 + Tokens.space-3;
+    property <int> columns: max(1, floor((self.width + Tokens.space-3) / self.step-x));
+
+    min-width: Tokens.recent-width;
+    height: ceil(ColorPickerState.recent.length / self.columns) * self.step-y;
+
+    accessible-role: list;
+    accessible-label: "Recent colors";
+    accessible-item-count: ColorPickerState.recent.length;
+
+    for item[index] in ColorPickerState.recent: Recent {
+        x: mod(index, root.columns) * root.step-x;
+        y: floor(index / root.columns) * root.step-y + Tokens.space-2;
+        item: item;
+        index: index;
+        on: root.on;
+    }
+}
+
+export component ColorPickerPage inherits ToolPage {
+    index: 1;
+    description: "Pick any color on the screen and copy its code.";
+    property <bool> on: AppState.tools[1].on;
+    property <[string]> formats: ["HEX", "RGB", "HSL", "OKLCH"];
+
+    SettingGroup {
+        title: "Pick";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Pick from the screen";
+                description: "On HDR displays, picked colors may differ from what you see.";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Pick a color";
+                        kind: ButtonKind.primary;
+                        tool: Tool.color;
+                        icon: Icons.eyedropper;
+                        enabled: root.on;
+                        accessible-id: "pick-color";
+                        clicked => { ColorPickerState.pick(); }
+                    }
+                }
+            }
+        }
+    }
+    SettingGroup {
+        title: "Copy format";
+        enabled: root.on;
+        RadioGroup {
+            label: "Copy format";
+            tool: Tool.color;
+            enabled: root.on;
+            selected: ColorPickerState.format;
+            items: [
+                { text: root.formats[0], id: "format-hex", note: ColorPickerState.sample-hex },
+                { text: root.formats[1], id: "format-rgb", note: ColorPickerState.sample-rgb },
+                { text: root.formats[2], id: "format-hsl", note: ColorPickerState.sample-hsl },
+                { text: root.formats[3], id: "format-oklch", note: ColorPickerState.sample-oklch },
+            ];
+            selection-requested(choice) => { ColorPickerState.choose-format(choice); }
+        }
+    }
+    SettingGroup {
+        title: "After picking";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Then";
+                description: "The color is always copied.";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    Tabs {
+                        label: "After picking";
+                        tool: Tool.color;
+                        enabled: root.on;
+                        items: [
+                            { text: "Copy and close", id: "after-pick-copy" },
+                            { text: "Show color details", id: "after-pick-details" },
+                        ];
+                        current: ColorPickerState.after-pick;
+                        selection-requested(choice) => { ColorPickerState.choose-after-pick(choice); }
+                    }
+                }
+            }
+        }
+    }
+    SettingGroup {
+        title: "Recent colors";
+        enabled: root.on;
+        if ColorPickerState.recent.length > 0: RecentGrid { on: root.on; }
+        RowList {
+            if ColorPickerState.recent.length == 0: SettingRow {
+                title: "No colors picked yet.";
+                enabled: root.on;
+            }
+            if ColorPickerState.recent.length > 0: SettingRow {
+                title: "Select a color to copy it as " + root.formats[ColorPickerState.format] + ".";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Clear all";
+                        label: "Clear all recent colors";
+                        tool: Tool.color;
+                        enabled: root.on;
+                        accessible-id: "clear-recent";
+                        clicked => { ColorPickerState.clear-recent(); }
+                    }
+                }
+            }
+            SettingRow {
+                title: "Colors to keep";
+                description: "0 keeps none.";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    NumberField {
+                        label: "Recent colors to keep";
+                        tool: Tool.color;
+                        enabled: root.on;
+                        value: ColorPickerState.history-size;
+                        minimum: 0;
+                        maximum: 48;
+                        accessible-id: "history-size";
+                        value-requested(value) => { ColorPickerState.set-history-size(value); }
+                    }
+                }
+            }
+        }
+    }
+}

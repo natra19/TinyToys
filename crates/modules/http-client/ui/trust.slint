@@ -1,0 +1,247 @@
+// The questions (trust, conflicts, delete) and the forms (save, names, define).
+import { Tokens, Tool, Button, ButtonKind, Checkbox, Select, Tabs, ScrollArea } from "@tt-ui/widgets.slint";
+import { HttpData, QuestionButton } from "data.slint";
+import { Field } from "field.slint";
+
+// The last button is the safe one. It has the keyboard when the sheet opens, so that Enter
+// pressed by habit grants nothing; Tab and the arrows go round the buttons and nowhere else.
+component QuestionSheet inherits FocusScope {
+    // the focused button, and a count that changes even when the index does not
+    property <int> turn: HttpData.q-buttons.length - 1;
+    // a click that was meant for what was there a moment ago does nothing; keys work at once
+    property <bool> armed;
+    Timer {
+        interval: 400ms;
+        running: !root.armed;
+        triggered => { root.armed = true; }
+    }
+
+    function move(by: int) {
+        self.turn = mod(self.turn + by, max(1, HttpData.q-buttons.length));
+    }
+    capture-key-pressed(e) => {
+        if (e.text == Key.Escape) {
+            if (!e.repeat) { HttpData.act("question", -1); }
+            return accept;
+        }
+        if (e.text == Key.Tab || e.text == Key.RightArrow) { self.move(1); return accept; }
+        if (e.text == Key.Backtab || e.text == Key.LeftArrow) { self.move(-1); return accept; }
+        if (e.text == Key.UpArrow) { rows.content-y = min(0px, rows.content-y + 24px); return accept; }
+        if (e.text == Key.DownArrow) {
+            rows.content-y = max(min(0px, rows.height - rows.natural-height), rows.content-y - 24px);
+            return accept;
+        }
+        reject
+    }
+    key-pressed => { accept }
+    Rectangle { background: Tokens.backdrop; }
+    TouchArea { scroll-event => { accept } }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(520px, root.width - 2 * Tokens.space-4);
+        height: min(content.preferred-height, root.height - 2 * Tokens.space-4);
+        background: Tokens.raised;
+        border-width: Tokens.hairline;
+        border-color: Tokens.control-border;
+        border-radius: Tokens.radius-block;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: HttpData.q-title;
+        TouchArea { }
+        content := VerticalLayout {
+            padding: Tokens.space-5;
+            spacing: Tokens.space-3;
+            Text {
+                text: HttpData.q-title;
+                color: Tokens.text;
+                font-size: Tokens.font-block;
+                font-weight: Tokens.weight-strong;
+                wrap: word-wrap;
+                accessible-id: "http-dlg-title";
+            }
+            // what someone else wrote sits under the app's own labels; many secrets scroll, so
+            // that every one is named and the buttons stay in the window
+            rows := ScrollArea {
+                follow-focus: false;
+                height: min(self.natural-height, max(64px, root.height - 280px));
+                VerticalLayout {
+                    spacing: Tokens.space-3;
+                    padding-right: Tokens.space-3;
+                    for row in HttpData.q-rows: HorizontalLayout {
+                        spacing: Tokens.space-3;
+                        Text {
+                            width: 96px;
+                            text: row.label;
+                            color: Tokens.text2;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: row.value;
+                            color: Tokens.text;
+                            font-weight: Tokens.weight-strong;
+                            wrap: char-wrap;
+                            accessible-label: row.label + ": " + row.value;
+                        }
+                    }
+                }
+            }
+            Text {
+                text: HttpData.q-text;
+                color: Tokens.text;
+                wrap: word-wrap;
+                accessible-id: "http-dlg-body";
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: Tokens.space-2;
+                for button[index] in HttpData.q-buttons: Button {
+                    property <bool> wanted: root.turn == index;
+                    text: button.label;
+                    tool: Tool.http;
+                    on-raised: true;
+                    kind: index == HttpData.q-buttons.length - 1 ? ButtonKind.primary : ButtonKind.secondary;
+                    accessible-id: button.id;
+                    init => { if (self.wanted) { self.focus(); } }
+                    changed wanted => { if (self.wanted) { self.focus(); } }
+                    clicked => { HttpData.act("question", index); }
+                }
+            }
+        }
+    }
+    if !root.armed: TouchArea { }
+}
+
+component FormSheet inherits FocusScope {
+    capture-key-pressed(e) => {
+        if (e.text == Key.Escape) {
+            if (!e.repeat) { HttpData.act("dialog-cancel", 0); }
+            return accept;
+        }
+        reject
+    }
+    key-pressed => { accept }
+    Rectangle { background: Tokens.backdrop; }
+    TouchArea { scroll-event => { accept } }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(480px, root.width - 2 * Tokens.space-4);
+        height: min(content.preferred-height, root.height - 2 * Tokens.space-4);
+        background: Tokens.raised;
+        border-width: Tokens.hairline;
+        border-color: Tokens.control-border;
+        border-radius: Tokens.radius-block;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: HttpData.f-title;
+        TouchArea { }
+        content := VerticalLayout {
+            padding: Tokens.space-5;
+            spacing: Tokens.space-3;
+            Text {
+                text: HttpData.f-title;
+                color: Tokens.text;
+                font-size: Tokens.font-block;
+                font-weight: Tokens.weight-strong;
+                accessible-id: "http-dlg-title";
+            }
+            if HttpData.f-lead != "": Text {
+                text: HttpData.f-lead;
+                color: Tokens.text2;
+                wrap: char-wrap;
+                accessible-id: "http-dlg-lead";
+            }
+            if HttpData.f-label != "": VerticalLayout {
+                spacing: Tokens.space-1;
+                Text { text: HttpData.f-label; color: Tokens.text; }
+                Field {
+                    key: "form-name";
+                    id: "http-form-name";
+                    label: HttpData.f-label;
+                    mono: false;
+                    secret: HttpData.f-checked && HttpData.f-check-label == "Secret";
+                    value: HttpData.f-value;
+                    init => { self.focus-all(); }
+                }
+            }
+            if HttpData.f-choices-label != "": VerticalLayout {
+                spacing: Tokens.space-1;
+                Text { text: HttpData.f-choices-label; color: Tokens.text; }
+                HorizontalLayout {
+                    alignment: start;
+                    Tabs {
+                        label: HttpData.f-choices-label;
+                        tool: Tool.http;
+                        items: [{ text: HttpData.f-choices[0] }, { text: HttpData.f-choices[1] }];
+                        current: HttpData.f-chosen;
+                        selection-requested(i) => { HttpData.act("form-choose", i); }
+                    }
+                }
+            }
+            if HttpData.f-choices-label == "" && HttpData.f-choices.length > 0: Select {
+                label: "Where";
+                tool: Tool.http;
+                options: HttpData.f-choices;
+                current: HttpData.f-chosen;
+                selection-requested(i) => { HttpData.act("form-choose", i); }
+                init => { if (HttpData.f-label == "") { self.focus(); } }
+            }
+            if HttpData.f-check-label != "": Checkbox {
+                text: HttpData.f-check-label;
+                tool: Tool.http;
+                checked: HttpData.f-checked;
+                toggled => { HttpData.act("form-check", 0); }
+            }
+            if HttpData.f-second-label != "": Checkbox {
+                text: HttpData.f-second-label;
+                tool: Tool.http;
+                checked: HttpData.f-second;
+                toggled => { HttpData.act("form-second", 0); }
+            }
+            if HttpData.f-use && HttpData.f-value != "": Text {
+                text: "Use {{" + HttpData.f-value + "}} in your next request.";
+                color: Tokens.text2;
+                wrap: char-wrap;
+            }
+            if HttpData.f-preview != "": Text {
+                text: HttpData.f-preview;
+                color: Tokens.text2;
+                font-size: Tokens.font-small;
+                wrap: char-wrap;
+            }
+            if HttpData.f-note != "": Text {
+                text: HttpData.f-note;
+                color: Tokens.text2;
+                wrap: word-wrap;
+                accessible-id: "http-dlg-body";
+            }
+            if HttpData.f-error != "": Text { text: HttpData.f-error; color: Tokens.danger; wrap: word-wrap; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: Tokens.space-2;
+                Button {
+                    text: "Cancel";
+                    tool: Tool.http;
+                    on-raised: true;
+                    accessible-id: "http-dlg-cancel";
+                    init => { if (HttpData.f-label == "" && HttpData.f-choices.length == 0) { self.focus(); } }
+                    clicked => { HttpData.act("dialog-cancel", 0); }
+                }
+                if HttpData.f-primary != "": Button {
+                    text: HttpData.f-primary;
+                    kind: ButtonKind.primary;
+                    tool: Tool.http;
+                    accessible-id: "http-dlg-ok";
+                    clicked => { HttpData.act("form-ok", 0); }
+                }
+            }
+        }
+    }
+}
+
+export component TrustOverlays inherits Rectangle {
+    // two sheets that take turns: a new question is always a new sheet
+    if HttpData.dialog == 5 && mod(HttpData.q-serial, 2) == 0: QuestionSheet { width: root.width; height: root.height; }
+    if HttpData.dialog == 5 && mod(HttpData.q-serial, 2) == 1: QuestionSheet { width: root.width; height: root.height; }
+    if HttpData.dialog == 6 && mod(HttpData.f-serial, 2) == 0: FormSheet { width: root.width; height: root.height; }
+    if HttpData.dialog == 6 && mod(HttpData.f-serial, 2) == 1: FormSheet { width: root.width; height: root.height; }
+}

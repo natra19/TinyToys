@@ -1,0 +1,175 @@
+// The pieces of the paste popup: one row of a list, the preview and the footer hints.
+import { Tokens, Tool, Icon, Icons, KeyCaps } from "@tt-ui/widgets.slint";
+
+export enum RowIcon { text, markdown, json, no-line-breaks, document, html, image }
+
+export struct PopupRow {
+    // accessible-id of the row
+    id: string,
+    icon: RowIcon,
+    label: string,
+    trailing: string,
+    // 0: no key digit
+    digit: int,
+    has-thumbnail: bool,
+    thumbnail: image,
+    // a history item: it can be expanded
+    chevron: bool,
+    expanded: bool,
+    // below its item, indented
+    child: bool,
+    // only says something: not selectable
+    quiet: bool,
+}
+
+export struct KeyHint { key: string, label: string }
+
+global RowStyle {
+    public pure function icon(which: RowIcon) -> image {
+        return which == RowIcon.markdown ? Icons.text-header
+            : which == RowIcon.json ? Icons.braces
+            : which == RowIcon.no-line-breaks ? Icons.text-wrap-off
+            : which == RowIcon.document ? Icons.document
+            : which == RowIcon.html ? Icons.code
+            : which == RowIcon.image ? Icons.image
+            : Icons.text-t;
+    }
+}
+
+export component OptionRow inherits Rectangle {
+    in property <PopupRow> data;
+    in property <bool> selected;
+    in property <int> index;
+    in property <int> count;
+    callback clicked();
+    callback chevron-clicked();
+
+    property <bool> contrast: Tokens.high-contrast && self.selected;
+    property <color> ink: self.contrast ? Tokens.hc-highlight-text : Tokens.text;
+    property <color> icon-ink: self.contrast ? Tokens.hc-highlight-text : Tokens.text2;
+    // without a fill of its own the row lies on the window
+    property <bool> filled: self.selected || (area.has-hover && !self.data.quiet);
+    property <color> quiet-ink: self.contrast ? Tokens.hc-highlight-text
+        : self.filled ? Tokens.text2 : Tokens.text2-on-popup;
+    // only history items have a chevron; the rest are the roomier-to-read format rows
+    property <bool> item: self.data.chevron;
+
+    border-radius: Tokens.radius-item;
+    background: self.contrast ? Tokens.hc-highlight
+        : self.selected ? Tokens.tool(Tool.copy).tint
+        : area.has-hover && !self.data.quiet ? Tokens.hover : transparent;
+
+    accessible-role: list-item;
+    accessible-id: self.data.id;
+    accessible-label: self.data.label;
+    accessible-description: self.data.trailing;
+    accessible-item-selectable: !self.data.quiet;
+    accessible-enabled: !self.data.quiet;
+    accessible-expandable: self.data.chevron;
+    accessible-expanded: self.data.expanded;
+    accessible-item-selected: self.selected;
+    accessible-item-index: self.index;
+    accessible-item-count: self.count;
+    accessible-action-default => { self.clicked(); }
+
+    area := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    if root.selected: Rectangle {
+        x: 0;
+        y: Tokens.space-1 + Tokens.stroke;
+        width: Tokens.nav-bar;
+        height: parent.height - 2 * self.y;
+        border-radius: Tokens.radius-small;
+        background: Tokens.tool(Tool.copy).mid;
+    }
+    HorizontalLayout {
+        padding-left: root.item ? Tokens.space-3 : Tokens.space-2;
+        padding-right: Tokens.space-1;
+        spacing: root.item ? Tokens.space-3 : Tokens.space-2;
+        if root.data.digit > 0: VerticalLayout {
+            alignment: center;
+            KeyCaps { keys: [root.data.digit + ""]; size: Tokens.icon-size; }
+        }
+        if !root.data.quiet: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: RowStyle.icon(root.data.icon);
+                tint: root.icon-ink;
+                size: Tokens.icon-size;
+            }
+        }
+        if root.data.has-thumbnail: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 48px;
+                height: 32px;
+                border-radius: Tokens.radius-small;
+                border-width: Tokens.hairline;
+                border-color: Tokens.line;
+                clip: true;
+                Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: root.data.thumbnail;
+                    image-fit: cover;
+                    accessible-role: none;
+                }
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.data.label;
+            color: root.data.quiet ? root.quiet-ink : root.ink;
+            font-weight: root.selected ? Tokens.weight-strong : Tokens.weight-normal;
+            vertical-alignment: center;
+            overflow: elide;
+            wrap: no-wrap;
+            accessible-role: none;
+        }
+        if root.data.trailing != "": Text {
+            text: root.data.trailing;
+            color: root.quiet-ink;
+            font-size: Tokens.font-small;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if root.data.chevron: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: Tokens.control-height;
+                height: Tokens.control-height;
+                border-radius: Tokens.radius-control;
+                background: go.has-hover ? Tokens.quiet : transparent;
+                accessible-role: button;
+                accessible-id: root.data.id + "-formats";
+                accessible-label: "Formats";
+                accessible-action-default => { root.chevron-clicked(); }
+                go := TouchArea {
+                    clicked => { root.chevron-clicked(); }
+                }
+                Icon {
+                    source: root.data.expanded ? Icons.chevron-down : Icons.chevron-right;
+                    tint: root.selected ? root.ink : Tokens.text2;
+                    size: Tokens.icon-small;
+                }
+            }
+        }
+    }
+}
+
+// one line of small text, each entry a key and what it does
+export component Hints inherits HorizontalLayout {
+    in property <[KeyHint]> hints;
+    padding-left: Tokens.space-4;
+    padding-right: Tokens.space-4;
+    spacing: Tokens.space-4;
+    alignment: start;
+    for hint in root.hints: Text {
+        text: hint.key + " " + hint.label;
+        color: Tokens.text2-on-popup;
+        font-size: Tokens.font-small;
+        vertical-alignment: center;
+    }
+}

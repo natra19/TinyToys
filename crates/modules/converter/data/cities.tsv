@@ -1,0 +1,7007 @@
+# Source: GeoNames cities15000 and countryInfo (https://download.geonames.org/export/dump/)
+# Date: 2026-12-27
+# Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), filtered
+@zones
+Africa/Abidjan
+Africa/Accra
+Africa/Addis_Ababa
+Africa/Algiers
+Africa/Asmara
+Africa/Bamako
+Africa/Bangui
+Africa/Banjul
+Africa/Bissau
+Africa/Blantyre
+Africa/Brazzaville
+Africa/Bujumbura
+Africa/Cairo
+Africa/Casablanca
+Africa/Ceuta
+Africa/Conakry
+Africa/Dakar
+Africa/Dar_es_Salaam
+Africa/Djibouti
+Africa/Douala
+Africa/El_Aaiun
+Africa/Freetown
+Africa/Gaborone
+Africa/Harare
+Africa/Johannesburg
+Africa/Juba
+Africa/Kampala
+Africa/Khartoum
+Africa/Kigali
+Africa/Kinshasa
+Africa/Lagos
+Africa/Libreville
+Africa/Lome
+Africa/Luanda
+Africa/Lubumbashi
+Africa/Lusaka
+Africa/Malabo
+Africa/Maputo
+Africa/Maseru
+Africa/Mbabane
+Africa/Mogadishu
+Africa/Monrovia
+Africa/Nairobi
+Africa/Ndjamena
+Africa/Niamey
+Africa/Nouakchott
+Africa/Ouagadougou
+Africa/Porto-Novo
+Africa/Sao_Tome
+Africa/Tripoli
+Africa/Tunis
+Africa/Windhoek
+America/Anchorage
+America/Anguilla
+America/Antigua
+America/Araguaina
+America/Argentina/Buenos_Aires
+America/Argentina/Catamarca
+America/Argentina/Cordoba
+America/Argentina/Jujuy
+America/Argentina/La_Rioja
+America/Argentina/Mendoza
+America/Argentina/Rio_Gallegos
+America/Argentina/Salta
+America/Argentina/San_Juan
+America/Argentina/San_Luis
+America/Argentina/Tucuman
+America/Argentina/Ushuaia
+America/Aruba
+America/Asuncion
+America/Bahia
+America/Bahia_Banderas
+America/Barbados
+America/Belem
+America/Belize
+America/Boa_Vista
+America/Bogota
+America/Boise
+America/Campo_Grande
+America/Cancun
+America/Caracas
+America/Cayenne
+America/Cayman
+America/Chicago
+America/Chihuahua
+America/Ciudad_Juarez
+America/Costa_Rica
+America/Coyhaique
+America/Cuiaba
+America/Curacao
+America/Dawson_Creek
+America/Denver
+America/Detroit
+America/Dominica
+America/Edmonton
+America/Eirunepe
+America/El_Salvador
+America/Fortaleza
+America/Glace_Bay
+America/Grand_Turk
+America/Grenada
+America/Guadeloupe
+America/Guatemala
+America/Guayaquil
+America/Guyana
+America/Halifax
+America/Havana
+America/Hermosillo
+America/Indiana/Indianapolis
+America/Indiana/Vincennes
+America/Jamaica
+America/Juneau
+America/Kentucky/Louisville
+America/Kralendijk
+America/La_Paz
+America/Lima
+America/Los_Angeles
+America/Lower_Princes
+America/Maceio
+America/Managua
+America/Manaus
+America/Marigot
+America/Martinique
+America/Matamoros
+America/Mazatlan
+America/Merida
+America/Mexico_City
+America/Miquelon
+America/Moncton
+America/Monterrey
+America/Montevideo
+America/Montserrat
+America/Nassau
+America/New_York
+America/North_Dakota/New_Salem
+America/Nuuk
+America/Ojinaga
+America/Panama
+America/Paramaribo
+America/Phoenix
+America/Port-au-Prince
+America/Port_of_Spain
+America/Porto_Velho
+America/Puerto_Rico
+America/Punta_Arenas
+America/Recife
+America/Regina
+America/Rio_Branco
+America/Santarem
+America/Santiago
+America/Santo_Domingo
+America/Sao_Paulo
+America/St_Barthelemy
+America/St_Johns
+America/St_Kitts
+America/St_Lucia
+America/St_Thomas
+America/St_Vincent
+America/Swift_Current
+America/Tegucigalpa
+America/Tijuana
+America/Toronto
+America/Tortola
+America/Vancouver
+America/Whitehorse
+America/Winnipeg
+Arctic/Longyearbyen
+Asia/Aden
+Asia/Almaty
+Asia/Amman
+Asia/Anadyr
+Asia/Aqtau
+Asia/Aqtobe
+Asia/Ashgabat
+Asia/Atyrau
+Asia/Baghdad
+Asia/Bahrain
+Asia/Baku
+Asia/Bangkok
+Asia/Barnaul
+Asia/Beirut
+Asia/Bishkek
+Asia/Brunei
+Asia/Chita
+Asia/Colombo
+Asia/Damascus
+Asia/Dhaka
+Asia/Dili
+Asia/Dubai
+Asia/Dushanbe
+Asia/Famagusta
+Asia/Gaza
+Asia/Hebron
+Asia/Ho_Chi_Minh
+Asia/Hong_Kong
+Asia/Hovd
+Asia/Irkutsk
+Asia/Jakarta
+Asia/Jayapura
+Asia/Jerusalem
+Asia/Kabul
+Asia/Kamchatka
+Asia/Karachi
+Asia/Kathmandu
+Asia/Kolkata
+Asia/Krasnoyarsk
+Asia/Kuala_Lumpur
+Asia/Kuching
+Asia/Kuwait
+Asia/Macau
+Asia/Magadan
+Asia/Makassar
+Asia/Manila
+Asia/Muscat
+Asia/Nicosia
+Asia/Novokuznetsk
+Asia/Novosibirsk
+Asia/Omsk
+Asia/Oral
+Asia/Phnom_Penh
+Asia/Pontianak
+Asia/Pyongyang
+Asia/Qatar
+Asia/Qostanay
+Asia/Qyzylorda
+Asia/Riyadh
+Asia/Sakhalin
+Asia/Samarkand
+Asia/Seoul
+Asia/Shanghai
+Asia/Singapore
+Asia/Taipei
+Asia/Tashkent
+Asia/Tbilisi
+Asia/Tehran
+Asia/Thimphu
+Asia/Tokyo
+Asia/Tomsk
+Asia/Ulaanbaatar
+Asia/Urumqi
+Asia/Vientiane
+Asia/Vladivostok
+Asia/Yakutsk
+Asia/Yangon
+Asia/Yekaterinburg
+Asia/Yerevan
+Atlantic/Azores
+Atlantic/Bermuda
+Atlantic/Canary
+Atlantic/Cape_Verde
+Atlantic/Faroe
+Atlantic/Madeira
+Atlantic/Reykjavik
+Atlantic/South_Georgia
+Atlantic/St_Helena
+Atlantic/Stanley
+Australia/Adelaide
+Australia/Brisbane
+Australia/Broken_Hill
+Australia/Darwin
+Australia/Hobart
+Australia/Melbourne
+Australia/Perth
+Australia/Sydney
+Europe/Amsterdam
+Europe/Andorra
+Europe/Astrakhan
+Europe/Athens
+Europe/Belgrade
+Europe/Berlin
+Europe/Bratislava
+Europe/Brussels
+Europe/Bucharest
+Europe/Budapest
+Europe/Chisinau
+Europe/Copenhagen
+Europe/Dublin
+Europe/Gibraltar
+Europe/Guernsey
+Europe/Helsinki
+Europe/Isle_of_Man
+Europe/Istanbul
+Europe/Jersey
+Europe/Kaliningrad
+Europe/Kirov
+Europe/Kyiv
+Europe/Lisbon
+Europe/Ljubljana
+Europe/London
+Europe/Luxembourg
+Europe/Madrid
+Europe/Malta
+Europe/Mariehamn
+Europe/Minsk
+Europe/Monaco
+Europe/Moscow
+Europe/Oslo
+Europe/Paris
+Europe/Podgorica
+Europe/Prague
+Europe/Riga
+Europe/Rome
+Europe/Samara
+Europe/San_Marino
+Europe/Sarajevo
+Europe/Saratov
+Europe/Simferopol
+Europe/Skopje
+Europe/Sofia
+Europe/Stockholm
+Europe/Tallinn
+Europe/Tirane
+Europe/Ulyanovsk
+Europe/Vaduz
+Europe/Vatican
+Europe/Vienna
+Europe/Vilnius
+Europe/Volgograd
+Europe/Warsaw
+Europe/Zagreb
+Europe/Zurich
+Indian/Antananarivo
+Indian/Christmas
+Indian/Cocos
+Indian/Comoro
+Indian/Kerguelen
+Indian/Mahe
+Indian/Maldives
+Indian/Mauritius
+Indian/Mayotte
+Indian/Reunion
+Pacific/Apia
+Pacific/Auckland
+Pacific/Bougainville
+Pacific/Efate
+Pacific/Fiji
+Pacific/Funafuti
+Pacific/Guadalcanal
+Pacific/Guam
+Pacific/Honolulu
+Pacific/Majuro
+Pacific/Nauru
+Pacific/Niue
+Pacific/Norfolk
+Pacific/Noumea
+Pacific/Pago_Pago
+Pacific/Palau
+Pacific/Pitcairn
+Pacific/Pohnpei
+Pacific/Port_Moresby
+Pacific/Rarotonga
+Pacific/Saipan
+Pacific/Tahiti
+Pacific/Tarawa
+Pacific/Tongatapu
+Pacific/Wallis
+@countries
+AD	Andorra
+AE	United Arab Emirates
+AF	Afghanistan
+AG	Antigua and Barbuda
+AI	Anguilla
+AL	Albania
+AM	Armenia
+AO	Angola
+AR	Argentina
+AS	American Samoa
+AT	Austria
+AU	Australia
+AW	Aruba
+AX	Aland Islands
+AZ	Azerbaijan
+BA	Bosnia and Herzegovina
+BB	Barbados
+BD	Bangladesh
+BE	Belgium
+BF	Burkina Faso
+BG	Bulgaria
+BH	Bahrain
+BI	Burundi
+BJ	Benin
+BL	Saint Barthelemy
+BM	Bermuda
+BN	Brunei
+BO	Bolivia
+BQ	Bonaire, Saint Eustatius and Saba 
+BR	Brazil
+BS	Bahamas
+BT	Bhutan
+BW	Botswana
+BY	Belarus
+BZ	Belize
+CA	Canada
+CC	Cocos Islands
+CD	Democratic Republic of the Congo
+CF	Central African Republic
+CG	Republic of the Congo
+CH	Switzerland
+CI	Ivory Coast
+CK	Cook Islands
+CL	Chile
+CM	Cameroon
+CN	China
+CO	Colombia
+CR	Costa Rica
+CU	Cuba
+CV	Cabo Verde
+CW	Curacao
+CX	Christmas Island
+CY	Cyprus
+CZ	Czechia
+DE	Germany
+DJ	Djibouti
+DK	Denmark
+DM	Dominica
+DO	Dominican Republic
+DZ	Algeria
+EC	Ecuador
+EE	Estonia
+EG	Egypt
+EH	Western Sahara
+ER	Eritrea
+ES	Spain
+ET	Ethiopia
+FI	Finland
+FJ	Fiji
+FK	Falkland Islands
+FM	Micronesia
+FO	Faroe Islands
+FR	France
+GA	Gabon
+GB	United Kingdom
+GD	Grenada
+GE	Georgia
+GF	French Guiana
+GG	Guernsey
+GH	Ghana
+GI	Gibraltar
+GL	Greenland
+GM	Gambia
+GN	Guinea
+GP	Guadeloupe
+GQ	Equatorial Guinea
+GR	Greece
+GS	South Georgia and the South Sandwich Islands
+GT	Guatemala
+GU	Guam
+GW	Guinea-Bissau
+GY	Guyana
+HK	Hong Kong
+HN	Honduras
+HR	Croatia
+HT	Haiti
+HU	Hungary
+ID	Indonesia
+IE	Ireland
+IL	Israel
+IM	Isle of Man
+IN	India
+IQ	Iraq
+IR	Iran
+IS	Iceland
+IT	Italy
+JE	Jersey
+JM	Jamaica
+JO	Jordan
+JP	Japan
+KE	Kenya
+KG	Kyrgyzstan
+KH	Cambodia
+KI	Kiribati
+KM	Comoros
+KN	Saint Kitts and Nevis
+KP	North Korea
+KR	South Korea
+KW	Kuwait
+KY	Cayman Islands
+KZ	Kazakhstan
+LA	Laos
+LB	Lebanon
+LC	Saint Lucia
+LI	Liechtenstein
+LK	Sri Lanka
+LR	Liberia
+LS	Lesotho
+LT	Lithuania
+LU	Luxembourg
+LV	Latvia
+LY	Libya
+MA	Morocco
+MC	Monaco
+MD	Moldova
+ME	Montenegro
+MF	Saint Martin
+MG	Madagascar
+MH	Marshall Islands
+MK	North Macedonia
+ML	Mali
+MM	Myanmar
+MN	Mongolia
+MO	Macao
+MP	Northern Mariana Islands
+MQ	Martinique
+MR	Mauritania
+MS	Montserrat
+MT	Malta
+MU	Mauritius
+MV	Maldives
+MW	Malawi
+MX	Mexico
+MY	Malaysia
+MZ	Mozambique
+NA	Namibia
+NC	New Caledonia
+NE	Niger
+NF	Norfolk Island
+NG	Nigeria
+NI	Nicaragua
+NL	The Netherlands
+NO	Norway
+NP	Nepal
+NR	Nauru
+NU	Niue
+NZ	New Zealand
+OM	Oman
+PA	Panama
+PE	Peru
+PF	French Polynesia
+PG	Papua New Guinea
+PH	Philippines
+PK	Pakistan
+PL	Poland
+PM	Saint Pierre and Miquelon
+PN	Pitcairn
+PR	Puerto Rico
+PS	Palestinian Territory
+PT	Portugal
+PW	Palau
+PY	Paraguay
+QA	Qatar
+RE	Reunion
+RO	Romania
+RS	Serbia
+RU	Russia
+RW	Rwanda
+SA	Saudi Arabia
+SB	Solomon Islands
+SC	Seychelles
+SD	Sudan
+SE	Sweden
+SG	Singapore
+SH	Saint Helena
+SI	Slovenia
+SJ	Svalbard and Jan Mayen
+SK	Slovakia
+SL	Sierra Leone
+SM	San Marino
+SN	Senegal
+SO	Somalia
+SR	Suriname
+SS	South Sudan
+ST	Sao Tome and Principe
+SV	El Salvador
+SX	Sint Maarten
+SY	Syria
+SZ	Eswatini
+TC	Turks and Caicos Islands
+TD	Chad
+TF	French Southern Territories
+TG	Togo
+TH	Thailand
+TJ	Tajikistan
+TL	Timor Leste
+TM	Turkmenistan
+TN	Tunisia
+TO	Tonga
+TR	Turkey
+TT	Trinidad and Tobago
+TV	Tuvalu
+TW	Taiwan
+TZ	Tanzania
+UA	Ukraine
+UG	Uganda
+US	United States
+UY	Uruguay
+UZ	Uzbekistan
+VA	Vatican
+VC	Saint Vincent and the Grenadines
+VE	Venezuela
+VG	British Virgin Islands
+VI	U.S. Virgin Islands
+VN	Vietnam
+VU	Vanuatu
+WF	Wallis and Futuna
+WS	Samoa
+XK	Kosovo
+YE	Yemen
+YT	Mayotte
+ZA	South Africa
+ZM	Zambia
+ZW	Zimbabwe
+@cities
+Shanghai		CN	229	24874
+Chongqing		CN	229	22000
+Chengdu		CN	229	20937
+Beijing		CN	229	18960
+Guangzhou		CN	229	18676
+Shenzhen		CN	229	17494
+Kinshasa		CD	29	16000
+Istanbul		TR	281	15701
+Lagos		NG	30	15388
+Ho Chi Minh City		VN	193	14002
+Tianjin		CN	229	13866
+Wuhan		CN	229	13739
+Lahore		PK	202	13004
+Xi’an	Xi'an	CN	229	12952
+Mumbai		IN	204	12691
+São Paulo	Sao Paulo	BR	151	12400
+Mexico City		MX	126	12294
+Hangzhou		CN	229	11936
+Karachi		PK	202	11624
+Delhi		IN	204	11034
+Moscow		RU	295	10381
+Dhaka		BD	186	10356
+Seoul		KR	228	10349
+Harbin		CN	229	10009
+Tokyo		JP	236	9733
+Dongguan		CN	229	9644
+Cairo		EG	12	9606
+Hefei		CN	229	9465
+Johannesburg		ZA	24	9418
+Weifang		CN	229	9386
+Nanjing		CN	229	9314
+Shenyang		CN	229	9070
+Foshan		CN	229	9042
+London		GB	288	8961
+New York City		US	133	8804
+Jakarta		ID	197	8540
+Bengaluru		IN	204	8495
+Jinan		CN	229	8352
+Hanoi		VN	178	8053
+Taipei		TW	231	7871
+Lima		PE	115	7737
+Bogotá	Bogota	CO	76	7674
+Dalian		CN	229	7450
+Hong Kong		HK	194	7396
+Baghdad		IQ	175	7216
+Wuzhong		CN	229	7202
+Qingdao		CN	229	7172
+Tehran		IR	234	7153
+Yantai		CN	229	7102
+Hyderabad		IN	204	6993
+Rio de Janeiro		BR	151	6747
+Suzhou		CN	229	6715
+Puxi		CN	229	6683
+Zhengzhou		CN	229	6650
+Ahmedabad		IN	204	6357
+Abidjan		CI	0	6321
+Nanning		CN	229	5977
+Kunming		CN	229	5950
+Shijiazhuang		CN	229	5758
+Changchun		CN	229	5691
+Pudong		CN	229	5681
+Sydney		AU	263	5638
+Singapore		SG	230	5638
+Melbourne		AU	261	5435
+Dar es Salaam		TZ	17	5383
+Saint Petersburg		RU	295	5351
+Taiyuan		CN	229	5305
+Alexandria		EG	12	5263
+Bangkok		TH	178	5104
+Kano		NG	30	4910
+Santiago		CL	149	4837
+Cape Town		ZA	24	4772
+Peshawar		PK	202	4758
+Zibo		CN	229	4704
+Jeddah		SA	225	4697
+Chennai		IN	204	4681
+Kolkata		IN	204	4631
+Xiamen		CN	229	4617
+Surat		IN	204	4591
+Yangzhou		CN	229	4559
+Huai'an		CN	229	4556
+Guiyang		CN	229	4506
+Yangon		MM	243	4477
+Bao'an		CN	229	4476
+Kabul		AF	200	4434
+Nairobi		KE	42	4397
+Wuxi		CN	229	4396
+Giza		EG	12	4367
+Lanzhou		CN	229	4359
+Bamako		ML	5	4227
+Riyadh		SA	225	4205
+Fuzhou		CN	229	4094
+Ürümqi	UEruemqi	CN	239	4054
+New Taipei City		TW	231	4004
+New Territories		HK	194	3984
+Chattogram		BD	186	3920
+Addis Ababa		ET	2	3860
+Zaozhuang		CN	229	3855
+Zhongshan		CN	229	3841
+Shantou		CN	229	3838
+Los Angeles		US	116	3820
+Faisalabad		PK	202	3800
+Dubai		AE	188	3790
+Yokohama		JP	236	3777
+Ningbo		CN	229	3731
+Nanhai		CN	229	3667
+Casablanca		MA	13	3665
+Ibadan		NG	30	3649
+Puyang		CN	229	3590
+Ankara		TR	281	3517
+Shiyan		CN	229	3460
+Hohhot		CN	229	3446
+Berlin		DE	269	3426
+Tangshan		CN	229	3372
+Rawalpindi		PK	202	3357
+Lüliang	Lueliang	CN	229	3346
+Durban		ZA	24	3338
+Anshan		CN	229	3325
+Changzhou		CN	229	3290
+Busan		KR	228	3285
+Madrid		ES	290	3255
+Pyongyang		KP	221	3222
+Pune		IN	204	3124
+Datong		CN	229	3105
+Bursa		TR	281	3101
+Changsha		CN	229	3093
+Quezon City		PH	212	3084
+Jaipur		IN	204	3046
+Huainan		CN	229	3033
+Surabaya		ID	197	3018
+Incheon		KR	228	3015
+Haikou		CN	229	3001
+Caracas		VE	80	3000
+Kyiv		UA	285	2952
+İzmir	Izmir	TR	281	2938
+Huizhou		CN	229	2900
+Buenos Aires		AR	56	2891
+Yinchuan		CN	229	2859
+Taichung		TW	231	2850
+Kanpur		IN	204	2823
+Toronto		CA	161	2794
+Quito		EC	103	2781
+Brisbane		AU	257	2780
+Luanda		AO	33	2776
+Baotou		CN	229	2761
+Osaka		JP	236	2753
+Linyi		CN	229	2743
+Baoding		CN	229	2739
+Kaohsiung		TW	231	2737
+Brooklyn		US	133	2736
+Guayaquil		EC	103	2723
+Belo Horizonte		BR	151	2721
+Minhang		CN	229	2716
+Bazhong		CN	229	2712
+Salvador		BR	70	2711
+Abuja		NG	30	2690
+Gazipur		BD	186	2674
+Chicago		US	83	2664
+Wenzhou		CN	229	2650
+Bekasi		ID	197	2648
+Dakar		SN	16	2646
+Haiphong		VN	178	2625
+Yunfu		CN	229	2612
+Navi Mumbai		IN	204	2600
+Mogadishu		SO	40	2587
+Kumasi		GH	1	2544
+Bandung		ID	197	2528
+Gujranwala		PK	202	2511
+Medan		ID	197	2486
+Lucknow		IN	204	2472
+Xining		CN	229	2467
+Ouagadougou		BF	46	2415
+Nagpur		IN	204	2405
+Fortaleza		BR	97	2400
+Cali		CO	76	2392
+Perth		AU	262	2384
+Daegu		KR	228	2365
+Algiers		DZ	3	2364
+Nanchang		CN	229	2357
+Baku		AZ	177	2351
+Nagoya		JP	236	2332
+Rome		IT	301	2318
+Queens		US	133	2316
+Houston		US	83	2314
+Mashhad		IR	234	2307
+Shaoxing		CN	229	2300
+Nantong		CN	229	2273
+Baoshan		CN	229	2265
+Kowloon		HK	194	2232
+Gaziantep		TR	281	2222
+Lubumbashi		CD	34	2221
+Manaus		BR	120	2219
+Lusaka		ZM	35	2212
+Brasília	Brasilia	BR	151	2207
+Zhuhai		CN	229	2207
+Santo Domingo		DO	150	2201
+Lomé	Lome	TG	32	2188
+Multan		PK	202	2169
+Havana		CU	106	2163
+Depok		ID	197	2163
+Ordos		CN	229	2153
+Paris		FR	297	2138
+Coimbatore		IN	204	2136
+Qingyang		CN	229	2125
+Port Harcourt		NG	30	2120
+Pretoria		ZA	24	2112
+Córdoba	Cordoba	AR	58	2106
+Mbuji-Mayi		CD	34	2101
+Aleppo		SY	185	2098
+Kunshan		CN	229	2092
+Al Mawşil al Jadīdah	Al Mawsil al Jadidah	IQ	175	2065
+Zunyi		CN	229	2037
+La Paz		BO	114	2004
+Lianyungang		CN	229	2001
+Medellín	Medellin	CO	76	1999
+Puning		CN	229	1998
+Indore		IN	204	1994
+Brazzaville		CG	10	1982
+Tashkent		UZ	232	1978
+Ganzhou		CN	229	1977
+Almaty		KZ	168	1977
+Khartoum		SD	27	1974
+Hamburg		DE	269	1973
+Sapporo		JP	236	1973
+Songjiang		CN	229	1973
+Accra		GH	1	1963
+Curitiba		BR	151	1948
+Sanaa		YE	167	1937
+Conakry		GN	15	1928
+Tangerang		ID	197	1927
+Tijuana		MX	160	1922
+Hyderabad		PK	202	1921
+Beirut		LB	180	1916
+Jieyang		CN	229	1899
+Jilin		CN	229	1895
+Jiading		CN	229	1886
+Bucharest		RO	272	1877
+Camayenne		GN	15	1871
+Kakamega		KE	42	1867
+Shangqiu		CN	229	1859
+Nanchong		CN	229	1858
+Tainan		TW	231	1856
+Kaduna		NG	30	1850
+Omdurman		SD	27	1849
+Davao		PH	212	1848
+Thāne	Thane	IN	204	1841
+Iztapalapa		MX	126	1835
+Diyarbakır	Diyarbakir	TR	281	1833
+Santa Cruz de la Sierra		BO	114	1831
+Vadodara		IN	204	1822
+Adana		TR	281	1816
+Nanyang		CN	229	1811
+Abu Dhabi		AE	188	1807
+Palembang		ID	197	1801
+Sharjah		AE	188	1800
+Bhopal		IN	204	1798
+Jiangmen		CN	229	1795
+Benin City		NG	30	1782
+Jiangyin		CN	229	1779
+Fuyang		CN	229	1768
+Montréal	Montreal	CA	161	1762
+Bayan Nur		CN	229	1760
+Chengtangcun		CN	229	1756
+Maracaibo		VE	80	1752
+Chaozhou		CN	229	1750
+Minsk		BY	293	1742
+Budapest		HU	273	1741
+Qingyuan		CN	229	1738
+Tai’an	Tai'an	CN	229	1735
+Rasapūdipalem	Rasapudipalem	IN	204	1728
+Pimpri-Chinchwad		IN	204	1727
+Caloocan		PH	212	1712
+Warsaw		PL	318	1702
+Soweto		ZA	24	1695
+Semarang		ID	197	1694
+Puebla		MX	126	1692
+Vienna		AT	315	1691
+Barcelona		ES	290	1686
+Patna		IN	204	1684
+Mosul		IQ	175	1683
+Kallakurichi		IN	204	1682
+Kampala		UG	26	1680
+Changshu		CN	229	1677
+Rabat		MA	13	1655
+Recife		BR	145	1653
+Phoenix		US	139	1650
+Suzhou		CN	229	1647
+Ecatepec de Morelos		MX	126	1645
+Lu’an	Lu'an	CN	229	1644
+Valencia		VE	80	1619
+Ludhiana		IN	204	1618
+Yancheng		CN	229	1615
+Novosibirsk		RU	216	1612
+Erbil		IQ	175	1612
+Fukuoka		JP	236	1612
+Taizhou		CN	229	1607
+Daqing		CN	229	1604
+Kisangani		CD	34	1602
+Manila		PH	212	1600
+Wuhu		CN	229	1598
+Santiago de Querétaro	Santiago de Queretaro	MX	126	1594
+Dazhou		CN	229	1589
+León de los Aldama	Leon de los Aldama	MX	126	1579
+Makkah		SA	225	1578
+Philadelphia		US	133	1573
+Phnom Penh		KH	219	1573
+Guilin		CN	229	1572
+Damascus		SY	185	1569
+Quetta		PK	202	1565
+Zhaoqing		CN	229	1553
+Onitsha		NG	30	1553
+Mianyang		CN	229	1550
+Auckland		NZ	332	1547
+Isfahan		IR	234	1547
+Wanzhou		CN	229	1545
+Astana		KZ	168	1544
+Harare		ZW	23	1542
+Monrovia		LR	41	1542
+Putian		CN	229	1539
+Kawasaki		JP	236	1538
+Goiânia	Goiania	BR	151	1536
+San Antonio		US	83	1526
+Kobe		JP	236	1525
+Jinzhou		CN	229	1524
+Stockholm		SE	309	1515
+Ciudad Juárez	Ciudad Juarez	MX	85	1512
+Cần Thơ	Can Tho	VN	193	1507
+Munich		DE	269	1505
+Khulna		BD	186	1500
+Belém	Belem	BR	73	1499
+Yekaterinburg		RU	244	1495
+Porto Alegre		BR	151	1488
+Manhattan		US	133	1487
+Nashik		IN	204	1486
+Taizhou		CN	229	1485
+Asunción	Asuncion	PY	69	1482
+Yiwu		CN	229	1481
+Zapopan		MX	126	1476
+Makassar		ID	211	1474
+Adelaide		AU	256	1469
+Quanzhou		CN	229	1469
+Madurai		IN	204	1465
+Jinhua		CN	229	1463
+Kyoto		JP	236	1463
+Cixi		CN	229	1457
+Changde		CN	229	1457
+Kuala Lumpur		MY	206	1453
+Kayseri		TR	281	1452
+Kaifeng		CN	229	1451
+Karaj		IR	234	1448
+Kathmandu		NP	203	1442
+Daejeon		KR	228	1441
+Baoji		CN	229	1437
+Suqian		CN	229	1437
+Liuzhou		CN	229	1436
+Tirunelveli		IN	204	1435
+Konya		TR	281	1433
+Zhangjiagang		CN	229	1432
+Hanjishart		IN	204	1431
+Hanjishart		IN	204	1431
+Agra		IN	204	1430
+South Tangerang		ID	197	1429
+Tabriz		IR	234	1424
+Kharkiv		UA	285	1421
+Xinyang		CN	229	1416
+Jinjiang		CN	229	1416
+Faridabad		IN	204	1414
+Bozhou		CN	229	1409
+Qujing		CN	229	1408
+San Diego		US	116	1404
+Gwangju		KR	228	1401
+Zhanjiang		CN	229	1400
+Fushun		CN	229	1400
+Rājkot	Rajkot	IN	204	1390
+Luoyang		CN	229	1390
+Guadalajara		MX	126	1385
+The Bronx		US	133	1385
+Guankou		CN	229	1380
+Huế	Hue	VN	178	1380
+Milan		IT	301	1371
+Najafgarh		IN	204	1365
+Lianjiang		CN	229	1363
+N'Djamena		TD	43	1359
+Handan		CN	229	1358
+Bannu		PK	202	1357
+Yichang		CN	229	1350
+Antananarivo		MG	321	1349
+Heze		CN	229	1346
+Guarulhos		BR	151	1345
+Abobo		CI	0	1340
+Jamshedpur		IN	204	1339
+Douala		CM	19	1338
+Antalya		TR	281	1335
+Tbilisi		GE	233	1331
+Basrah		IQ	175	1326
+Dallas		US	83	1326
+Saitama		JP	236	1324
+Niamey		NE	44	1323
+Liupanshui		CN	229	1320
+Taguig		PH	212	1308
+Maoming		CN	229	1307
+Calgary		CA	94	1306
+Tripoli		LY	49	1302
+Madinah		SA	225	1300
+Yaoundé	Yaounde	CM	19	1299
+Batam		ID	197	1296
+Qinzhou		CN	229	1296
+Luohe		CN	229	1294
+Xiangyang		CN	229	1294
+Yangjiang		CN	229	1292
+Yixing		CN	229	1285
+Pimpri		IN	204	1284
+Da Nang		VN	193	1276
+Amman		JO	169	1275
+Budta		PH	212	1273
+Belgrade		RS	268	1273
+Biên Hòa	Bien Hoa	VN	193	1272
+Kananga		CD	34	1271
+Qingpu		CN	229	1271
+Montevideo		UY	130	1270
+Xuchang		CN	229	1265
+Kalyān	Kalyan	IN	204	1262
+Zigong		CN	229	1262
+Nizhniy Novgorod		RU	295	1259
+Jepara		ID	197	1257
+Maputo		MZ	37	1254
+Xuzhou		CN	229	1253
+Dammam		SA	225	1252
+Ra’s Bayrūt	Ra's Bayrut	LB	180	1251
+Neijiang		CN	229	1251
+Shiraz		IR	234	1249
+Heshan		CN	229	1249
+Dombivali		IN	204	1247
+Kazan		RU	295	1243
+Jining		CN	229	1241
+Barquisimeto		VE	80	1240
+Shubrā al Khaymah	Shubra al Khaymah	EG	12	1240
+Putuo		CN	229	1239
+Port-au-Prince		HT	140	1234
+Suwon		KR	228	1234
+Liaocheng		CN	229	1229
+Jinzhong		CN	229	1226
+Callao		PE	115	1226
+Meerut		IN	204	1223
+Virār	Virar	IN	204	1222
+Nowrangapur		IN	204	1220
+Karbala		IQ	175	1218
+Changzhi		CN	229	1214
+Tianshui		CN	229	1212
+Sadr City		IQ	175	1211
+Yangpu		CN	229	1210
+Mombasa		KE	42	1208
+Mandalay		MM	243	1208
+Srinagar		IN	204	1206
+Barranquilla		CO	76	1206
+Chelyabinsk		RU	244	1202
+Mérida	Merida	MX	125	1201
+Hiroshima		JP	236	1200
+Santiago de los Caballeros		DO	150	1200
+Shymkent		KZ	168	1200
+Weinan		CN	229	1199
+Ghāziābād	Ghaziabad	IN	204	1199
+Matola		MZ	37	1198
+Dhanbad		IN	204	1196
+Arequipa		PE	115	1195
+Hong Kong Island		HK	194	1195
+Fes		MA	13	1191
+Gustavo Adolfo Madero		MX	126	1185
+Nouakchott		MR	45	1184
+Jiaxing		CN	229	1180
+Aurangabad		IN	204	1175
+Zhongwei		CN	229	1174
+Omsk		RU	217	1172
+Pikine		SN	16	1170
+Pekanbaru		ID	197	1167
+Panjin		CN	229	1166
+Prague		CZ	299	1165
+Varanasi		IN	204	1164
+Jiujiang		CN	229	1164
+Samara		RU	302	1163
+Aba		NG	30	1160
+Amritsar		IN	204	1159
+Birmingham		GB	288	1157
+Copenhagen		DK	275	1153
+Sofia		BG	308	1152
+Anyang		CN	229	1146
+Yerevan		AM	245	1144
+Luohu District		CN	229	1143
+Vijayawada		IN	204	1143
+Fengxiang		CN	229	1140
+Bijie		CN	229	1137
+Monterrey		MX	129	1135
+Kigali		RW	28	1132
+Rostov-on-Don		RU	295	1130
+Zhuzhou		CN	229	1129
+Rui’an	Rui'an	CN	229	1125
+Malingao		PH	212	1121
+Touba		SN	16	1120
+Ufa		RU	244	1120
+Ranchi		IN	204	1120
+Zoucheng		CN	229	1116
+Shangrao		CN	229	1116
+Lilongwe		MW	9	1115
+Huaibei		CN	229	1113
+Maiduguri		NG	30	1110
+Xuhui		CN	229	1109
+Meishan		CN	229	1107
+Mwanza		TZ	17	1104
+Wuchang		CN	229	1102
+Ulsan		KR	228	1098
+Sendai		JP	236	1096
+Krasnoyarsk		RU	205	1090
+Fuzhou		CN	229	1089
+Bandar Lampung		ID	197	1088
+Guigang		CN	229	1086
+Oslo		NO	296	1082
+Jabalpur		IN	204	1081
+Ilorin		NG	30	1080
+Aden		YE	167	1079
+Bogor		ID	197	1078
+Ciudad Nezahualcoyotl		MX	126	1077
+Hengyang		CN	229	1075
+Prayagraj		IN	204	1073
+Trujillo		PE	115	1067
+Visakhapatnam		IN	204	1063
+Goyang-si		KR	228	1061
+Yulin		CN	229	1056
+Jodhpur		IN	204	1056
+Gwalior		IN	204	1054
+Jingzhou		CN	229	1052
+Gqeberha		ZA	24	1050
+Voronezh		RU	295	1047
+Xinxiang		CN	229	1047
+Yichun		CN	229	1045
+Jos		NG	30	1040
+Sokoto		NG	30	1040
+Tangier		MA	13	1035
+Xianyang		CN	229	1034
+Mexicali		MX	160	1032
+Pointe-Noire		CG	10	1032
+Maceió	Maceio	BR	118	1031
+Campinas		BR	151	1031
+Sanya		CN	229	1031
+Rangpur		BD	186	1031
+Kirkuk		IQ	175	1031
+Ashgabat		TM	173	1030
+Shaoguan		CN	229	1028
+Howrah		IN	204	1027
+Raipur		IN	204	1027
+Changwon		KR	228	1025
+Longyan		CN	229	1025
+Köln	Koeln	DE	269	1024
+Dublin		IE	276	1024
+Tiruchirappalli		IN	204	1022
+Yongzhou		CN	229	1020
+Brussels		BE	271	1019
+Zamboanga		PH	212	1018
+Ottawa		CA	161	1017
+Huzhou		CN	229	1015
+Xinyi		CN	229	1014
+Volgograd		RU	317	1013
+Khartoum North		SD	27	1012
+Edmonton		CA	94	1010
+Wuwei		CN	229	1010
+Jacksonville		US	133	1009
+Fort Worth		US	83	1008
+Yishui		CN	229	1007
+Hanzhong		CN	229	1006
+Hezhou		CN	229	1005
+Pest		HU	273	1001
+Kota		IN	204	1001
+Shivaji Nagar		IN	204	1000
+Zhu Cheng City		CN	229	1000
+Dongying		CN	229	998
+Luzhou		CN	229	998
+San Jose		US	116	997
+Sholapur		IN	204	997
+Marrakesh		MA	13	995
+Guatemala City		GT	102	994
+Meizhou		CN	229	992
+Yueyang		CN	229	991
+Laiwu		CN	229	989
+Lviv		UA	285	986
+Esenyurt		TR	281	983
+Perm		RU	244	982
+Zaria		NG	30	980
+Kennedy		CO	76	979
+Chiba		JP	236	979
+Pingdingshan		CN	229	979
+Ciudad Guayana		VE	80	978
+Sargodha		PK	202	975
+Dnipro		UA	285	975
+Austin		US	83	974
+Managua		NI	119	973
+Bengbu		CN	229	972
+Salé	Sale	MA	13	972
+Jerusalem		IL	199	971
+Chandigarh		IN	204	970
+Feicheng		CN	229	968
+Cebu City		PH	212	965
+Sanhe		CN	229	965
+Guli		CN	229	964
+Tiruppur		IN	204	963
+Guwahati		IN	204	962
+Xiangtan		CN	229	959
+Linfen		CN	229	959
+Victoria		HK	194	956
+Zhenjiang		CN	229	950
+Enugu		NG	30	950
+Rosario		AR	58	948
+Sulţānah	Sultanah	SA	225	946
+Huludao		CN	229	944
+Hubballi		IN	204	943
+Padang		ID	197	942
+Kitakyushu		JP	236	940
+Taiz		YE	167	940
+Setagaya		JP	236	940
+Kingston		JM	110	937
+Jing’an	Jing'an	CN	229	936
+Baoshan		CN	229	935
+Chihuahua		MX	84	925
+Nay Pyi Taw		MM	243	925
+Eskişehir	Eskisehir	TR	281	921
+Mysuru		IN	204	920
+Chengde		CN	229	920
+Salem		IN	204	917
+São Luís	Sao Luis	BR	97	917
+Seongnam-si		KR	228	914
+Cartagena		CO	76	914
+Antipolo		PH	212	913
+Columbus		US	133	913
+Sialkot		PK	202	911
+Charlotte		US	133	911
+Laibin		CN	229	910
+Warri		NG	30	910
+Naples		IT	301	909
+Xiaogan		CN	229	908
+Wuchuan		CN	229	907
+Odesa		UA	285	907
+Campo Grande		BR	78	906
+Ziyang		CN	229	905
+Bobo-Dioulasso		BF	46	904
+Bahawalpur		PK	202	903
+Quzhou		CN	229	902
+Blantyre		MW	9	902
+Donetsk		UA	285	901
+Abū Ghurayb	Abu Ghurayb	IQ	175	900
+Bishkek		KG	181	900
+Qom		IR	234	900
+Krasnodar		RU	295	899
+Natal		BR	97	896
+Pingxiang		CN	229	893
+Malang		ID	197	889
+Cancún	Cancun	MX	79	888
+Indianapolis		US	108	887
+Gurugram		IN	204	886
+Bhubaneswar		IN	204	885
+El Alto		BO	114	885
+Zhoushan		CN	229	882
+Qiqihar		CN	229	882
+Mulenvos		AO	33	882
+Sulaymaniyah		IQ	175	878
+Marseille		FR	297	877
+Bhiwandi		IN	204	874
+Soshanguve		ZA	24	872
+Laiyang		CN	229	872
+Daye		CN	229	871
+Teresina		BR	97	871
+Ankang		CN	229	870
+Jalandhar		IN	204	868
+Rotterdam		NL	264	868
+Langfang		CN	229	868
+Lhasa		CN	229	867
+Duque de Caxias		BR	151	866
+Viana		AO	33	865
+Jiaozuo		CN	229	865
+Samarinda		ID	211	865
+Benxi		CN	229	865
+Rohini		IN	204	860
+Wanxian		CN	229	859
+Guang’an	Guang'an	CN	229	858
+Johor Bahru		MY	206	858
+Arifwala		PK	202	854
+Pasig City		PH	212	853
+Cheongju-si		KR	228	852
+Kanayannur		IN	204	851
+Tegucigalpa		HN	159	850
+Bucheon-si		KR	228	850
+Thanh Hóa	Thanh Hoa	VN	178	850
+Turin		IT	301	847
+Al Ain City		AE	188	846
+Libreville		GA	31	846
+Saratov		RU	305	844
+Ulan Bator		MN	238	844
+Weihai		CN	229	844
+Takeo		KH	219	843
+Nova Iguaçu	Nova Iguacu	BR	151	843
+Cochabamba		BO	114	841
+Ahvaz		IR	234	841
+Vientiane		LA	240	840
+São Bernardo do Campo	Sao Bernardo do Campo	BR	151	840
+Zhabei		CN	229	840
+Shangyu		CN	229	839
+Xinyu		CN	229	839
+Pietermaritzburg		ZA	24	839
+Yibin		CN	229	836
+Naucalpan de Juárez	Naucalpan de Juarez	MX	126	834
+Kampung Baru Subang		MY	206	833
+Bouaké	Bouake	CI	0	832
+Taicang		CN	229	831
+San Francisco		US	116	827
+Sakai		JP	236	826
+Jiaojiang		CN	229	826
+Valencia		ES	290	824
+Jinshan		CN	229	822
+Chenzhou		CN	229	822
+João Pessoa	Joao Pessoa	BR	97	817
+Bukavu		CD	34	816
+Kraków	Krakow	PL	318	816
+Dandong		CN	229	815
+Barcelona		VE	80	815
+Bangui		CF	6	812
+Hermosillo		MX	107	812
+Bhayandar		IN	204	809
+Culiacán	Culiacan	MX	124	808
+Petaling Jaya		MY	206	807
+Anqing		CN	229	804
+Oran		DZ	3	803
+Freetown		SL	21	802
+San Pedro Sula		HN	159	801
+Narela		IN	204	800
+Xingtai		CN	229	798
+Niigata		JP	236	797
+Muscat		OM	213	797
+Zarqa		JO	169	792
+Çankaya	Cankaya	TR	281	792
+Küçükçekmece	Kuecuekcekmece	TR	281	792
+Hamamatsu		JP	236	791
+Kolwezi		CD	34	790
+Vinh		VN	178	790
+Thiruvananthapuram		IN	204	788
+Zhaotong		CN	229	787
+Hondlon		CN	229	787
+Panzhihua		CN	229	787
+Chuzhou		CN	229	782
+Seattle		US	116	780
+Port Said		EG	12	780
+Cúcuta	Cucuta	CO	76	777
+Homs		SY	185	775
+Xuancheng		CN	229	774
+Ibb		YE	167	771
+Tasikmalaya		ID	197	770
+Nampula		MZ	37	770
+Bujumbura		BI	11	769
+Tyumen		RU	244	768
+Erzurum		TR	281	767
+Anshun		CN	229	765
+Dodoma		TZ	17	765
+Rajshahi		BD	186	763
+Dera Ismail Khan		PK	202	763
+Sorocaba		BR	151	762
+Wuzhou		CN	229	761
+Ipoh		MY	206	759
+Qinhuangdao		CN	229	759
+Benghazi		LY	49	757
+Uberlândia	Uberlandia	BR	151	754
+Alīgarh	Aligarh	IN	204	753
+Shaoyang		CN	229	753
+Malatya		TR	281	750
+Winnipeg		CA	165	749
+Ōta	Ota	JP	236	748
+Andijon		UZ	232	747
+Bareilly		IN	204	745
+Buraydah		SA	225	745
+Hegang		CN	229	743
+Morelia		MX	126	743
+Riga		LV	300	742
+Zhuanghe		CN	229	742
+Amsterdam		NL	264	741
+Cagayan de Oro		PH	212	741
+Ma’anshan	Ma'anshan	CN	229	741
+Shah Alam		MY	206	740
+Bağcılar	Bagcilar	TR	281	740
+Shizuishan		CN	229	739
+Kumamoto		JP	236	738
+Oyo		NG	30	736
+Serang		ID	197	735
+Torreón	Torreon	MX	129	735
+Deyang		CN	229	735
+Abeokuta		NG	30	735
+Al Ḩudaydah	Al Hudaydah	YE	167	734
+Yangquan		CN	229	731
+Akure		NG	30	730
+Denver		US	91	729
+Osasco		BR	151	728
+Kikolo		AO	33	728
+Maianga		AO	33	727
+São José dos Campos	Sao Jose dos Campos	BR	151	727
+Álvaro Obregón	Alvaro Obregon	MX	126	726
+Aihara		JP	236	725
+Evaton		ZA	24	725
+Valenzuela		PH	212	725
+Muzaffarābād	Muzaffarabad	PK	202	725
+Okayama		JP	236	724
+San Luis Potosí	San Luis Potosi	MX	129	722
+Aguascalientes		MX	126	722
+General Santos		PH	212	722
+Zhumadian		CN	229	721
+Morādābād	Moradabad	IN	204	721
+Sagamihara		JP	236	720
+Qingshan		CN	229	719
+Mississauga		CA	161	717
+Namangan		UZ	232	713
+Zaporizhzhya		UA	285	710
+Zanzibar		TZ	17	709
+Saltillo		MX	129	709
+Latakia		SY	185	709
+Subang Jaya		MY	206	708
+Warangal		IN	204	704
+Paranaque City		PH	212	703
+Tolyatti		RU	302	702
+Santo Domingo Oeste		DO	150	701
+Battagram		PK	202	700
+Dhārāvi	Dharavi	IN	204	700
+Santo Domingo Este		DO	150	700
+Suez		EG	12	699
+Changzhi		CN	229	699
+Ribeirão Preto	Ribeirao Preto	BR	151	698
+Agadir		MA	13	698
+Edogawe		JP	236	697
+Sarajevo		BA	304	696
+Balikpapan		ID	211	695
+Adachi		JP	236	695
+Changning		CN	229	694
+Bauchi		NG	30	693
+Shizuoka		JP	236	693
+Tunis		TN	50	693
+Zhangjiakou		CN	229	692
+Washington		US	133	689
+Nashville		US	83	689
+Fuxin		CN	229	689
+Ta’if	Ta'if	SA	225	688
+Changsha		CN	229	688
+Huangshi		CN	229	688
+Liaoyang		CN	229	687
+Hlaingthaya		MM	243	687
+Beira		MZ	37	687
+Hongkou		CN	229	687
+Zaragoza		ES	290	686
+Sevilla		ES	290	686
+Baise		CN	229	686
+Pontianak		ID	220	686
+Situbondo		ID	197	685
+Agege		NG	30	683
+Binzhou		CN	229	682
+Oklahoma City		US	83	681
+Yuncheng		CN	229	680
+Dezhou		CN	229	679
+Dushanbe		TJ	189	679
+Cotonou		BJ	47	679
+El Paso		US	91	678
+Gorakhpur		IN	204	674
+Guadalupe		MX	129	673
+Wrocław	Wroclaw	PL	318	672
+Denpasar		ID	211	670
+Guntur		IN	204	670
+Katsina		NG	30	670
+Sanmenxia		CN	229	669
+E’zhou	E'zhou	CN	229	668
+Madīnat an Naşr	Madinat an Nasr	EG	12	668
+Camama		AO	33	667
+Tabuk		SA	225	667
+Kitwe		ZM	35	665
+Bulawayo		ZW	23	665
+Mudanjiang		CN	229	665
+Aracaju		BR	118	664
+Joinville		BR	151	664
+Athens		GR	267	664
+Zagreb		HR	319	663
+Leshan		CN	229	662
+Santo André	Santo Andre	BR	151	662
+Vancouver		CA	163	662
+Rizhao		CN	229	661
+Helsinki		FI	279	658
+Cheonan		KR	228	658
+Acapulco de Juárez	Acapulco de Juarez	MX	126	658
+Dongcun		CN	229	658
+Banjarmasin		ID	211	657
+Puducherry		IN	204	657
+Suining		CN	229	656
+Brampton		CA	161	656
+Huangpu		CN	229	656
+Golfe		AO	33	655
+Puyang		CN	229	655
+Soacha		CO	76	655
+Boston		US	133	653
+Tlalnepantla		MX	126	653
+Jājmau	Jajmau	IN	204	652
+Portland		US	116	652
+Calumbo		AO	33	652
+Tlaquepaque		MX	126	650
+Frankfurt am Main		DE	269	650
+Macau		MO	209	649
+Palermo		IT	301	648
+Izhevsk		RU	302	648
+Colombo		LK	184	648
+Maturín	Maturin	VE	80	647
+Amravati		IN	204	647
+Lingyuan		CN	229	646
+Detroit		US	92	645
+Mingguang		CN	229	645
+Osogbo		NG	30	645
+Honchō	Honcho	JP	236	644
+Bikaner		IN	204	644
+Jaboatão dos Guararapes	Jaboatao dos Guararapes	BR	145	644
+Hoji ya Henda		AO	33	642
+Las Vegas		US	116	641
+New South Memphis		US	83	641
+Hwaseong-si		KR	228	640
+Gold Coast		AU	257	640
+Łódź	Lodz	PL	318	639
+Jeonju		KR	228	638
+Chongming		CN	229	637
+Al Aḩmadī	Al Ahmadi	KW	208	637
+Cuenca		EC	103	636
+Chisinau		MD	274	635
+Likasi		CD	34	635
+Jambi City		ID	197	635
+Hebi		CN	229	634
+Comilla		BD	186	634
+Tshikapa		CD	34	634
+Chunian		PK	202	634
+Kochi		IN	204	633
+Memphis		US	83	633
+Jingmen		CN	229	632
+Barnaul		RU	179	632
+Piura		PE	115	630
+Siping		CN	229	627
+Bhilai		IN	204	627
+Ndola		ZM	35	627
+Contagem		BR	151	627
+Ulyanovsk		RU	312	626
+Djibouti		DJ	18	626
+Glasgow		GB	288	626
+Panshan		CN	229	625
+Louisville		US	112	624
+Irkutsk		RU	196	623
+Ansan-si		KR	228	623
+Al Mansurah		EG	12	621
+Kermanshah		IR	234	621
+Jiaozhou		CN	229	619
+Düsseldorf	Duesseldorf	DE	269	618
+Suizhou		CN	229	618
+Villa Nueva		GT	102	618
+Khabarovsk		RU	241	618
+Cuiabá	Cuiaba	BR	88	618
+Arusha		TZ	17	617
+Feira de Santana		BR	70	616
+Las Piñas	Las Pinas	PH	212	615
+Chizhou		CN	229	615
+Coyoacán	Coyoacan	MX	126	614
+Stuttgart		DE	269	612
+Ya'an		CN	229	612
+Cuttack		IN	204	610
+Borivli		IN	204	609
+Chiclayo		PE	115	609
+Yaroslavl		RU	295	608
+Gothenburg		SE	309	608
+Kawaguchi		JP	236	607
+Bukit Rahman Putra		MY	206	607
+Jhang Sadr		PK	202	606
+Ha'il		SA	225	605
+Bhavnagar		IN	204	605
+Benoni		ZA	24	605
+Vladivostok		RU	241	604
+Tuxtla		MX	125	604
+Kryvyy Rih		UA	285	603
+Sanming		CN	229	602
+Islamabad		PK	202	601
+Sāngli	Sangli	IN	204	601
+Jamnagar		IN	204	600
+Lubango		AO	33	600
+Pokhara		NP	203	600
+Shuangyashan		CN	229	600
+Borama		SO	40	597
+Pallabi		BD	186	597
+Luancheng		CN	229	597
+Makhachkala		RU	295	596
+Anyang-si		KR	228	595
+Huambo		AO	33	595
+Samarkand		UZ	227	595
+Mengzi		CN	229	595
+Kagoshima		JP	236	595
+Mukalla		YE	167	594
+Rasht		IR	234	594
+Mar del Plata		AR	56	593
+Essen		DE	269	593
+Al Maḩallah al Kubrá	Al Mahallah al Kubra	EG	12	592
+Málaga	Malaga	ES	290	592
+Shekhupura		PK	202	591
+Yingkou		CN	229	591
+Zhangzhou		CN	229	589
+Reynosa		MX	123	589
+Thuận An	Thuan An	VN	193	588
+Dortmund		DE	269	588
+Suginami		JP	236	588
+Baltimore		US	133	585
+Itabashi		JP	236	584
+New Kingston		JM	110	583
+Pelentong		MY	206	583
+Cimahi		ID	197	581
+Londrina		BR	151	581
+Bucaramanga		CO	76	581
+Genoa		IT	301	580
+Hachiōji	Hachioji	JP	236	579
+Malacca		MY	206	579
+Nha Trang		VN	193	579
+Kerman		IR	234	577
+Orūmīyeh	Orumiyeh	IR	234	577
+Bahçelievler	Bahcelievler	TR	281	576
+Tanta		EG	12	576
+Jammu		IN	204	576
+Iskandar Puteri		MY	206	575
+Calamba		PH	212	575
+Tlalpan		MX	126	574
+Herāt	Herat	AF	200	574
+Dongsheng		CN	229	574
+Gujrat		PK	202	574
+Tomsk		RU	237	574
+Ümraniye	UEmraniye	TR	281	573
+Shihezi		CN	229	572
+South Boston		US	133	571
+Nakuru		KE	42	570
+Hamilton		CA	161	569
+Irbid		JO	169	569
+Manchester		GB	288	568
+Kota Bharu		MY	206	568
+Surrey		CA	163	568
+Meknes		MA	13	568
+Puente Alto		CL	149	568
+Nyala		SD	27	565
+Xinmin		CN	229	565
+Dresden		DE	269	564
+Orenburg		RU	244	564
+Albuquerque		US	91	564
+Bokāro	Bokaro	IN	204	564
+Asmara		ER	4	563
+Sukkur		PK	202	563
+Milwaukee		US	83	563
+Chợ Lớn	Cho Lon	VN	193	561
+Wenchang		CN	229	560
+Gombe		NG	30	560
+Ile-Ife		NG	30	560
+Hamhŭng	Hamhung	KP	221	559
+Kemerovo		RU	215	558
+Nasiriyah		IQ	175	558
+Bloemfontein		ZA	24	556
+Sheffield		GB	288	556
+Santiago de Cuba		CU	106	555
+Cuautitlán Izcalli	Cuautitlan Izcalli	MX	126	555
+Benguela		AO	33	555
+Chuxiong		CN	229	555
+Balbala		DJ	18	554
+Huaihua		CN	229	552
+Sishui		CN	229	552
+Muntinlupa		PH	212	552
+Bình Thạnh	Binh Thanh	VN	193	552
+Zahedan		IR	234	551
+Banqiao		TW	231	551
+Nanded		IN	204	550
+Kozhikode		IN	204	550
+Ulanqab		CN	229	550
+Ajegunle		NG	30	550
+Cabinda		AO	33	550
+Pristina		XK	268	550
+Ogbia		NG	30	549
+Jiamusi		CN	229	549
+Korla		CN	229	549
+Kolhāpur	Kolhapur	IN	204	549
+Porto Velho		BR	142	548
+San Miguel de Tucumán	San Miguel de Tucuman	AR	66	548
+Kuantan		MY	206	548
+Sevastopol		UA	306	547
+Nellore		IN	204	547
+Mirpur Model Thana		BD	186	546
+Bremen		DE	269	546
+Wanning		CN	229	545
+Owerri		NG	30	545
+Kota Kuala Muda		MY	206	544
+Sungai Petani		MY	206	544
+Xinzhou		CN	229	544
+Kotō	Koto	JP	236	543
+Kalaburagi		IN	204	543
+Tucson		US	139	542
+Selayang Baru Utara		MY	206	542
+Vilnius		LT	316	542
+Ajmer		IN	204	542
+Pingdu		CN	229	542
+Fresno		US	116	542
+Mbeya		TZ	17	541
+Juiz de Fora		BR	151	540
+Jebel Ali		AE	188	540
+Calabar		NG	30	540
+Oujda		MA	13	539
+Novokuznetsk		RU	215	539
+Ryazan’	Ryazan'	RU	295	538
+Ji’an	Ji'an	CN	229	538
+Sahiwal		PK	202	538
+Mersin		TR	281	537
+Nilüfer	Niluefer	TR	281	536
+Leeds		GB	288	536
+Poznań	Poznan	PL	318	536
+Aqsu		CN	229	535
+Ebute Ikorodu		NG	30	535
+Ananindeua		BR	73	535
+Tanggu		CN	229	535
+Pasir Gudang		MY	206	534
+Astrakhan		RU	266	533
+Okara		PK	202	533
+Nansana		UG	26	532
+Kimhae		KR	228	531
+Ar Raqqah		SY	185	531
+Québec	Quebec	CA	161	531
+Cuauhtémoc	Cuauhtemoc	MX	126	531
+Shangluo		CN	229	531
+Himeji		JP	236	530
+Ibagué	Ibague	CO	76	529
+Antwerp		BE	271	529
+Assiut		EG	12	528
+Hamadān	Hamadan	IR	234	528
+Qionghai		CN	229	528
+Aparecida de Goiânia	Aparecida de Goiania	BR	151	527
+Cangzhou		CN	229	527
+Mohammadpur		BD	186	527
+Surakarta		ID	197	526
+Yuanping		CN	229	526
+San Salvador		SV	96	525
+Beihai		CN	229	525
+Van		TR	281	525
+Sacramento		US	116	524
+Thủ Đức	Thu GJuc	VN	193	524
+Üsküdar	UEskuedar	TR	281	524
+Penza		RU	295	523
+Kandahār	Kandahar	AF	200	523
+Mazār-e Sharīf	Mazar-e Sharif	AF	200	523
+Hengshui		CN	229	522
+Dehradun		IN	204	522
+Erode		IN	204	521
+Lyon		FR	297	520
+Salta		AR	63	520
+Serra		BR	151	520
+Esenler		TR	281	520
+Daxing’anling	Daxing'anling	CN	229	520
+Qui Nhon		VN	193	519
+Al Fayyum		EG	12	519
+Durgapur		IN	204	518
+Utsunomiya		JP	236	518
+Victoria de Durango		MX	129	518
+Belford Roxo		BR	151	518
+Lisbon		PT	286	517
+Rahim Yar Khan		PK	202	517
+Ulhasnagar		IN	204	516
+Guangyuan		CN	229	516
+Loni		IN	204	516
+Siliguri		IN	204	515
+Nuremberg		DE	269	515
+Niterói	Niteroi	BR	151	515
+Ujjain		IN	204	515
+Hannover		DE	269	515
+Edinburgh		GB	288	514
+Macapá	Macapa	BR	73	512
+Xianning		CN	229	512
+Toulouse		FR	297	511
+Thembisa		ZA	24	511
+Carrefour		HT	140	511
+Matsuyama		JP	236	511
+Bilimora		IN	204	510
+Kasur		PK	202	510
+Atlanta		US	133	510
+Heroica Matamoros		MX	123	510
+Makati City		PH	212	510
+Buda		HU	273	510
+Mianzhu, Deyang, Sichuan		CN	229	510
+Tonghua		CN	229	510
+Naberezhnyye Chelny		RU	295	509
+Lipetsk		RU	295	509
+Kikwit		CD	29	509
+Florianópolis	Florianopolis	BR	151	508
+Banan		CN	229	508
+Newcastle		AU	263	508
+Tuen Mun		HK	194	507
+Zhangye		CN	229	507
+Kirov		RU	284	507
+Kashgar		CN	229	506
+Mukim Pulai		MY	206	505
+Najrān	Najran	SA	225	505
+Karol Bāgh	Karol Bagh	IN	204	505
+Zhoukou		CN	229	505
+Leipzig		DE	269	504
+Pingliang		CN	229	504
+Kalininskiy		RU	295	504
+Duisburg		DE	269	504
+Āsansol	Asansol	IN	204	504
+Arāk	Arak	IR	234	503
+Maipú	Maipu	CL	149	503
+Homyel'		BY	293	501
+Aktobe		KZ	172	500
+Kota Kinabalu		MY	207	500
+Jalalpur Pirwala		PK	202	500
+Kampung Larkin Lama		MY	206	500
+Kota Damansara		MY	206	500
+Talatona		AO	33	500
+Mangaluru		IN	204	499
+Zhucheng		CN	229	499
+Santa Marta		CO	76	499
+Matsudo		JP	236	498
+Hāthazāri	Hathazari	BD	186	498
+Lapu-Lapu City		PH	212	497
+Karagandy		KZ	168	497
+Loudi		CN	229	497
+Liverpool		GB	288	496
+Ichikawa		JP	236	496
+Sha Tin		HK	194	495
+Dera Ghazi Khan		PK	202	494
+Hecun		CN	229	494
+Higashiosaka		JP	236	493
+Pindi Bhattian		PK	202	493
+Cheboksary		RU	295	492
+Pohang		KR	228	492
+Shanwei		CN	229	491
+Montería	Monteria	CO	76	490
+Ruiru		KE	42	490
+Valledupar		CO	76	490
+Belagavi		IN	204	490
+Ajman		AE	188	490
+Jianshui		CN	229	490
+Sancaktepe		TR	281	489
+Port Sudan		SD	27	489
+Toluca		MX	126	489
+Ciudad López Mateos	Ciudad Lopez Mateos	MX	126	489
+Al Khuşūş	Al Khusus	EG	12	488
+Jeju City		KR	228	488
+Gdańsk	Gdansk	PL	318	487
+Miami		US	133	487
+Omaha		US	83	486
+Nishinomiya		JP	236	485
+Masina		CD	29	485
+Sahāranpur	Saharanpur	IN	204	484
+Vellore		IN	204	484
+Donghe		CN	229	484
+Kurashiki		JP	236	483
+Campos dos Goytacazes		BR	151	483
+Angeles City		PH	212	483
+Bhātpāra	Bhatpara	IN	204	483
+Jijiga		ET	2	483
+Tula		RU	295	482
+Najaf		IQ	175	482
+Raleigh		US	133	482
+Imus		PH	212	481
+Xichang		CN	229	481
+Malegaon		IN	204	481
+Zaoyang		CN	229	481
+São José do Rio Preto	Sao Jose do Rio Preto	BR	151	480
+Caxias do Sul		BR	151	479
+Karabağlar	Karabaglar	TR	281	479
+Okene		NG	30	479
+Uijeongbu-si		KR	228	479
+Bristol		GB	288	479
+East London		ZA	24	478
+Chéngguān Qū	Chengguan Qu	CN	229	478
+Yazd		IR	234	477
+Hargeysa		SO	40	477
+Ōita	Oita	JP	236	477
+Jincheng		CN	229	476
+Hongjiang		CN	229	476
+Modīnagar	Modinagar	IN	204	475
+Taoyuan		TW	231	475
+Eldoret		KE	42	475
+Kansas City		US	83	475
+Yan’an	Yan'an	CN	229	475
+Kaliningrad		RU	283	475
+Skopje		MK	307	474
+Kupang		ID	211	474
+Vereeniging		ZA	24	474
+The Hague		NL	264	474
+Long Beach		US	116	474
+Gaya		IN	204	474
+Iloilo		PH	212	473
+Shouguang		CN	229	473
+Jingdezhen		CN	229	473
+Murcia		ES	290	471
+Mesa		US	139	471
+Halifax		CA	105	471
+Morogoro		TZ	17	471
+Marikina City		PH	212	471
+Kenitra		MA	13	470
+Seeb		OM	213	470
+Cilegon		ID	197	470
+Mykolayiv		UA	285	470
+Fukuyama		JP	236	468
+Staten Island		US	133	468
+Nanping		CN	229	467
+Pereira		CO	76	467
+Ciudad Apodaca		MX	129	467
+São João de Meriti	Sao Joao de Meriti	BR	151	466
+Ambattur		IN	204	466
+Kanazawa		JP	236	466
+Gonder		ET	2	466
+Mandaluyong City		PH	212	465
+Mixco		GT	102	465
+Paju		KR	228	465
+Jardim Presidente Dutra		BR	151	465
+Longshan		CN	229	465
+Ikare		NG	30	465
+Nova Vida		AO	33	464
+Vũng Tàu	Vung Tau	VN	193	464
+Maracay		VE	80	464
+Tamale		GH	1	464
+Heyuan		CN	229	463
+Dĩ An	Di An	VN	193	463
+Kira		UG	26	462
+Esna		EG	12	462
+Huangshan		CN	229	460
+Ḩamāh	Hamah	SY	185	460
+Jalgaon		IN	204	460
+Kurnool		IN	204	460
+Yola		NG	30	460
+Tieling		CN	229	459
+Rạch Giá	Rach Gia	VN	193	459
+Amagasaki		JP	236	459
+Manado		ID	211	458
+Santo Domingo de los Colorados		EC	103	458
+Ţarţūs	Tartus	SY	185	458
+Mek'ele		ET	2	457
+Nazrēt	Nazret	ET	2	456
+Colorado Springs		US	91	456
+Huancayo		PE	115	456
+Al Hillah		IQ	175	455
+Mbandaka		CD	29	455
+Malanje		AO	33	455
+Namp’o	Namp'o	KP	221	455
+Ciudad General Escobedo		MX	129	454
+Bacolod City		PH	212	454
+Virginia Beach		US	133	454
+Wafangdian		CN	229	454
+Mansilingan		PH	212	454
+Kahama		TZ	17	453
+Hsinchu		TW	231	453
+Katsushika		JP	236	453
+Bornova		TR	281	452
+Rāmgundam	Ramgundam	IN	204	452
+Batman		TR	281	452
+Yongji		CN	229	452
+Lishui		CN	229	451
+Udaipur		IN	204	451
+Warder		ET	2	450
+Bắc Giang	Bac Giang	VN	178	450
+Eslamshahr		IR	234	450
+Juba		SS	25	450
+Muratpaşa	Muratpasa	TR	281	450
+Wenshan City		CN	229	450
+Şanlıurfa	Sanliurfa	TR	281	449
+Kursk		RU	295	448
+Maheshtala		IN	204	448
+Nam Định	Nam GJinh	VN	178	448
+Constantine		DZ	3	448
+Patiāla	Patiala	IN	204	446
+Boksburg		ZA	24	445
+Basuo		CN	229	444
+Campina Grande		BR	97	443
+Ensenada		MX	160	443
+Elazığ	Elazig	TR	281	443
+Jundiaí	Jundiai	BR	151	443
+Xochimilco		MX	126	442
+Shyamnagar		IN	204	441
+Dasmariñas	Dasmarinas	PH	212	441
+Zhangjiajie		CN	229	441
+Mataram		ID	211	441
+Korhogo		CI	0	440
+Piracicaba		BR	151	440
+Fujisawa		JP	236	439
+Bissau		GW	8	439
+Zhongxiang		CN	229	439
+Sandakan		MY	207	439
+Mawlamyine		MM	243	438
+Laval		CA	161	438
+Palma		ES	290	438
+Montes Claros		BR	151	437
+Sunch’ŏn	Sunch'on	KP	221	437
+Sultangazi		TR	281	436
+Uyo		NG	30	436
+Bei’an	Bei'an	CN	229	436
+Davangere		IN	204	435
+Macheng		CN	229	435
+Ado-Ekiti		NG	30	435
+Manizales		CO	76	434
+Masan		KR	228	434
+Buôn Ma Thuột	Buon Ma Thuot	VN	193	434
+Stavropol		RU	295	433
+Shuozhou		CN	229	433
+Kashiwa		JP	236	433
+Ogbomoso		NG	30	433
+Tel Aviv		IL	199	432
+Buenaventura		CO	76	432
+Welkom		ZA	24	431
+Sham Shui Po		HK	194	431
+Machida		JP	236	431
+Venustiano Carranza		MX	126	430
+Zagazig		EG	12	430
+Vinnytsya		UA	285	430
+Ismailia		EG	12	429
+Ningde		CN	229	429
+Akola		IN	204	428
+Kima Kieza		AO	33	428
+Cusco		PE	115	428
+Jiuquan		CN	229	428
+Veracruz		MX	126	428
+East Jerusalem		PS	192	428
+Bryansk		RU	295	427
+Maltepe		TR	281	427
+Sumgayit		AZ	177	427
+Tando Bago		PK	202	426
+Kuala Terengganu		MY	206	426
+Toyota		JP	236	426
+Matadi		CD	29	425
+Al Kharj		SA	225	425
+Wong Tai Sin		HK	194	425
+Mandaluyong		PH	212	425
+Minna		NG	30	425
+Xalapa de Enríquez	Xalapa de Enriquez	MX	126	424
+Rajpur Sonarpur		IN	204	424
+Bratislava		SK	270	423
+Taman Petaling		MY	206	423
+Shinagawa		JP	236	422
+Al Ḩasakah	Al Hasakah	SY	185	422
+Luxor		EG	12	422
+London		CA	161	422
+Awasa		ET	2	422
+Chimoio		MZ	37	422
+Tando Allahyar		PK	202	421
+Daloa		CI	0	421
+Bogura		BD	186	421
+Barra da Tijuca		BR	151	421
+Dingxi		CN	229	420
+Bamenda		CM	19	420
+Tver		RU	295	420
+Thái Nguyên	Thai Nguyen	VN	178	420
+Boa Vista		BR	75	419
+Rio Branco		BR	147	419
+Oakland		US	116	419
+Christchurch		NZ	332	419
+Korba		IN	204	419
+Takamatsu		JP	236	418
+Kowloon City		HK	194	418
+Santos		BR	151	418
+Tirana		AL	311	418
+Petrolina		BR	145	418
+Mauá	Maua	BR	151	418
+San Juan		PR	143	418
+Alor Setar		MY	206	417
+Tongchuan		CN	229	417
+Pasay		PH	212	416
+Nuevo Laredo		MX	123	416
+Toyama		JP	236	415
+Tétouan	Tetouan	MA	13	415
+Zürich	Zuerich	CH	320	415
+Beylikdüzü	Beylikduezue	TR	281	415
+Việt Trì	Viet Tri	VN	178	415
+Azcapotzalco		MX	126	414
+Tampa		US	133	414
+Bunamwaya		UG	26	413
+Magnitogorsk		RU	244	413
+Tulsa		US	83	413
+Jhānsi	Jhansi	IN	204	412
+Tseung Kwan O		HK	194	412
+Ciudad Bolívar	Ciudad Bolivar	VE	80	412
+Kampung Kangkar Teberau		MY	206	412
+Koumassi		CI	0	412
+San Nicolás de los Garza	San Nicolas de los Garza	MX	129	412
+Guyuan		CN	229	411
+Wandsbek		DE	269	411
+Minneapolis		US	83	410
+Jayapura		ID	198	410
+Thoothukudi		IN	204	410
+Ardabīl	Ardabil	IR	234	410
+Ballari		IN	204	410
+Chaoyang		CN	229	410
+Gaza		PS	191	410
+Maringá	Maringa	BR	151	409
+Yokosuka		JP	236	409
+Kom Ombo		EG	12	409
+Saltivka		UA	285	409
+Nagasaki		JP	236	409
+Gujangbagh		CN	229	408
+Tonalá	Tonala	MX	126	408
+Zhijiang		CN	229	408
+Panama City		PA	137	408
+Uvira		CD	34	407
+Hirakata		JP	236	406
+Ivanovo		RU	295	406
+Cumaná	Cumana	VE	80	405
+Newcastle		ZA	24	404
+Gumi		KR	228	404
+Brno		CZ	299	404
+Jixi		CN	229	403
+Diadema		BR	151	403
+Kuching		MY	207	402
+Gifu		JP	236	402
+Caruaru		BR	145	402
+Tongling		CN	229	402
+Tarlac City		PH	212	401
+Toyonaka		JP	236	401
+Kassala		SD	27	401
+Miyazaki		JP	236	401
+Lekki		NG	30	401
+Antofagasta		CL	149	401
+Wah Cantt		PK	202	400
+Bhāgalpur	Bhagalpur	IN	204	400
+Agartala		IN	204	400
+Bida		NG	30	400
+Dayrah		AE	188	400
+West Jerusalem		IL	199	400
+Bunia		CD	34	399
+Antakya		TR	281	399
+Quận Mười	Quan Muoi	VN	193	399
+Sunshine Coast		AU	257	398
+Kisumu		KE	42	397
+Luhansk		UA	285	397
+Bengkulu		ID	197	397
+Barinas		VE	80	397
+Hancheng		CN	229	397
+Vitória da Conquista	Vitoria da Conquista	BR	70	396
+Wichita		US	83	396
+Al Hoceïma	Al Hoceima	MA	13	395
+Szczecin		PL	318	395
+Delmas		HT	140	395
+Liaozhong		CN	229	395
+Vila Velha		BR	151	394
+Bologna		IT	301	394
+Sejong		KR	228	394
+Cazenga		AO	33	394
+Samsun		TR	281	394
+Tallinn		EE	310	394
+Tanga		TZ	17	393
+El Obeid		SD	27	393
+Lobito		AO	33	393
+Saurimo		AO	33	393
+Bauru		BR	151	392
+Bello		CO	76	392
+Pasto		CO	76	392
+Gaomi		CN	229	391
+Santa Fe		AR	58	391
+San-Pédro	San-Pedro	CI	0	390
+Gauriganj		IN	204	390
+Makurdi		NG	30	390
+Palu		ID	211	389
+Takoradi		GH	1	389
+Samut Prakan		TH	178	388
+Arlington		US	83	388
+Khamis Mushait		SA	225	387
+Ambato		EC	103	387
+Heliopolis		EG	12	387
+Carapicuíba	Carapicuiba	BR	151	386
+Ojo de Agua		MX	126	386
+Windhoek		NA	51	386
+Abomey-Calavi		BJ	47	385
+Bochum		DE	269	385
+Suita		JP	236	385
+Benito Juárez	Benito Juarez	MX	126	385
+Sector 3		RO	272	385
+Chak Jhumra		PK	202	385
+Kahramanmaraş	Kahramanmaras	TR	281	384
+Chongzuo		CN	229	384
+Grajaú	Grajau	BR	151	384
+Okazaki		JP	236	384
+Xico		MX	126	384
+Iztacalco		MX	126	384
+Kākināda	Kakinada	IN	204	384
+Betim		BR	151	384
+Las Palmas de Gran Canaria		ES	248	383
+Cotabato		PH	212	383
+Bawshar		OM	213	383
+Latur		IN	204	382
+Tanzhou		CN	229	382
+Wellington		NZ	332	381
+Mazatlán	Mazatlan	MX	124	381
+Nizhny Tagil		RU	244	381
+Irapuato		MX	126	380
+Ichinomiya		JP	236	380
+Aswān	Aswan	EG	12	379
+Savar		BD	186	379
+Iaşi	Iasi	RO	272	378
+Krugersdorp		ZA	24	378
+Pānihāti	Panihati	IN	204	378
+Shibganj		BD	186	378
+Caucaia		BR	97	378
+Iquitos		PE	115	377
+Toyohashi		JP	236	377
+Hechuan		CN	229	377
+Pétionville	Petionville	HT	140	376
+Utrecht		NL	264	376
+Rajamahendravaram		IN	204	376
+Cariacica		BR	151	376
+Yogyakarta		ID	197	375
+Dhule		IN	204	375
+Yanzhou		CN	229	375
+Minato		JP	236	375
+Puchong		MY	206	375
+Ondo		NG	30	375
+Pingyin		CN	229	374
+Rohtak		IN	204	374
+Bhawana		PK	202	373
+Rustenburg		ZA	24	373
+Bakersfield		US	116	373
+Xuanhua		CN	229	373
+Emalahleni		ZA	24	373
+Bafoussam		CM	19	373
+Thủ Dầu Một	Thu Dau Mot	VN	193	373
+Takasaki		JP	236	372
+Seremban		MY	206	372
+Miguel Hidalgo		MX	126	372
+Nagano		JP	236	372
+Tawau		MY	207	372
+Cardiff		GB	288	372
+Dachang		CN	229	371
+Đống Đa	GJong GJa	VN	178	371
+Chitungwiza		ZW	23	371
+Fenghuang		CN	229	370
+Puerto La Cruz		VE	80	370
+Umuahia		NG	30	370
+Uşak	Usak	TR	281	369
+Bharatpur		NP	203	369
+Itaquaquecetuba		BR	151	369
+Natore		BD	186	369
+6th of October City		EG	12	368
+Leicester		GB	288	368
+Desna		UA	285	368
+Cascavel		BR	151	368
+Sector 6		RO	272	367
+Canberra		AU	263	367
+Avellaneda		AR	56	367
+Praia Grande		BR	151	367
+Nara-shi		JP	236	367
+Florence		IT	301	367
+Ahilyanagar		IN	204	367
+Kollam		IN	204	367
+Huanggang		CN	229	366
+Bradford		GB	288	366
+Sukabumi		ID	197	365
+Bilāspur	Bilaspur	IN	204	365
+Malabon		PH	212	365
+Franca		BR	151	365
+Cleveland		US	133	365
+Iseyin		NG	30	365
+Etobicoke		CA	161	365
+Gboko		NG	30	365
+Yenagoa		NG	30	365
+Samba		AO	33	364
+Olinda		BR	145	364
+Pyeongtaek		KR	228	364
+Petare		VE	80	364
+Bến Cát	Ben Cat	VN	193	364
+Anqiu		CN	229	364
+Alanya		TR	281	364
+Larkana		PK	202	364
+Al Qadarif		SD	27	363
+Hrodna		BY	293	363
+Cibinong		ID	197	363
+Nawabshah		PK	202	363
+New Orleans		US	83	362
+Keelung		TW	231	362
+Malmö	Malmoe	SE	309	362
+Jizhou		CN	229	362
+Manukau City		NZ	332	362
+Maradi		NE	44	361
+Burewala		PK	202	361
+Ataşehir	Atasehir	TR	281	361
+Blumenau		BR	151	361
+Nanqiao		CN	229	361
+Mingora		PK	202	361
+Santarém	Santarem	BR	148	360
+Wuppertal		DE	269	360
+Ulan-Ude		RU	196	360
+Huocheng		CN	239	360
+Ijebu Ode		NG	30	360
+Maseru		LS	38	359
+Bhilwara		IN	204	359
+Aurora		US	91	359
+Viciebsk		BY	293	358
+Sultanbeyli		TR	281	358
+Taraz		KZ	168	358
+Yangsan		KR	228	358
+Dniprovskyi		UA	285	357
+San Jose del Monte		PH	212	357
+Abū al-Kahṣīb	Abu al-Kahsib	IQ	175	357
+Gwangmyeong		KR	228	357
+Zanjan		IR	234	357
+Neiva		CO	76	357
+Iwaki		JP	236	357
+Vladimir		RU	295	357
+Tete		MZ	37	357
+Bacoor		PH	212	356
+Uberaba		BR	151	356
+Wakayama		JP	236	356
+Brahmapur		IN	204	356
+Fengshan		TW	231	356
+Fatih		TR	281	356
+Misratah		LY	49	355
+Cuíto	Cuito	AO	33	355
+Benito Juarez		MX	126	355
+Qyzylorda		KZ	224	354
+Sinjhoro		PK	202	354
+Kawagoe		JP	236	354
+Takatsuki		JP	236	354
+Muzaffarpur		IN	204	354
+Tapachula de Córdova y Ordóñez	Tapachula de Cordova y Ordonez	MX	125	353
+Lhoka		CN	229	353
+Villahermosa		MX	125	353
+Setapak		MY	206	353
+Mahilioŭ	Mahiliou	BY	293	352
+Bandar Abbas		IR	234	352
+Yunusobod		UZ	232	352
+Ras Al Khaimah		AE	188	351
+Cabimas		VE	80	351
+Kendari		ID	211	351
+Honolulu		US	339	350
+Anaheim		US	116	350
+Tarsus		TR	281	350
+Bahir Dar		ET	2	350
+Diepsloot		ZA	24	350
+Pengze		CN	229	350
+Punāsa	Punasa	IN	204	350
+Xilinhot		CN	229	349
+São José dos Pinhais	Sao Jose dos Pinhais	BR	151	349
+Quelimane		MZ	37	349
+Arkhangel’sk	Arkhangel'sk	RU	295	349
+Muzaffarnagar		IN	204	349
+Hulunbuir		CN	229	349
+Dumai		ID	197	349
+Shinjuku		JP	236	349
+Sikasso		ML	5	349
+Sanandaj		IR	234	349
+Chita		RU	183	349
+San Pedro		PH	212	348
+Alicante		ES	290	348
+Bimbo		CF	6	348
+Kalemyo		MM	243	348
+Belfast		GB	288	348
+Long Bien		VN	178	347
+Camagüey	Camagueey	CU	106	347
+Bilbao		ES	290	347
+Ambon		ID	198	347
+Brest		BY	293	347
+Ribeirão das Neves	Ribeirao das Neves	BR	151	346
+Chifeng		CN	229	346
+Central Coast		AU	263	346
+Corrientes		AR	58	346
+Hŭngnam	Hungnam	KP	221	346
+Gwagwalada		NG	30	346
+Avadi		IN	204	345
+Yunlong		CN	229	345
+Koshigaya		JP	236	345
+Coventry		GB	288	345
+Belgorod		RU	295	345
+Toamasina		MG	321	345
+Logan City		AU	257	345
+Ōtsu	Otsu	JP	236	345
+Kosti		SD	27	345
+Qitaihe		CN	229	345
+Doha		QA	222	344
+Kadapa		IN	204	344
+Nakano		JP	236	344
+Cirebon		ID	197	344
+Turmero		VE	80	344
+Tokorozawa		JP	236	344
+Cabanatuan City		PH	212	343
+Pizhou		CN	229	343
+Darnytsya		UA	285	343
+Dire Dawa		ET	2	343
+Annaba		DZ	3	342
+Nice		FR	297	342
+Iligan		PH	212	342
+Soledad		CO	76	342
+Temara		MA	13	342
+Paulista		BR	145	342
+Obalende		NG	30	342
+Kukatpally		IN	204	341
+Laixi		CN	229	341
+Dihok		IQ	175	340
+Kaluga		RU	295	340
+Bắc Từ Liêm	Bac Tu Liem	VN	193	340
+Celaya		MX	126	340
+Serekunda		GM	7	340
+Kafrul		BD	186	339
+Karşıyaka	Karsiyaka	TR	281	339
+Ḩadā’iq al Qubbah	Hada'iq al Qubbah	EG	12	339
+Port-Vladimir		RU	295	339
+Makiyivka		UA	285	338
+West Raleigh		US	133	338
+Cuernavaca		MX	126	338
+Markham		CA	161	338
+São Vicente	Sao Vicente	BR	151	338
+Kaesŏng	Kaesong	KP	221	338
+Tungi		BD	186	337
+Krasnogvargeisky		RU	295	337
+Randburg		ZA	24	337
+Safi		MA	13	336
+Simferopol		UA	306	336
+Lublin		PL	318	336
+Pelotas		BR	151	336
+San José	San Jose	CR	86	335
+Orlando		US	133	334
+Viña del Mar	Vina del Mar	CL	149	334
+Qazvin		IR	234	333
+Asahikawa		JP	236	333
+Kāmārhāti	Kamarhati	IN	204	332
+Tepic		MX	124	332
+Wŏnju	Wonju	KR	228	332
+Wad Medani		SD	27	332
+Quận Mười Một	Quan Muoi Mot	VN	193	332
+Nukus		UZ	227	332
+Konak		TR	281	332
+Maebashi		JP	236	332
+Kita		JP	236	332
+Ciudad Victoria		MX	129	332
+Soledad de Graciano Sánchez	Soledad de Graciano Sanchez	MX	126	332
+Kochi		JP	236	332
+Bielefeld		DE	269	331
+Blida		DZ	3	331
+Kwai Chung		HK	194	331
+Mandaue City		PH	212	331
+Ganja		AZ	177	330
+Khorramshahr		IR	234	330
+Bonn		DE	269	330
+Mathura		IN	204	330
+Hechi		CN	229	330
+Bydgoszcz		PL	318	330
+Smolensk		RU	295	330
+Oral		KZ	218	330
+Khorramabad		IR	234	329
+Soyapango		SV	96	329
+Tongshan		CN	229	329
+Guédiawaye	Guediawaye	SN	16	329
+Plovdiv		BG	308	329
+Ciudad Obregón	Ciudad Obregon	MX	107	329
+Wŏnsan	Wonsan	KP	221	329
+Brent		GB	288	329
+Pavlodar		KZ	168	329
+Chānda	Chanda	IN	204	328
+Canoas		BR	151	328
+Kōriyama	Koriyama	JP	236	327
+Sochi		RU	295	327
+Aksaray		TR	281	327
+Vijayapura		IN	204	327
+Chipata		ZM	35	327
+Chongjin		KP	221	327
+Yanji		CN	229	326
+Roodepoort		ZA	24	326
+Pucallpa		PE	115	326
+Mogi das Cruzes		BR	151	325
+Córdoba	Cordoba	ES	290	325
+Birkenhead		GB	288	325
+Nantes		FR	297	325
+Ilesa		NG	30	325
+Pekalongan		ID	197	324
+Bhatara		BD	186	324
+Espoo		FI	279	323
+Kikuyu		KE	42	323
+Kluang		MY	206	323
+Lincang		CN	229	323
+Nottingham		GB	288	323
+Ramiros		AO	33	323
+Al ‘Amārah	Al 'Amarah	IQ	175	323
+Volzhsky		RU	317	323
+Vaughan		CA	161	323
+Xingyi		CN	229	322
+Shivamogga		IN	204	322
+Alwar		IN	204	322
+Uíge	Uige	AO	33	322
+Taubaté	Taubate	BR	151	322
+Ixtapaluca		MX	126	322
+Osh		KG	181	322
+Portoviejo		EC	103	321
+Villavicencio		CO	76	321
+Man’gyŏngdae-ri	Man'gyongdae-ri	KP	221	321
+Camaçari	Camacari	BR	70	321
+San Miguelito		PA	137	321
+Shāhjānpur	Shahjanpur	IN	204	320
+Lexington		US	133	320
+Tantou		CN	229	320
+Suzano		BR	151	320
+Anápolis	Anapolis	BR	151	319
+Kaech’ŏn	Kaech'on	KP	221	319
+Jūnāgadh	Junagadh	IN	204	319
+Islington		GB	288	319
+Hoa Lư	Hoa Lu	VN	178	319
+Holguín	Holguin	CU	106	319
+Öskemen	OEskemen	KZ	168	319
+Tsuen Wan		HK	194	318
+Zinder		NE	44	318
+Saransk		RU	295	318
+Al Diwaniyah		IQ	175	318
+Varna		BG	308	318
+Hafizabad		PK	202	318
+Marne La Vallée	Marne La Vallee	FR	297	318
+Palangkaraya		ID	220	318
+Damanhur		EG	12	318
+Chiniot		PK	202	318
+Popayán	Popayan	CO	76	318
+Reading		GB	288	318
+Geita		TZ	17	318
+Constanţa	Constanta	RO	272	317
+New Delhi		IN	204	317
+Thessaloníki	Thessaloniki	GR	267	317
+Thiès	Thies	SN	16	317
+Naha		JP	236	317
+Riverside		US	116	317
+Baicheng		CN	229	316
+Chimbote		PE	115	316
+Bari		IT	301	316
+Barueri		BR	151	316
+Corpus Christi		US	83	316
+Thrissur		IN	204	315
+Cherepovets		RU	295	315
+Eloy Alfaro		EC	103	315
+Hamburg-Nord		DE	269	315
+Al-Kut		IQ	175	315
+Muar		MY	206	314
+Şişli	Sisli	TR	281	314
+Lexington-Fayette		US	133	314
+Maroua		CM	19	314
+Kingston upon Hull		GB	288	314
+Preston		GB	288	313
+Lianshan		CN	229	313
+Denizli		TR	281	313
+Ikeja		NG	30	313
+Al Qāhirah al Jadīdah	Al Qahirah al Jadidah	EG	12	313
+New Cairo		EG	12	313
+Vitória	Vitoria	BR	151	312
+Palmira		CO	76	312
+Vologda		RU	295	312
+Iligan City		PH	212	312
+Catania		IT	301	311
+Jardim Angela		BR	151	311
+Nizāmābād	Nizamabad	IN	204	311
+Cincinnati		US	133	311
+Percut		ID	197	311
+Coatzacoalcos		MX	126	310
+Santa Ana		US	116	310
+Sariwŏn-si	Sariwon-si	KP	221	310
+Botshabelo		ZA	24	309
+Butuan		PH	212	309
+Shahrīār	Shahriar	IR	234	309
+Qods		IR	234	309
+Gia Lâm	Gia Lam	VN	178	309
+Kurgan		RU	244	309
+Tampico		MX	129	309
+Akowonjo		NG	30	308
+Cabuyao		PH	212	308
+Tabora		TZ	17	308
+Kasugai		JP	236	308
+An Nhơn	An Nhon	VN	193	308
+Alimosho		NG	30	308
+Ciudad Benito Juárez	Ciudad Benito Juarez	MX	129	308
+Münster	Muenster	DE	269	308
+Mannheim		DE	269	307
+Karawang		ID	197	307
+Akita		JP	236	307
+Tumkūr	Tumkur	IN	204	307
+Chinju		KR	228	307
+Parbhani		IN	204	307
+Hisar		IN	204	307
+Iksan		KR	228	307
+Fīrozābād	Firozabad	IN	204	306
+Palmas		BR	55	306
+Vladikavkaz		RU	295	306
+Port-de-Paix		HT	140	306
+Damietta		EG	12	305
+Posadas		AR	58	305
+Parauapebas		BR	73	305
+Brakpan		ZA	24	305
+Stockton		US	116	305
+Juazeiro do Norte		BR	97	305
+Yokkaichi		JP	236	305
+Kulti		IN	204	305
+Tláhuac	Tlahuac	MX	126	305
+Sapele		NG	30	305
+Kashan		IR	234	304
+Kāshān	Kashan	IR	234	304
+Pittsburgh		US	133	304
+Armenia		CO	76	304
+Santa Catarina		MX	129	304
+Sumbawanga		TZ	17	303
+Orël	Orel	RU	295	303
+Akashi		JP	236	303
+Hai Bà Trưng	Hai Ba Trung	VN	178	303
+Kurume		JP	236	303
+Graz		AT	315	303
+Saint Paul		US	83	303
+Nghi Sơn	Nghi Son	VN	178	302
+Karnāl	Karnal	IN	204	302
+Changyi		CN	229	302
+Ciudad del Este		PY	69	301
+Rosetta		EG	12	301
+Barddhamān	Barddhaman	IN	204	301
+Toshima		JP	236	301
+Kediri		ID	197	301
+Solwezi		ZM	35	301
+Hamburg-Mitte		DE	269	301
+Augsburg		DE	269	301
+South Dublin		IE	276	301
+Valladolid		ES	290	300
+Miri		MY	207	300
+Xinyi		CN	229	300
+Mardan		PK	202	300
+Surgut		RU	244	300
+Swansea		GB	288	300
+San Pablo		PH	212	300
+Newcastle upon Tyne		GB	288	300
+Gundupālaiyam	Gundupalaiyam	IN	204	300
+Várzea Grande	Varzea Grande	BR	88	300
+Gatineau		CA	161	300
+Batikent		TR	281	300
+Biñan	Binan	PH	212	300
+Malir Cantonment		PK	202	300
+Mérida	Merida	VE	80	300
+Winejok		SS	25	300
+Yangshuo		CN	229	300
+Linqu		CN	229	299
+Uruapan		MX	126	299
+Pātan	Patan	NP	203	299
+Fergana		UZ	232	299
+Bahía Blanca	Bahia Blanca	AR	56	299
+Santol		PH	212	298
+Kaolack		SN	16	298
+Jember		ID	197	298
+Aomori		JP	236	298
+Bārāsat	Barasat	IN	204	298
+Mulugu		IN	204	297
+Foz do Iguaçu	Foz do Iguacu	BR	151	297
+Bihār Sharīf	Bihar Sharif	IN	204	297
+Zaxo		IQ	175	297
+Tegal		ID	197	297
+Grozny		RU	295	297
+Boma		CD	29	297
+Bāli	Bali	IN	204	296
+Pu'er		CN	229	296
+Rāmpur	Rampur	IN	204	296
+Darbhanga		IN	204	296
+Panipat		IN	204	295
+Białystok	Bialystok	PL	318	295
+Mwene		CD	34	295
+São José	Sao Jose	BR	151	295
+Rufisque		SN	16	295
+Murmansk		RU	295	295
+Tirupati		IN	204	295
+Southend-on-Sea		GB	288	295
+Petrópolis	Petropolis	BR	151	294
+Guarujá	Guaruja	BR	151	294
+Itajaí	Itajai	BR	151	294
+Lincoln		US	83	294
+Phu Quoc		VN	193	294
+Baiyin		CN	229	294
+Fukushima		JP	236	294
+Bergen		NO	296	294
+Greater Noida		IN	204	293
+Noida		IN	204	293
+Tambov		RU	295	293
+Vigo		ES	290	293
+Aizawl		IN	204	293
+Banjarbaru		ID	211	293
+Thanh Xuân	Thanh Xuan	VN	178	293
+Al Hufūf	Al Hufuf	SA	225	293
+Cholula		MX	126	292
+Gandhinagar		IN	204	292
+Semey		KZ	168	292
+Cầu Giấy	Cau Giay	VN	178	292
+Dindigul		IN	204	292
+Ponta Grossa		BR	151	292
+Gaozhou		CN	229	292
+Kamoke		PK	202	292
+Limeira		BR	151	291
+Thanjavur		IN	204	291
+Kariega		ZA	24	291
+Adıyaman	Adiyaman	TR	281	290
+Al Mubarraz		SA	225	290
+Resistencia		AR	58	290
+Atyrau		KZ	174	290
+Morioka		JP	236	290
+Sector 2		RO	272	290
+Xiuying		CN	229	290
+San Cristóbal	San Cristobal	VE	80	289
+Cileungsi		ID	197	289
+Karīmnagar	Karimnagar	IN	204	289
+Victoria		CA	163	289
+Anchorage		US	52	289
+Dewas		IN	204	289
+Batna		DZ	3	289
+Kaunas		LT	316	289
+Sonīpat	Sonipat	IN	204	289
+Machala		EC	103	289
+Wiesbaden		DE	269	288
+Meads		US	133	288
+Kabwe		ZM	35	288
+Sinŭiju	Sinuiju	KP	221	288
+Meguro		JP	236	288
+Sector 4		RO	272	287
+Sumida		JP	236	287
+Ibaraki		JP	236	287
+Bắc Ninh	Bac Ninh	VN	178	287
+Ichalkaranji		IN	204	287
+Marienthal		DE	269	287
+Phú Mỹ	Phu My	VN	193	287
+Ceilândia	Ceilandia	BR	151	287
+Katowice		PL	318	286
+Adapazarı	Adapazari	TR	281	286
+Cluj-Napoca		RO	272	286
+Gunpo		KR	228	286
+Songea		TZ	17	286
+Butembo		CD	34	286
+Tacna		PE	115	286
+Tin Shui Wai		HK	194	286
+Long Xuyên	Long Xuyen	VN	193	286
+Bathinda		IN	204	285
+Henderson		US	116	285
+Jālna	Jalna	IN	204	285
+Sekondi		GH	1	285
+São Gonçalo	Sao Goncalo	BR	151	285
+Kyengera		UG	26	285
+Greensboro		US	133	285
+Haifa		IL	199	285
+Århus	Arhus	DK	275	285
+Dengzhou		CN	229	285
+Artux		CN	239	285
+Chuncheon		KR	228	284
+Alto Barinas		VE	80	284
+Mbour		SN	16	284
+Brighton		GB	288	283
+Karlsruhe		DE	269	283
+Port Moresby		PG	349	283
+Minya		EG	12	283
+Plano		US	83	283
+Marabá	Maraba	BR	73	283
+Ichihara		JP	236	283
+Qibao		CN	229	283
+Kirāri Sulemānnagar	Kirari Sulemannagar	IN	204	283
+Cainta		PH	212	283
+Satna		IN	204	282
+Geelong		AU	261	282
+Chernihiv		UA	285	282
+Xinyuan		CN	229	282
+Chapecó	Chapeco	BR	151	282
+Ba Vì	Ba Vi	VN	178	282
+Valparaíso	Valparaiso	CL	149	282
+Ica		PE	115	282
+Purnia		IN	204	282
+Newark		US	133	281
+Itagüí	Itaguei	CO	76	281
+Villa Nicolás Romero	Villa Nicolas Romero	MX	126	281
+Gebze		TR	281	281
+Lichinga		MZ	37	281
+Narsingdi		BD	186	281
+Zeytinburnu		TR	281	280
+Ostrava		CZ	299	280
+Sfax		TN	50	280
+Zumpango		MX	126	280
+Merkezefendi		TR	281	280
+Madison		US	83	280
+Bukhara		UZ	227	280
+Wollongong		AU	263	280
+Volta Redonda		BR	151	279
+St. Louis		US	83	279
+Poltava		UA	285	279
+Sumaré	Sumare	BR	151	279
+Brāhmanbāria	Brahmanbaria	BD	186	279
+Efon-Alaaye		NG	30	279
+Binjai		ID	197	279
+Pematangsiantar		ID	197	279
+Petrozavodsk		RU	295	279
+Enshi		CN	229	279
+Taganrog		RU	295	279
+Santa Teresa del Tuy		VE	80	278
+Quảng Ngãi	Quang Ngai	VN	193	278
+Qarshi		UZ	227	278
+Tanghe		CN	229	278
+Demra		BD	186	278
+San Francisco Coacalco		MX	126	277
+Sincelejo		CO	76	277
+Kasangati		UG	26	277
+Khomeynī Shahr	Khomeyni Shahr	IR	234	277
+Kostroma		RU	295	277
+Imphal		IN	204	277
+Gagnoa		CI	0	277
+Bedok New Town		SG	230	276
+Ulu Bedok		SG	230	276
+Owo		NG	30	276
+Suncheon		KR	228	276
+Fangchenggang		CN	229	276
+Komsomolsk-on-Amur		RU	241	275
+Abbottabad		PK	202	275
+Kaili		CN	229	275
+Hakodate		JP	236	275
+Yamoussoukro		CI	0	275
+Bab Ezzouar		DZ	3	275
+Strasbourg		FR	297	274
+Klein		US	83	274
+Saugor		IN	204	274
+Neihu		TW	231	274
+Tsu		JP	236	274
+Xingning		CN	229	274
+Linxia Chengguanzhen		CN	229	274
+Khmelnytskyi		UA	285	274
+Kushinagar		IN	204	274
+Saddiqabad		PK	202	274
+Loja		EC	103	274
+Tai Po		HK	194	274
+Isfara		TJ	189	274
+Luena		AO	33	273
+Taboão da Serra	Taboao da Serra	BR	151	273
+Istaravshan		TJ	189	273
+Turpan		CN	229	273
+Rourkela		IN	204	273
+Yao		JP	236	273
+Banī Suwayf	Bani Suwayf	EG	12	273
+Imperatriz		BR	97	273
+Nagar Naluākot	Nagar Naluakot	BD	186	273
+Guantánamo	Guantanamo	CU	106	272
+Baguio		PH	212	272
+Ar Rayyān	Ar Rayyan	QA	222	272
+Polokwane		ZA	24	272
+Ljubljana		SI	287	272
+Jalālābād	Jalalabad	AF	200	271
+Deir ez-Zor		SY	185	271
+Gijón	Gijon	ES	290	271
+Santa Maria		BR	151	271
+Parnamirim		BR	97	271
+Hafar Al-Batin		SA	225	271
+Kakogawachō-honmachi	Kakogawacho-honmachi	JP	236	271
+Sector 5		RO	272	271
+Quận Sáu	Quan Sau	VN	193	271
+Capao Redondo		BR	151	270
+Mỹ Tho	My Tho	VN	193	270
+Mito		JP	236	270
+Derby		GB	288	270
+Petaẖ Tiqva	Petah Tiqva	IL	199	270
+Dessie		ET	2	270
+Hạ Long	Ha Long	VN	178	270
+Gelsenkirchen		DE	269	270
+Longling County		CN	229	270
+Cherkasy		UA	285	269
+Malolos		PH	212	269
+Southampton		GB	288	269
+Kapar		MY	206	269
+Çorum	Corum	TR	281	269
+Ghulja		CN	239	269
+Eimsbüttel	Eimsbuettel	DE	269	269
+Merlo		AR	56	268
+Yeosu		KR	228	268
+Durg		IN	204	268
+Fuling		CN	229	268
+Mokpo		KR	228	268
+Birgañj	Birganj	NP	203	268
+Yoshkar-Ola		RU	295	268
+Russeifa		JO	169	268
+Banda Aceh		ID	197	267
+Shibīn al Kawm	Shibin al Kawm	EG	12	267
+Mirpur Khas		PK	202	267
+Sengkang New Town		SG	230	267
+Floridablanca		CO	76	267
+Tokushima		JP	236	267
+Sterlitamak		RU	244	267
+Anantapur		IN	204	267
+Gyeongsan-si		KR	228	266
+Sohag		EG	12	266
+Nagaoka		JP	236	266
+Sapopemba		BR	151	266
+Saint-Marc		HT	140	266
+Governador Valadares		BR	151	266
+Eixample		ES	290	266
+São Carlos	Sao Carlos	BR	151	266
+Bagerhat		BD	186	266
+Az-Zuhūr	Az-Zuhur	EG	12	266
+Hà Tĩnh	Ha Tinh	VN	178	266
+Saskatoon		CA	146	266
+Chengzhong		CN	229	265
+Djelfa		DZ	3	265
+Chula Vista		US	116	265
+Shimonoseki		JP	236	265
+Toledo		US	133	265
+Ulanhot		CN	229	265
+Kibaha		TZ	17	265
+Hulan Ergi		CN	229	265
+Tampines Estate		SG	230	265
+Bordeaux		FR	297	265
+Aachen		DE	269	265
+Gent		BE	271	265
+Gravataí	Gravatai	BR	151	265
+Cité Soleil	Cite Soleil	HT	140	265
+Mantampay		PH	212	265
+Ratlām	Ratlam	IN	204	264
+Nogales		MX	107	264
+El Daein		SD	27	264
+Dezful		IR	234	264
+Donghai		CN	229	264
+Gunsan		KR	228	264
+Mossoró	Mossoro	BR	97	264
+Macaé	Macae	BR	151	264
+Rānipet	Ranipet	IN	204	264
+Porto-Novo		BJ	47	264
+Chernivtsi		UA	285	264
+Jersey City		US	133	264
+Manta		EC	103	264
+Reno		US	116	264
+Bégoua	Begoua	CF	6	264
+Riobamba		EC	103	264
+Sivas		TR	281	264
+Dourados		BR	78	264
+Rondonópolis	Rondonopolis	BR	88	263
+Wolverhampton		GB	288	263
+Huayin		CN	229	263
+Pasarkemis		ID	197	263
+Fanling		HK	194	263
+Chiayi City		TW	231	263
+Dongtai		CN	229	262
+Fuchū	Fuchu	JP	236	262
+Jurong Town		SG	230	262
+Marāgheh	Maragheh	IR	234	262
+Marāgheh	Maragheh	IR	234	262
+Quilmes		AR	56	262
+Fukui-shi		JP	236	262
+Lal Bahadur Nagar		IN	204	261
+Mönchengladbach	Moenchengladbach	DE	269	261
+Bagong Silang		PH	212	261
+Zhytomyr		UA	285	261
+Karamay		CN	229	261
+Sacomã	Sacoma	BR	151	261
+Arrah		IN	204	261
+Tongliao		CN	229	261
+Bariadi		TZ	17	260
+Antsirabe		MG	321	260
+Chandler		US	139	260
+Yei		SS	25	260
+Chilanzar		UZ	232	260
+Tampere		FI	279	260
+Mahajanga		MG	321	260
+Minato City		JP	236	260
+Fort Wayne		US	108	260
+Plymouth		GB	288	260
+Nianbo		CN	229	260
+Baranagar		IN	204	260
+Skardu		PK	202	260
+Marawi City		PH	212	259
+Tampines New Town		SG	230	259
+Embu das Artes		BR	151	259
+Qo‘qon	Qo'qon	UZ	232	259
+Jardim Sao Luis		BR	151	259
+Tacloban		PH	212	259
+Rishon LeTsiyyon		IL	199	259
+São José de Ribamar	Sao Jose de Ribamar	BR	97	259
+Changle		CN	229	259
+Gajuwaka		IN	204	258
+Srīpur	Sripur	BD	186	258
+Jining		CN	229	258
+North Shore		NZ	332	258
+Hiratsuka		JP	236	258
+Stoke-on-Trent		GB	288	258
+Buffalo		US	133	258
+Verona		IT	301	258
+Ðà Lạt	Da Lat	VN	193	258
+San Salvador de Jujuy		AR	59	257
+Durham		US	133	257
+Shiqi		CN	229	257
+Etāwah	Etawah	IN	204	257
+Gasteiz / Vitoria		ES	290	257
+Rugao		CN	229	257
+Gómez Palacio	Gomez Palacio	MX	129	257
+St. Petersburg		US	133	257
+L'Hospitalet de Llobregat		ES	290	257
+Gdynia		PL	318	257
+Cilacap		ID	197	256
+Irvine		US	116	256
+Kitchener		CA	161	256
+Suicheng		CN	229	256
+Nada		CN	229	256
+Latina		ES	290	256
+Los Mochis		MX	124	256
+Bratsk		RU	196	256
+Pachuca de Soto		MX	126	256
+Chingola		ZM	35	256
+Sumy		UA	285	256
+Milton Keynes		GB	288	256
+Indaiatuba		BR	151	256
+Laredo		US	83	256
+Juazeiro		BR	70	256
+Vila Flor		AO	33	256
+Germiston		ZA	24	255
+Ñuñoa	Nunoa	CL	149	255
+Parakou		BJ	47	255
+Isiro		CD	34	255
+Sari		IR	234	255
+Tarakan		ID	211	255
+Kenema		SL	21	255
+Oaxaca		MX	126	255
+Al Madīnah	Al Madinah	IQ	175	255
+Mossamedes		AO	33	255
+Hobart		AU	260	254
+Ikot Ekpene		NG	30	254
+Woodlands		SG	230	254
+Hanam		KR	228	254
+Mueang Nonthaburi		TH	178	254
+Muridke		PK	202	254
+Saint-Louis		SN	16	254
+Batu Caves		MY	206	254
+Novo Hamburgo		BR	151	253
+Jurong West		SG	230	253
+Singkawang		ID	220	253
+Cox’s Bāzār	Cox's Bazar	BD	186	253
+Carabanchel		ES	290	253
+Cotia		BR	151	253
+Marg‘ilon	Marg'ilon	UZ	232	253
+Ambarnath		IN	204	253
+Godomè	Godome	BJ	47	253
+Naihāti	Naihati	IN	204	253
+Braşov	Brasov	RO	272	253
+Xuân Lộc	Xuan Loc	VN	193	253
+Richards Bay		ZA	24	252
+Qina		EG	12	252
+Bharatpur		IN	204	252
+Vantaa		FI	279	252
+Porto		PT	286	252
+Kiel		DE	269	252
+El Fasher		SD	27	252
+Thiès Nones	Thies Nones	SN	16	252
+Suihua		CN	229	252
+Los Teques		VE	80	252
+Santiago del Estero		AR	58	252
+Sétif	Setif	DZ	3	252
+Begusarai		IN	204	252
+Borūjerd	Borujerd	IR	234	251
+Qarchak		IR	234	251
+Afyonkarahisar		TR	281	251
+İskenderun	Iskenderun	TR	281	251
+Santiago de Surco		PE	115	251
+Maracanaú	Maracanau	BR	97	251
+Ota		NG	30	251
+Thika		KE	42	251
+San Fernando		PH	212	251
+Menongue		AO	33	251
+Ḩayy Khildā	Hayy Khilda	JO	169	251
+Jacareí	Jacarei	BR	151	250
+Jimma		ET	2	250
+Timişoara	Timisoara	RO	272	250
+Santa Clara		CU	106	250
+Iwo		NG	30	250
+A Coruña	A Coruna	ES	290	250
+Libertad		PH	212	250
+Altona		DE	269	250
+La Paz		MX	124	250
+Colonia del Valle		MX	126	250
+Kelar		IQ	175	250
+Niš	Nis	RS	268	250
+Singa		SD	27	250
+San Bernardo		CL	149	249
+Sōka	Soka	JP	236	249
+Mzuzu		MW	9	249
+Navotas		PH	212	249
+Tiruvottiyūr	Tiruvottiyur	IN	204	249
+Cidade Ademar		BR	151	249
+Burnaby		CA	163	249
+Lubbock		US	83	249
+Palermo		AR	56	249
+Thị Trấn Đông Triều	Thi Tran GJong Trieu	VN	178	248
+Thuqbah		SA	225	248
+Yamagata		JP	236	248
+Tehuacán	Tehuacan	MX	126	248
+Guarenas		VE	80	248
+Laferrere		AR	56	248
+Montpellier		FR	297	248
+Jimeta		NG	30	248
+Częstochowa	Czestochowa	PL	318	248
+Gāndhīdhām	Gandhidham	IN	204	247
+Beibei		CN	229	247
+Insein		MM	243	247
+City of Westminster		GB	288	247
+Gilbert		US	139	247
+Chemnitz		DE	269	247
+Paraná	Parana	AR	58	247
+San Miguel		SV	96	247
+Shijie		CN	229	246
+Chitato		AO	33	246
+Orsk		RU	244	246
+Beykoz		TR	281	246
+Vanderbijlpark		ZA	24	246
+Coro		VE	80	246
+Americana		BR	151	246
+Hami		CN	229	246
+Gaborone		BW	22	246
+Al ‘Āshir min Ramaḑān	Al 'Ashir min Ramadan	EG	12	246
+Mau		IN	204	246
+Puerto Montt		CL	149	245
+Northampton		GB	288	245
+Juliaca		PE	115	245
+Fuji		JP	236	245
+Gyeongju		KR	228	245
+Águas Lindas de Goiás	Aguas Lindas de Goias	BR	151	245
+Sinfra		CI	0	245
+Kaliakair		BD	186	245
+Syktyvkar		RU	295	245
+Gorgān	Gorgan	IR	234	244
+Nizhnevartovsk		RU	244	244
+Shahkot		PK	202	244
+Groningen		NL	264	244
+Biratnagar		NP	203	244
+Braunschweig		DE	269	244
+Valera		VE	80	244
+Sīkar	Sikar	IN	204	244
+Bago		MM	243	244
+Magdeburg		DE	269	244
+Baruta		VE	80	244
+Puente de Vallecas		ES	290	244
+Magé	Mage	BR	151	244
+Trabzon		TR	281	244
+Tri-Cities		US	116	244
+Jessore		BD	186	243
+Manisa		TR	281	243
+Arapiraca		BR	118	243
+Rivne		UA	285	243
+Padangsidempuan		ID	197	243
+Probolinggo		ID	197	243
+Sabzevar		IR	234	243
+Musaffah		AE	188	243
+Brasilandia		BR	151	243
+Sasebo		JP	236	243
+Angarsk		RU	196	243
+Mar’ino	Mar'ino	RU	295	243
+Ramagundam		IN	204	242
+Hāpur	Hapur	IN	204	242
+Chigasaki		JP	236	242
+Toli-Toli		ID	211	242
+Chōfu	Chofu	JP	236	242
+Berbera		SO	40	242
+Jiyuan		CN	229	242
+Yamato		JP	236	242
+Man		CI	0	241
+Bahawalnagar		PK	202	241
+Bahawalnagar		PK	202	241
+Novorossiysk		RU	295	241
+Tsukuba		JP	236	241
+Arica		CL	149	241
+Peñalolén	Penalolen	CL	149	241
+Rio Verde		BR	151	241
+Laohekou		CN	229	241
+Hải Dương	Hai Duong	VN	178	241
+Winston-Salem		US	133	241
+Farrukhābād	Farrukhabad	IN	204	241
+Matsumoto		JP	236	241
+Alappuzha		IN	204	240
+Itapevi		BR	151	240
+Katihar		IN	204	240
+Buenaventura		CO	76	240
+Ciudad Ojeda		VE	80	240
+Gucun		CN	229	240
+Glendale		US	139	240
+Xiulin		CN	229	240
+Navegantes		AO	33	240
+Bunkyo		JP	236	240
+Itaboraí	Itaborai	BR	151	240
+Klang		MY	206	240
+Almendares		CU	106	240
+Golestān	Golestan	IR	234	240
+Vyhurivshchyna-Troyeshchyna		UA	285	240
+Khimki		RU	295	239
+Horlivka		UA	285	239
+Nacala		MZ	37	239
+Obolon		UA	285	239
+Xiantao		CN	229	239
+Nalchik		RU	295	239
+Hachinohe		JP	236	239
+Sete Lagoas		BR	151	238
+Osan		KR	228	238
+Fuencarral		ES	290	238
+Lille		FR	297	238
+Neyagawa		JP	236	238
+Ormoc		PH	212	238
+Cabo Frio		BR	151	238
+Magdalena Contreras		MX	126	238
+Nāgarpur	Nagarpur	BD	186	238
+Kasulu		TZ	17	238
+Ivano-Frankivsk		UA	285	238
+Ngaoundéré	Ngaoundere	CM	19	238
+Balıkesir	Balikesir	TR	281	238
+Temuco		CL	149	238
+Norfolk		US	133	238
+Krefeld		DE	269	237
+Halle (Saale)		DE	269	237
+Sri Ganganagar		IN	204	237
+Marília	Marilia	BR	151	237
+Amarapura		MM	243	237
+Kilamba		AO	33	237
+Āmol	Amol	IR	234	237
+Freiburg		DE	269	237
+Athlone		ZA	24	237
+Batangas		PH	212	237
+Al Jubayl		SA	225	237
+Tŏkch’ŏn	Tokch'on	KP	221	237
+Oldham		GB	288	237
+Pathein		MM	243	237
+Hialeah		US	133	237
+Kunri		PK	202	237
+Sylhet		BD	186	237
+Paarl		ZA	24	236
+Garland		US	83	236
+Podgorica		ME	298	236
+Scottsdale		US	139	236
+Hortolândia	Hortolandia	BR	151	236
+Irving		US	83	236
+Centurion		ZA	24	236
+Qingzhou		CN	229	236
+Pākdasht	Pakdasht	IR	234	236
+Kajang		MY	206	236
+Campo Limpo		BR	151	236
+Yuci		CN	229	235
+Sant Martí	Sant Marti	ES	290	235
+Eindhoven		NL	264	235
+Boise		US	77	235
+Batumi		GE	233	235
+Rewa		IN	204	235
+Sahiwal		PK	202	235
+Yakutsk		RU	242	235
+Bole		CN	229	235
+Muzaffargarh		PK	202	235
+Chesapeake		US	133	235
+Uluberiya		IN	204	235
+Ipatinga		BR	151	235
+Dali		CN	229	235
+Najafābād	Najafabad	IR	234	235
+Thành Phố Bà Rịa	Thanh Pho Ba Ria	VN	193	235
+Georgetown		GY	104	235
+Xiangxiang		CN	229	235
+Kismayo		SO	40	234
+North Las Vegas		US	116	234
+Elche		ES	290	234
+Presidente Prudente		BR	151	234
+Sivakasi		IN	204	234
+Kindu		CD	34	234
+Digri		PK	202	234
+Nizhnekamsk		RU	295	234
+Karur		IN	204	234
+Lubuklinggau		ID	197	234
+Craiova		RO	272	234
+Rāichūr	Raichur	IN	204	234
+Pallāvaram	Pallavaram	IN	204	233
+Danlí	Danli	HN	159	233
+Yongkang		TW	231	233
+Bo		SL	21	233
+Granada		ES	290	233
+Ooty		IN	204	233
+Saga		JP	236	233
+Magugpo Poblacion		PH	212	233
+Dzerzhinsk		RU	295	233
+Pemba		MZ	37	232
+Geoje		KR	228	232
+Teluk Intan		MY	206	232
+Singida		TZ	17	232
+Kigoma		TZ	17	232
+Colombo		BR	151	232
+Fremont		US	116	232
+Kampong Baharu Cheras Batu Sebelas		MY	206	232
+Viamão	Viamao	BR	151	231
+Jiayuguan		CN	229	231
+Abadan		IR	234	231
+Taytay		PH	212	231
+Phổ Yên	Pho Yen	VN	178	231
+Neuquén	Neuquen	AR	63	231
+Divinópolis	Divinopolis	BR	151	231
+Türkmenabat	Tuerkmenabat	TM	173	230
+Shibuya		JP	236	230
+Sơn Tây	Son Tay	VN	178	230
+Ninh Hòa	Ninh Hoa	VN	193	230
+Pasir Mas		MY	206	230
+Purwokerto		ID	197	230
+José C. Paz	Jose C. Paz	AR	56	230
+Marka		SO	40	230
+Pāli	Pali	IN	204	230
+Atani		NG	30	230
+Mariupol		UA	285	230
+Ḩalwān	Halwan	EG	12	230
+Bnei Brak		IL	199	229
+Huanren		CN	229	229
+Changzheng		CN	229	229
+Kasukabe		JP	236	229
+Paris 15 Vaugirard		FR	297	229
+Windsor		CA	161	229
+Hosūr	Hosur	IN	204	229
+Spokane		US	116	229
+Tripoli		LB	180	229
+Longueuil		CA	161	229
+Ordu		TR	281	229
+San Fernando de Apure		VE	80	229
+Croix-des-Bouquets		HT	140	229
+Lucena		PH	212	228
+Yishun New Town		SG	230	228
+Vizianagaram		IN	204	228
+Ashdod		IL	199	228
+Jinchang		CN	229	228
+Phan Thiết	Phan Thiet	VN	193	228
+Şabyā	Sabya	SA	225	228
+Netanya		IL	199	228
+Ciudad Lineal		ES	290	228
+Meycauayan		PH	212	228
+Aliayabiagba		NG	30	228
+Bexley		GB	288	228
+Nassau		BS	132	227
+San Lorenzo		PY	69	227
+Rennes		FR	297	227
+Mohammedia		MA	13	227
+Guatire		VE	80	227
+Tanjung Pinang		ID	197	227
+Hougang New Town		SG	230	227
+Baton Rouge		US	83	227
+Criciúma	Criciuma	BR	151	227
+Sosnowiec		PL	318	227
+Diez de Octubre		CU	106	227
+Turkistan		KZ	168	227
+Klerksdorp		ZA	24	227
+Upper West Side		US	133	226
+Staryy Oskol		RU	295	226
+Ageo		JP	236	226
+Gusau		NG	30	226
+Neue Neustadt		DE	269	226
+Kamyanske		UA	285	226
+Radom		PL	318	226
+Paya Terubong		MY	206	226
+Richmond		US	133	226
+Chang-hua		TW	231	226
+Changhua		TW	231	226
+Điện Bàn	GJien Ban	VN	193	226
+Takarazuka		JP	236	226
+Nzérékoré	Nzerekore	GN	15	226
+Regina		CA	146	226
+Cà Mau	Ca Mau	VN	193	226
+Shrīrāmpur	Shrirampur	IN	204	226
+Fendou		CN	229	226
+Pangkalpinang		ID	197	226
+Huanggang		CN	229	225
+Quthbullapur		IN	204	225
+Mubi		NG	30	225
+Varāmīn	Varamin	IR	234	225
+Sector 1		RO	272	225
+Batu		ID	197	225
+Somerset West		ZA	24	225
+Luton		GB	288	225
+Ternopil		UA	285	225
+Bitung		ID	211	225
+Mymensingh		BD	186	225
+Blagoveshchensk		RU	242	225
+Nadiād	Nadiad	IN	204	225
+Kumba		CM	19	225
+Košice	Kosice	SK	270	225
+Kremenchuk		UA	285	224
+Jingling		CN	229	224
+Nāgercoil	Nagercoil	IN	204	224
+Sucre		BO	114	224
+Mutare		ZW	23	224
+Ōta	Ota	JP	236	224
+Karāwalnagar	Karawalnagar	IN	204	224
+Puerto Vallarta		MX	126	224
+Minamirinkan		JP	236	224
+Cork		IE	276	224
+Atsugi		JP	236	223
+Heihe		CN	229	223
+Mango		IN	204	223
+Sinop		BR	88	223
+Paramaribo		SR	138	223
+Klungkung		ID	211	223
+Narayanganj		BD	186	223
+NIA Valencia		PH	212	223
+Tongchuanshi		CN	229	223
+Concepción	Concepcion	CL	149	223
+Ramadi		IQ	175	223
+Paradise		US	116	223
+Tacoma		US	116	222
+Mainz		DE	269	222
+Velikiy Novgorod		RU	295	222
+Sungai Buloh		MY	206	222
+Puerto Princesa		PH	212	222
+Palhoça	Palhoca	BR	151	222
+Xintai		CN	229	222
+El Tigre		VE	80	222
+Sandton		ZA	24	222
+Haeju		KP	221	222
+Formosa		AR	58	222
+Ikire		NG	30	222
+Jiexiu		CN	229	222
+La Ceiba		HN	159	222
+Tilburg		NL	264	221
+Ba Dinh		VN	178	221
+Murwāra	Murwara	IN	204	221
+Moshi		TZ	17	221
+Kanchipuram		IN	204	221
+Sousse		TN	50	221
+Tuluá	Tulua	CO	76	221
+Soyo		AO	33	221
+Sóc Trăng	Soc Trang	VN	193	221
+Kankan		GN	15	221
+Shakhty		RU	295	221
+Mbarara		UG	26	221
+Luziânia	Luziania	BR	151	221
+Olongapo		PH	212	221
+Ibarra		EC	103	221
+Banja Luka		BA	304	221
+Rufisque est		SN	16	221
+Neyshābūr	Neyshabur	IR	234	220
+Sāveh	Saveh	IR	234	220
+Wuxue		CN	229	220
+Chí Linh	Chi Linh	VN	193	220
+Campeche		MX	125	220
+Quận Ba	Quan Ba	VN	193	220
+Singrauli		IN	204	220
+Fuencarral-El Pardo		ES	290	220
+Shevchenkivskyi		UA	285	220
+Mirzāpur	Mirzapur	IN	204	220
+Oviedo		ES	290	220
+Bandar Seri Alam		MY	206	220
+Sorong		ID	198	219
+Messina		IT	301	219
+Dehiwala-Mount Lavinia		LK	184	219
+Kropyvnytskyi		UA	285	219
+Kharagpur		IN	204	219
+Kabinda		CD	34	219
+Jacobabad		PK	202	219
+Tunduma		TZ	17	219
+Binangonan		PH	212	219
+Oberhausen		DE	269	219
+Chon Buri		TH	178	219
+Santa Luzia		BR	151	219
+Prokop’yevsk	Prokop'yevsk	RU	215	219
+Samambaia		BR	151	218
+Erfurt		DE	269	218
+Esmeraldas		EC	103	218
+Terrassa		ES	290	218
+Barking		GB	288	218
+Wuhai		CN	229	218
+Valparaíso de Goiás	Valparaiso de Goias	BR	151	218
+Khuzdar		PK	202	218
+Koutiala		ML	5	218
+Eluru		IN	204	218
+Rāniganj	Raniganj	IN	204	217
+San Pedro de Macorís	San Pedro de Macoris	DO	150	217
+Galaţi	Galati	RO	272	217
+Badalona		ES	290	217
+Mokotów	Mokotow	PL	318	217
+Taiping		MY	206	217
+Yintai		CN	229	217
+Yamuna Nagar		IN	204	217
+Cabo de Santo Agostinho		BR	145	216
+Arakawa		JP	236	216
+Jamaica		US	133	216
+Buenavista		MX	126	216
+Gilgit		PK	202	216
+Rybinsk		RU	295	216
+Santa Rosa		PH	212	216
+Sobral		BR	97	216
+Trondheim		NO	296	216
+Raurkela Industrial Township		IN	204	216
+Porlamar		VE	80	216
+San Bernardino		US	116	216
+Ciudad Acuña	Ciudad Acuna	MX	123	216
+Oulu		FI	279	216
+Bidar		IN	204	216
+Vykhino-Zhulebino		RU	295	216
+Lutsk		UA	285	215
+La Ceiba		HN	159	215
+San Cristóbal de las Casas	San Cristobal de las Casas	MX	125	215
+Zelenograd		RU	295	215
+Archway		GB	288	215
+Wangsa Maju		MY	206	215
+Salt Lake City		US	91	215
+Biysk		RU	179	215
+Novi Sad		RS	268	215
+Jinzhou		CN	229	215
+Jiutepec		MX	126	215
+Longgang		CN	229	215
+Monclova		MX	129	215
+Tân An	Tan An	VN	193	215
+Ma On Shan		HK	194	215
+Commonwealth		PH	212	215
+Huntsville		US	83	215
+Jabaquara		BR	151	214
+Ziguinchor		SN	16	214
+Passo Fundo		BR	151	214
+Kŭlob	Kulob	TJ	189	214
+Citeureup		ID	197	214
+Centralniy		RU	295	214
+Sa Dec		VN	193	214
+Kure		JP	236	214
+Shagamu		NG	30	214
+Linz		AT	315	214
+Khouribga		MA	13	214
+Yingtan		CN	229	214
+Des Moines		US	83	214
+Çiğli	Cigli	TR	281	214
+Marcory		CI	0	214
+Gojra		PK	202	214
+Cartagena		ES	290	213
+Quevedo		EC	103	213
+Oakville		CA	161	213
+Pasuruan		ID	197	213
+Naz̧arābād	Nazarabad	IR	234	213
+Munger		IN	204	213
+Xilin Hot		CN	229	213
+Jerez de la Frontera		ES	290	212
+El Jadida		MA	13	212
+Zitong		CN	229	212
+Loa Janan		ID	211	212
+Târgu Mureş	Targu Mures	RO	272	212
+Fontana		US	116	212
+Rancagua		CL	149	212
+Zhubei		TW	231	212
+Mallawī	Mallawi	EG	12	212
+Cape Coast		GH	1	212
+Bukit Mertajam		MY	206	212
+Lipa City		PH	212	212
+Lanús	Lanus	AR	56	212
+Lübeck	Luebeck	DE	269	212
+Chāndpur	Chandpur	BD	186	212
+Luojiang		CN	229	212
+Sepang		MY	206	212
+Cobán	Coban	GT	102	212
+Maricá	Marica	BR	151	211
+Cao Lãnh	Cao Lanh	VN	193	211
+Isesaki		JP	236	211
+Sabadell		ES	290	211
+Jaraguá	Jaragua	BR	151	211
+Taito		JP	236	211
+Nandyāl	Nandyal	IN	204	211
+Santa Cruz de Tenerife		ES	248	211
+Panchkula		IN	204	211
+Modesto		US	116	211
+Panabo		PH	212	211
+Lijiang		CN	229	211
+Konibodom		TJ	189	211
+Hailar		CN	229	211
+Itaquera		BR	151	210
+Kabankalan		PH	212	210
+Abha		SA	225	210
+Burhānpur	Burhanpur	IN	204	210
+Ternate		ID	198	210
+Burgas		BG	308	210
+Pskov		RU	295	210
+Morvi		IN	204	210
+Daliang		CN	229	210
+Quilicura		CL	149	210
+Beni Mellal		MA	13	210
+Ashuganj City		BD	186	210
+Sidi Bel Abbes		DZ	3	210
+Arroyo Naranjo		CU	106	210
+Kostanay		KZ	223	210
+Richmond		CA	163	209
+Rochester		US	133	209
+Banjar		ID	197	209
+Novi Beograd		RS	268	209
+Kanggye		KP	221	209
+Chungju		KR	228	209
+Anand		IN	204	209
+São Leopoldo	Sao Leopoldo	BR	151	209
+Bade		TW	231	209
+Oruro		BO	114	208
+Bachuan		CN	229	208
+La Romana		DO	150	208
+Araçatuba	Aracatuba	BR	151	208
+Shashamane		ET	2	208
+Hangu		CN	229	208
+Ongole		IN	204	208
+Pamplona		ES	290	208
+Maryvale		US	139	208
+Gangneung		KR	228	208
+Portsmouth		GB	288	208
+Gandajika		CD	34	208
+Gunan		CN	229	208
+Phan Rang-Tháp Chàm	Phan Rang-Thap Cham	VN	193	207
+Ciputat		ID	197	207
+Arlington		US	133	207
+Bishoftu		ET	2	207
+Nishi-Tokyo-shi		JP	236	207
+Changam-ch’on	Changam-ch'on	KP	221	207
+Bila Tserkva		UA	285	207
+Oxnard		US	116	207
+Ciampea		ID	197	207
+Hurghada		EG	12	207
+Móstoles	Mostoles	ES	290	207
+Columbus		US	133	206
+Mantilla		CU	106	206
+Dosquebradas		CO	76	206
+Toledo		PH	212	206
+Turku		FI	279	206
+Worcester		US	133	206
+Pagadian		PH	212	206
+Epworth		ZW	23	206
+San Felipe		VE	80	206
+Dinajpur		BD	186	206
+Hosapete		IN	204	206
+Việt Yên	Viet Yen	VN	193	205
+Ifakara		TZ	17	205
+Sumbe		AO	33	205
+Ségou	Segou	ML	5	205
+Kon Tum		VN	193	205
+Latacunga		EC	103	205
+Nāngloi Jāt	Nangloi Jat	IN	204	205
+Kishiwada		JP	236	205
+Yunjinghong		CN	229	205
+Mdantsane		ZA	24	205
+Bobruysk		BY	293	205
+Gorontalo		ID	211	205
+Itaim Paulista		BR	151	205
+Qā’em Shahr	Qa'em Shahr	IR	234	204
+Shikarpur		PK	202	204
+Gongheyong		CN	229	204
+Dhangaḍhi̇̄	Dhangadhi	NP	203	204
+Nanchuan		CN	229	204
+Córdoba	Cordoba	MX	126	204
+Bishan		CN	229	204
+Biskra		DZ	3	204
+Xizhi		TW	231	204
+Yanghang		CN	229	204
+Gaoping		CN	229	204
+Mpanda		TZ	17	204
+Trieste		IT	301	204
+Moreno Valley		US	116	204
+Secunderabad		IN	204	204
+Punggol		SG	230	204
+Sodo		ET	2	204
+Nossa Senhora do Socorro		BR	118	204
+Zliten		LY	49	203
+Padua		IT	301	203
+Karnaphuli		BD	186	203
+Las Tunas		CU	106	203
+Matsue		JP	236	203
+Bayamón	Bayamon	PR	143	203
+Gimpo-si		KR	228	203
+Lauro de Freitas		BR	70	203
+Deoghar		IN	204	203
+Fianarantsoa		MG	321	203
+Vasyl'evsky Ostrov		RU	295	203
+Atsiaman		GH	1	202
+Bandundu Province		CD	29	202
+Osmaniye		TR	281	202
+Bābol	Babol	IR	234	202
+Cabo San Lucas		MX	124	202
+Little Rock		US	83	202
+Çorlu	Corlu	TR	281	202
+Madiun		ID	197	202
+Iringa		TZ	17	202
+Debrecen		HU	273	202
+Chāpra	Chapra	IN	204	202
+Motijheel		BD	186	202
+Barishal		BD	186	202
+Richmond Hill		CA	161	202
+Fayetteville		US	133	201
+Al Khums		LY	49	201
+Huntington Beach		US	116	201
+Favoriten		AT	315	201
+Koronadal		PH	212	201
+Geneva		CH	320	201
+Tallahassee		US	133	201
+Swindon		GB	288	201
+Njeru		UG	26	201
+Rengasdengklok		ID	197	201
+Rio Claro		BR	151	201
+Cajamarca		PE	115	201
+Townsville		AU	257	201
+Thanh Khê	Thanh Khe	VN	193	201
+La Pintana		CL	149	201
+Daşoguz	Dasoguz	TM	173	201
+Yonkers		US	133	201
+Nawābganj	Nawabganj	BD	186	201
+Glendale		US	116	201
+Dadu		PK	202	201
+Arba Minch		ET	2	201
+Petropavl		KZ	168	200
+Lhokseumawe		ID	197	200
+Cypress		US	83	200
+Khandwa		IN	204	200
+Aurora		US	83	200
+Puri		IN	204	200
+Morena		IN	204	200
+Nicosia		CY	214	200
+Brescia		IT	301	200
+Nasimshahr		IR	234	200
+Nasīm Shahr	Nasim Shahr	IR	234	200
+Ugep		NG	30	200
+Kamina		CD	34	200
+Yanbu		SA	225	200
+Nagareyama		JP	236	200
+Charleroi		BE	271	200
+Lạng Sơn	Lang Son	VN	178	200
+Talhar		PK	202	200
+Az Zāwīyah	Az Zawiyah	LY	49	200
+Bandar Sunway		MY	206	200
+Bandar Utama		MY	206	200
+Bukit Jalil		MY	206	200
+Chakwama		NG	30	200
+Dajal		PK	202	200
+El Dibir		SO	40	200
+Gyānpur	Gyanpur	IN	204	200
+Nyingchi		CN	229	200
+Qadirpur Ran		PK	202	200
+Salé Al Jadida	Sale Al Jadida	MA	13	200
+Severnyy		RU	295	200
+Sumedang		ID	197	200
+São José	Sao Jose	BR	151	200
+Yuen Long		HK	194	200
+Yuen Long San Hui		HK	194	200
+Beiliu		CN	229	199
+Sirjan		IR	234	199
+Iquique		CL	149	199
+Thuận Thanh	Thuan Thanh	VN	178	199
+Balakovo		RU	305	199
+Armavir		RU	295	199
+Jaraguá do Sul	Jaragua do Sul	BR	151	199
+Yachiyo		JP	236	199
+Saidpur		BD	186	199
+Quận Bốn	Quan Bon	VN	193	199
+Arīsh	Arish	EG	12	199
+Rawang		MY	206	199
+Dudley		GB	288	199
+Mushin		NG	30	199
+Yuzhno-Sakhalinsk		RU	226	198
+Hagen		DE	269	198
+Salatiga		ID	197	198
+Rio Grande		BR	151	198
+Guacara		VE	80	198
+Khūy	Khuy	IR	234	198
+Gliwice		PL	318	198
+Changji		CN	229	198
+Kodaira		JP	236	198
+Plano Piloto		BR	151	198
+Amarillo		US	83	198
+Bulandshahr		IN	204	198
+Lusail		QA	222	198
+Aberdeen		GB	288	198
+Taranto		IT	301	198
+Capiatá	Capiata	PY	69	198
+Zango		AO	33	198
+Duyun		CN	229	198
+Naivasha		KE	42	198
+Kaiyuan		CN	229	198
+Cachoeiro de Itapemirim		BR	151	198
+Rzeszów	Rzeszow	PL	318	198
+Lengshuijiang		CN	229	198
+Rostock		DE	269	198
+Parma		IT	301	198
+Sibu		MY	207	198
+Arnavutköy	Arnavutkoey	TR	281	198
+Itami		JP	236	198
+Mentougou		CN	229	197
+Bhind		IN	204	197
+Akron		US	133	197
+Talca		CL	149	197
+Kassel		DE	269	197
+Ciudad Madero		MX	129	197
+Sawangan		ID	197	197
+Gemena		CD	29	197
+Bhālswa Jahangirpur	Bhalswa Jahangirpur	IN	204	197
+Lushui		CN	229	197
+Bīrjand	Birjand	IR	234	196
+Toruń	Torun	PL	318	196
+Almería	Almeria	ES	290	196
+Jijiang		CN	229	196
+Ahmadpur East		PK	202	196
+Huánuco	Huanuco	PE	115	196
+Higashihiroshima		JP	236	196
+İzmit	Izmit	TR	281	196
+Reims		FR	297	196
+Hanfeng		CN	229	196
+Vancouver		US	116	196
+Birmingham		US	83	196
+Itabuna		BR	70	196
+Laayoune		EH	20	196
+Khammam		IN	204	196
+Middelburg		ZA	24	196
+Icheon-si		KR	228	196
+Khirdalan		AZ	177	196
+Phra Pradaeng		TH	178	196
+Moundou		TD	43	196
+Sambhal		IN	204	196
+Bhiwāni	Bhiwani	IN	204	196
+Engels		RU	305	196
+Ciudad Lázaro Cárdenas	Ciudad Lazaro Cardenas	MX	126	196
+Mocuba		MZ	37	196
+Hetauda		NP	203	195
+Durrës	Durres	AL	311	195
+Fengcheng		CN	229	195
+Suzuka		JP	236	195
+Hub		PK	202	195
+La Plata		AR	56	195
+Janakpur		NP	203	195
+Kamirenjaku		JP	236	195
+Panvel		IN	204	195
+Peicheng		CN	229	195
+Maharagama		LK	184	195
+Montgomery		US	83	195
+Liège	Liege	BE	271	195
+Kumagaya		JP	236	195
+Guri-si		KR	228	195
+Ambāla	Ambala	IN	204	195
+Grand Rapids		US	92	195
+Prato		IT	301	195
+Kumarapalayam		IN	204	195
+Butwāl	Butwal	NP	203	195
+Dhirkot		PK	202	195
+Kayes		ML	5	194
+Bontang		ID	211	194
+Kafr ash Shaykh		EG	12	194
+Tébessa	Tebessa	DZ	3	194
+Kuala Kubu Baharu		MY	206	194
+Karuri		KE	42	194
+Karuri		KE	42	194
+Manéah	Maneah	GN	15	194
+Severodvinsk		RU	295	194
+Kowloon City Centre		HK	194	194
+Matuga		KE	42	194
+Düzce	Duezce	TR	281	194
+Nnewi		NG	30	193
+Yamaguchi		JP	236	193
+Alcalá de Henares	Alcala de Henares	ES	290	193
+Başakşehir	Basaksehir	TR	281	193
+Ezhou		CN	229	193
+Zhengding		CN	229	193
+Būkān	Bukan	IR	234	193
+Taguatinga		BR	151	193
+Braga		PT	286	193
+Garhi Khairo		PK	202	193
+Luanshya		ZM	35	193
+Padalarang		ID	197	193
+Bang Khae		TH	178	193
+Bago City		PH	212	192
+Yongchuan		CN	229	192
+Uji		JP	236	192
+Machilīpatnam	Machilipatnam	IN	204	192
+Hepu		CN	229	192
+Aihui		CN	229	192
+Hyesan		KP	221	192
+Bayamo		CU	106	192
+Kielce		PL	318	192
+Pār Naogaon	Par Naogaon	BD	186	192
+Fuding		CN	229	192
+Castanhal		BR	73	192
+Cidade Tiradentes		BR	151	192
+Zabrze		PL	318	192
+Hamilton		NZ	332	192
+Bojnūrd	Bojnurd	IR	234	192
+Surulere		NG	30	191
+Humen		CN	229	191
+H̱olon	Holon	IL	199	191
+Benfica		AO	33	191
+Hat Yai		TH	178	191
+Haicheng		CN	229	191
+Curug		ID	197	191
+Barrancabermeja		CO	76	191
+Zlatoust		RU	244	191
+Angren		UZ	232	191
+Mukono		UG	26	191
+Ciudad del Carmen		MX	125	191
+Khairpur Mir’s	Khairpur Mir's	PK	202	191
+Business Bay		AE	188	191
+Khujand		TJ	189	191
+Peoria		US	139	190
+Ashaiman		GH	1	190
+Tanjungbalai		ID	197	190
+Providence		US	133	190
+Mahesāna	Mahesana	IN	204	190
+Knoxville		US	133	190
+Rangel		AO	33	190
+Fuenlabrada		ES	290	190
+Hino		JP	236	190
+Jhelum		PK	202	190
+Mahbūbnagar	Mahbubnagar	IN	204	190
+Beipiao		CN	229	190
+Pak Kret		TH	178	190
+Cẩm Phả	Cam Pha	VN	178	190
+Al Fallūjah	Al Fallujah	IQ	175	190
+Pravyi Bereh		UA	285	190
+Jinshanlu		CN	229	190
+Ise-Ekiti		NG	30	190
+Nova Friburgo		BR	151	189
+Guarapuava		BR	151	189
+Kofu		JP	236	189
+Numazu		JP	236	189
+Santa Bárbara d'Oeste	Santa Barbara d'Oeste	BR	151	189
+Jōetsu	Joetsu	JP	236	189
+Planaltina		BR	151	189
+Sunrise Manor		US	116	189
+Sambalpur		IN	204	189
+Syzran		RU	302	189
+Danshui		TW	231	189
+Bytom		PL	318	189
+Mwene-Ditu		CD	34	189
+Ilhéus	Ilheus	BR	70	189
+Panalanoy		PH	212	189
+Ciudad de Las Heras		AR	61	189
+Guixi		CN	229	188
+Odawara		JP	236	188
+Labuan Bajo		ID	211	188
+Anjō	Anjo	JP	236	188
+Boyeros		CU	106	188
+George		ZA	24	188
+Tottori-shi		JP	236	188
+Leganés	Leganes	ES	290	188
+Acarigua		VE	80	188
+Hosa’ina	Hosa'ina	ET	2	188
+Sai Mai		TH	178	188
+Yawnghwe		MM	243	188
+Mabalacat City		PH	212	188
+Riohacha		CO	76	188
+Laizhou		CN	229	188
+Pilsen		CZ	299	187
+Grand Prairie		US	83	187
+Sorsogon		PH	212	187
+Ait Melloul		MA	13	187
+Sutton		GB	288	187
+Shreveport		US	83	187
+Choa Chu Kang New Town		SG	230	187
+Getafe		ES	290	187
+Quận Năm	Quan Nam	VN	193	187
+Bhusawal		IN	204	187
+Miraflores		PE	115	187
+Alvorada		BR	151	187
+Chilpancingo		MX	126	187
+Donaustadt		AT	315	187
+Pinar del Río	Pinar del Rio	CU	106	186
+Huixing		CN	229	186
+Kırıkkale	Kirikkale	TR	281	186
+Burlington		CA	161	186
+Pābna	Pabna	BD	186	186
+Brownsville		US	83	186
+Changyuan		CN	229	186
+Cienfuegos		CU	106	186
+Beersheba		IL	199	186
+Dixinn		GN	15	186
+El Oued		DZ	3	186
+Overland Park		US	83	186
+Raebareli		IN	204	186
+Shangri-La		CN	229	186
+Springs		ZA	24	186
+Newport News		US	133	186
+Yangcheng		CN	229	186
+Mopti		ML	5	186
+Khuraybat as Sūq	Khuraybat as Suq	JO	169	186
+Zawiya		LY	49	186
+Zamora de Hidalgo		MX	126	186
+Haridwar		IN	204	186
+Ad-Damazin		SD	27	186
+Dunhuang		CN	229	186
+Jing’an	Jing'an	CN	229	186
+Le Havre		FR	297	185
+Verhunskyi		UA	285	185
+Phusro		IN	204	185
+Donostia / San Sebastián	San Sebastian	ES	290	185
+Poza Rica de Hidalgo		MX	126	185
+Bilbeis		EG	12	185
+Roxas City		PH	212	185
+Paris 20 Ménilmontant	Paris 20 Menilmontant	FR	297	185
+Kütahya	Kuetahya	TR	281	185
+Palopo		ID	211	184
+Potsdam		DE	269	184
+Modena		IT	301	184
+Bolu		TR	281	184
+Sopāra	Sopara	IN	204	184
+Toyokawa		JP	236	184
+Adoni		IN	204	184
+Izumi		JP	236	184
+Santa Anita - Los Ficus		PE	115	184
+Paltan		BD	186	184
+Ivory Park		ZA	24	184
+Al Qāmishlī	Al Qamishli	SY	185	184
+Abakan		RU	205	184
+Pemalang		ID	197	184
+Breda		NL	264	184
+Langsa		ID	197	184
+Vĩnh Châu	Vinh Chau	VN	193	183
+Baishan		CN	229	183
+Sūjāngarh	Sujangarh	IN	204	183
+Linhares		BR	151	183
+Castelló de la Plana	Castello de la Plana	ES	290	183
+Tachikawa		JP	236	183
+Cergy-Pontoise		FR	297	183
+Unaizah		SA	225	183
+Mobile		US	83	183
+St Helens		GB	288	183
+Fort Lauderdale		US	133	183
+Lembang		ID	197	183
+Paris 18 Buttes-Montmartre		FR	297	183
+Sants-Montjuïc	Sants-Montjuic	ES	290	183
+Oradea		RO	272	183
+Araguaína	Araguaina	BR	55	183
+Saarbrücken	Saarbruecken	DE	269	182
+Bunda		TZ	17	182
+Skikda		DZ	3	182
+Tirmiz		UZ	227	182
+Singosari		ID	197	182
+Porto Seguro		BR	70	182
+Cúa	Cua	VE	80	182
+Sirsa		IN	204	182
+Kamensk-Ural’skiy	Kamensk-Ural'skiy	RU	244	182
+Cidade Dutra		BR	151	182
+Reggio Calabria		IT	301	182
+Dinapur Nizamat		IN	204	182
+Santa Clarita		US	116	182
+Carletonville		ZA	24	182
+Dubréka	Dubreka	GN	15	182
+Metro		ID	197	182
+Banhā	Banha	EG	12	182
+Bahraigh		IN	204	182
+Ash Shaţrah	Ash Shatrah	IQ	175	182
+Quarto Oggiaro		IT	301	182
+Tsing Yi Town		HK	194	182
+Monywa		MM	243	182
+Dessalines		HT	140	181
+Mwala		KE	42	181
+Kāraikkudi	Karaikkudi	IN	204	181
+Araure		VE	80	181
+Barra Mansa		BR	151	181
+Sultan Pur Majra		IN	204	181
+Zhenping		CN	229	181
+Anda		CN	229	181
+Paris 13 Gobelins		FR	297	181
+Petropavlovsk-Kamchatsky		RU	201	181
+Wādī as Sīr	Wadi as Sir	JO	169	181
+Fardīs	Fardis	IR	234	181
+Chattanooga		US	133	181
+Guna		IN	204	180
+Odense		DK	275	180
+Sacaba		BO	114	180
+Quetzaltenango		GT	102	180
+Gongzhuling		CN	229	180
+Chandannagar		IN	204	180
+Baharampur		IN	204	180
+Ploieşti	Ploiesti	RO	272	180
+Berazategui		AR	56	180
+Shahuwadi		IN	204	180
+Madanapalle		IN	204	180
+Tangail		BD	186	180
+Shulin		TW	231	180
+Edirne		TR	281	180
+Kyaukpyu		MM	243	180
+Nepean		CA	161	180
+Phúc Yên	Phuc Yen	VN	178	180
+Pingwu County		CN	229	180
+Yasenevo		RU	295	180
+Shivpuri		IN	204	179
+Yangju		KR	228	179
+Borshchahivka		UA	285	179
+Praga Południe	Praga Poludnie	PL	318	179
+Pirituba		BR	151	179
+Kasama		ZM	35	179
+Surendranagar		IN	204	179
+Alexandra		ZA	24	179
+Obuase		GH	1	179
+Desnyanskyi		UA	285	179
+Novozavodskyi		UA	285	179
+Ibirité	Ibirite	BR	151	179
+Legaspi		PH	212	179
+Phú Quốc	Phu Quoc	VN	193	179
+Podolsk		RU	295	179
+Purwakarta		ID	197	179
+Jizzax		UZ	227	179
+Ferraz de Vasconcelos		BR	151	179
+Ila Orangun		NG	30	179
+Thị Trấn Đại Từ	Thi Tran GJai Tu	VN	193	179
+Neyveli		IN	204	179
+Angra dos Reis		BR	151	179
+Qianjiang		CN	229	179
+Hamm		DE	269	178
+Si Racha		TH	178	178
+Tiaret		DZ	3	178
+La Rioja		AR	60	178
+Silchar		IN	204	178
+Amadora		PT	286	178
+Cuautitlán	Cuautitlan	MX	126	178
+Ipswich		GB	288	178
+Toliara		MG	321	178
+Paris 19 Buttes-Chaumont		FR	297	178
+Saki		NG	30	178
+Chlef		DZ	3	178
+Fontanar		CU	106	178
+Seogwipo		KR	228	178
+Concepcion		PH	212	178
+East Flatbush		US	133	178
+Spring Valley		US	116	178
+Livingstone		ZM	35	178
+Potchefstroom		ZA	24	178
+Santa Rosa		US	116	178
+Ciudad Camilo Cienfuegos		CU	106	178
+Paris 13e Arrondissement		FR	297	177
+Sambizanga		AO	33	177
+Proddatūr	Proddatur	IN	204	177
+Sittwe		MM	243	177
+Dundo		AO	33	177
+Basel		CH	320	177
+Meiktila		MM	243	177
+Gulu		UG	26	177
+Nijmegen		NL	264	177
+Idkū	Idku	EG	12	177
+Uppsala		SE	309	177
+Hugli		IN	204	177
+Hashtsāl	Hashtsal	IN	204	176
+Bragança Paulista	Braganca Paulista	BR	151	176
+Bet Shemesh		IL	199	176
+Teresópolis	Teresopolis	BR	151	176
+San Luis Río Colorado	San Luis Rio Colorado	MX	107	176
+Santa Ana		SV	96	176
+Eugene		US	116	176
+Nador		MA	13	176
+Al Muharraq		BH	176	176
+Bielsko-Biala		PL	318	176
+Marsá Maţrūḩ	Marsa Matruh	EG	12	176
+Almere Stad		NL	264	176
+Burgos		ES	290	176
+Gijang		KR	228	176
+Lander		VE	80	176
+Saint-Étienne	Saint-Etienne	FR	297	176
+Amroha		IN	204	176
+Narashino		JP	236	176
+Béjaïa	Bejaia	DZ	3	176
+Zhenzhou		CN	229	176
+Tempe		US	139	175
+Xindi		CN	229	175
+Oceanside		US	116	175
+Bella Vista		DO	150	175
+Fengcheng		CN	229	175
+Salem		US	116	175
+Wigan		GB	288	175
+Garden Grove		US	116	175
+Karaman		TR	281	175
+Oshawa		CA	161	175
+Siverek		TR	281	175
+Rancho Cucamonga		US	116	175
+Cape Coral		US	133	175
+Tân Châu	Tan Chau	VN	193	175
+Teluknaga		ID	197	175
+Jiutai		CN	229	175
+Chhindwāra	Chhindwara	IN	204	175
+Itu		BR	151	175
+Senador Canedo		BR	151	175
+Khānaqīn	Khanaqin	IQ	175	175
+Naga		PH	212	174
+Tomakomai		JP	236	174
+Tambaram		IN	204	174
+San Miguel de Allende		MX	126	174
+Cianjur		ID	197	174
+Pamulang		ID	197	174
+Hitachi		JP	236	174
+Timon		BR	97	174
+Bhetia		IN	204	174
+Pathānkot	Pathankot	IN	204	174
+Tando Adam		PK	202	174
+Badlapur		IN	204	174
+Cikupa		ID	197	174
+Puerto Cabello		VE	80	174
+Latkrabang		TH	178	173
+Sakura		JP	236	173
+Ube		JP	236	173
+Daule		EC	103	173
+Bayjī	Bayji	IQ	175	173
+Cuddalore		IN	204	173
+Santander		ES	290	173
+Tlemcen		DZ	3	173
+Shimla		IN	204	173
+Shāhīn Shahr	Shahin Shahr	IR	234	173
+Croydon		GB	288	173
+Myeik		MM	243	173
+East New York		US	133	173
+Khān Yūnis	Khan Yunis	PS	191	173
+Dharān	Dharan	NP	203	173
+Albacete		ES	290	173
+Mülheim	Muelheim	DE	269	173
+Bata		GQ	36	173
+Kamakura		JP	236	172
+Chicoloapan de Juárez	Chicoloapan de Juarez	MX	126	172
+Gadag-Betageri		IN	204	172
+Izumo		JP	236	172
+Licheng		CN	229	172
+São Caetano do Sul	Sao Caetano do Sul	BR	151	172
+Pindamonhangaba		BR	151	172
+Gadag		IN	204	172
+Lang'ata		KE	42	172
+Ongata Rongai		KE	42	172
+Tunja		CO	76	172
+Lages		BR	151	172
+Quillacollo		BO	114	172
+Alcorcón	Alcorcon	ES	290	172
+Gisenyi		RW	28	172
+Poços de Caldas	Pocos de Caldas	BR	151	172
+Isparta		TR	281	172
+Warrington		GB	288	172
+Klaipėda	Klaipeda	LT	316	172
+Ramat Gan		IL	199	172
+Walsall		GB	288	172
+Herne		DE	269	172
+Lyublino		RU	295	172
+Mansfield		GB	288	171
+Reggio nell'Emilia		IT	301	171
+Barreiras		BR	70	171
+Kēng Tung	Keng Tung	MM	243	171
+Sioux Falls		US	83	171
+Prizren		XK	268	171
+Dongling		CN	229	171
+Ungaran		ID	197	171
+Urayasu		JP	236	171
+Long Khánh	Long Khanh	VN	193	171
+Dagupan		PH	212	171
+Ontario		US	116	171
+Watthana		TH	178	171
+Verāval	Veraval	IN	204	171
+Navsari		IN	204	171
+Imabari		JP	236	170
+Mansa		ZM	35	170
+Fort Collins		US	91	170
+Bảo Lộc	Bao Loc	VN	193	170
+Kulim		MY	206	170
+Oshodi		NG	30	170
+Bahadurgarh		IN	204	170
+Haldia		IN	204	170
+Temirtau		KZ	168	170
+East Helsinki		FI	279	170
+Parnaíba	Parnaiba	BR	97	170
+Carolina		PR	143	170
+Rāiganj	Raiganj	IN	204	170
+Malāyer	Malayer	IR	234	170
+Springfield		US	83	170
+Sunderland		GB	288	170
+Takaoka		JP	236	170
+Baranovichi		BY	293	170
+Malda		IN	204	170
+Guadalupe		MX	126	170
+Nishio		JP	236	169
+San Luis		AR	65	169
+Ouargla		DZ	3	169
+Olsztyn		PL	318	169
+Kipushi		CD	34	169
+Yuen Long Kau Hui		HK	194	169
+Jaunpur		IN	204	169
+Khlong Sam Wa		TH	178	169
+Harburg		DE	269	169
+Chūō	Chuo	JP	236	169
+Mufulira		ZM	35	169
+Deoli		IN	204	169
+Jaffna		LK	184	169
+Arad		RO	272	169
+Chetumal		MX	79	169
+Bharūch	Bharuch	IN	204	169
+Gurúè	Gurue	MZ	37	168
+San Miguel		AR	56	168
+Hirosaki		JP	236	168
+Chalco de Díaz Covarrubias	Chalco de Diaz Covarrubias	MX	126	168
+Toulon		FR	297	168
+Vila Andrade		BR	151	168
+Hoshiārpur	Hoshiarpur	IN	204	168
+Calabozo		VE	80	168
+Jabālyā	Jabalya	PS	191	168
+Cuauhtémoc	Cuauhtemoc	MX	84	168
+Araraquara		BR	151	168
+Yopal		CO	76	168
+Ituzaingó	Ituzaingo	AR	58	168
+Mahābād	Mahabad	IR	234	168
+Piranshahr		IR	234	168
+Florencia		CO	76	168
+Tây Hồ	Tay Ho	VN	178	168
+Moratuwa		LK	184	168
+Angers		FR	297	168
+Ilford		GB	288	168
+Hasilpur		PK	202	168
+Rio das Ostras		BR	151	168
+Horta-Guinardó	Horta-Guinardo	ES	290	168
+Pátra	Patra	GR	267	168
+Rutchenkivskyi		UA	285	168
+Đồng Xoài	GJong Xoai	VN	193	168
+Jamālpur	Jamalpur	BD	186	167
+Kushiro		JP	236	167
+Berezniki		RU	244	167
+Awka		NG	30	167
+Volgodonsk		RU	295	167
+Hollywood		US	116	167
+Oyama		JP	236	167
+Ijero-Ekiti		NG	30	167
+Jīnd	Jind	IN	204	167
+Miass		RU	244	167
+Fortechnyi		UA	285	167
+Tuguegarao		PH	212	167
+Carúpano	Carupano	VE	80	167
+Kumbakonam		IN	204	167
+Plumbon		ID	197	167
+Darmstadt		DE	269	167
+Mary		TM	173	167
+Novocherkassk		RU	295	166
+Elk Grove		US	116	166
+Ashkelon		IL	199	166
+Mohali		IN	204	166
+Reẖovot	Rehovot	IL	199	166
+Sampit		ID	220	166
+Clarksville		US	83	166
+Wan Chai		HK	194	166
+Linköping	Linkoeping	SE	309	166
+Iwata		JP	236	166
+Kamalia		PK	202	166
+Pembroke Pines		US	133	166
+Maicao		CO	76	166
+Obihiro		JP	236	166
+Fatehpur		IN	204	166
+Osnabrück	Osnabrueck	DE	269	166
+Calama		CL	149	166
+Nou Barris		ES	290	166
+Nepalgunj		NP	203	166
+Comitán	Comitan	MX	125	166
+Ocumare del Tuy		VE	80	166
+Niiza		JP	236	166
+Greater Sudbury		CA	161	166
+Khobar		SA	225	165
+Songcheng		CN	229	165
+Deer Valley		US	139	165
+Bang Khun Thian		TH	178	165
+Murfreesboro		US	83	165
+Bushehr		IR	234	165
+Dar Bouazza		MA	13	165
+Tonk		IN	204	165
+Saqqez		IR	234	165
+Béchar	Bechar	DZ	3	165
+Tam Kỳ	Tam Ky	VN	193	165
+Gölbaşı	Goelbasi	TR	281	165
+Francisco Morato		BR	151	165
+Bima		ID	211	165
+Mu-se		MM	243	165
+Shahrud		IR	234	165
+Udupi		IN	204	165
+Banjaran		ID	197	164
+Thenali		IN	204	164
+Mthatha		ZA	24	164
+Hengshan		CN	229	164
+Slough		GB	288	164
+Bocoio		AO	33	164
+Neukölln	Neukoelln	DE	269	164
+Port Saint Lucie		US	133	164
+Sītāpur	Sitapur	IN	204	164
+Alandur		IN	204	164
+Zenica		BA	304	164
+Lajeado		BR	151	164
+Solingen		DE	269	164
+Itapetininga		BR	151	164
+Ðông Hà	Dong Ha	VN	178	164
+Corona		US	116	164
+Ḩawallī	Hawalli	KW	208	164
+Musoma		TZ	17	164
+Inisa		NG	30	164
+Nazran		RU	295	164
+Ilagan		PH	212	164
+Port-Gentil		GA	31	164
+Bhadrāvati	Bhadravati	IN	204	163
+Hadano		JP	236	163
+Santana de Parnaíba	Santana de Parnaiba	BR	151	163
+Piraeus		GR	267	163
+Vapi		IN	204	163
+Bournemouth		GB	288	163
+Pedreira		BR	151	163
+Sidon		LB	180	163
+Caxias		BR	97	163
+‘Ibrī	'Ibri	OM	213	163
+Jomvu		KE	42	163
+Garissa		KE	42	163
+Moga		IN	204	163
+Peterborough		GB	288	163
+Piedecuesta		CO	76	163
+Tongzhou		CN	229	163
+Ludwigshafen am Rhein		DE	269	163
+Lat Krabang		TH	178	163
+Büyükçekmece	Bueyuekcekmece	TR	281	163
+Şalālah	Salalah	OM	213	163
+Rāj-Nāndgaon	Raj-Nandgaon	IN	204	163
+Aydın	Aydin	TR	281	163
+Envigado		CO	76	163
+Itapecerica da Serra		BR	151	163
+Al-Junaynah		SD	27	162
+Anbu		CN	229	162
+McKinney		US	83	162
+Mostaganem		DZ	3	162
+Chirchiq		UZ	232	162
+Bandar-e Māhshahr	Bandar-e Mahshahr	IR	234	162
+Floridsdorf		AT	315	162
+Leverkusen		DE	269	162
+Pandi		PH	212	162
+Capas		PH	212	162
+Ning’er	Ning'er	CN	229	162
+Haarlem		NL	264	162
+Arnhem		NL	264	162
+Nkongsamba		CM	19	162
+El Vigía	El Vigia	VE	80	162
+Araucária	Araucaria	BR	151	162
+Robertsonpet		IN	204	162
+Kitale		KE	42	162
+Suleja		NG	30	162
+Pouso Alegre		BR	151	162
+Taza		MA	13	162
+Oxford		GB	288	162
+Al Maţarīyah	Al Matariyah	EG	12	162
+Kunduz		AF	200	161
+Fengcheng		CN	229	161
+Trảng Bàng	Trang Bang	VN	193	161
+Unnāo	Unnao	IN	204	161
+Hortaleza		ES	290	161
+N'dalatando		AO	33	161
+Budaun		IN	204	161
+Ōgaki	Ogaki	JP	236	161
+Newport		GB	288	161
+Coquimbo		CL	149	161
+Baubau		ID	211	161
+Đưc Trọng	GJuc Trong	VN	193	161
+Blitar		ID	197	161
+Alagoinhas		BR	70	161
+KwaDukuza		ZA	24	161
+Miyakonojō	Miyakonojo	JP	236	161
+Madhyamgram		IN	204	161
+Lancaster		US	116	161
+Rubtsovsk		RU	179	161
+Tacheng		CN	229	161
+Kindia		GN	15	161
+Tauranga		NZ	332	161
+Kalemie		CD	34	160
+Chatuchak		TH	178	160
+San Juan de los Morros		VE	80	160
+Sayama		JP	236	160
+Sullana		PE	115	160
+'s-Hertogenbosch		NL	264	160
+Szeged		HU	273	160
+Malakal		SS	25	160
+Chittoor		IN	204	160
+Toledo		BR	151	160
+Salamanca		MX	126	160
+Ban Khlong Prawet		TH	178	160
+La Gi		VN	193	160
+Anderlecht		BE	271	160
+Mytishchi		RU	295	160
+Delegación Cuajimalpa de Morelos	Delegacion Cuajimalpa de Morelos	MX	126	160
+Hebron		PS	192	160
+Camaragibe		BR	145	160
+Mogi Guaçu	Mogi Guacu	BR	151	160
+Mejicanos		SV	96	160
+Trà Vinh	Tra Vinh	VN	193	160
+Parepare		ID	211	160
+Jāmuria	Jamuria	IN	204	160
+Koudougou		BF	46	160
+Nyzhnodniprovsk		UA	285	160
+Taunggyi		MM	243	160
+Dhamār	Dhamar	YE	167	160
+Ash Sharqāt	Ash Sharqat	IQ	175	160
+Dubai Investments Park		AE	188	160
+Uzhhorod		UA	285	160
+Dijon		FR	297	159
+Salavat		RU	244	159
+Ede		NG	30	159
+Sukrah		TN	50	159
+Manzanillo		MX	126	159
+Jalapa		GT	102	159
+Paech’ŏn-ŭp	Paech'on-up	KP	221	159
+Cary		US	133	159
+Skudai		MY	206	159
+Tahoua		NE	44	159
+Alexandria		US	133	159
+Tuxtepec		MX	126	159
+Puthia		BD	186	159
+Newton		CA	163	159
+Paris 16 Passy		FR	297	159
+Zhicheng		CN	229	159
+Ang Mo Kio New Town		SG	230	159
+Limuru		KE	42	159
+San Miguel del Padrón	San Miguel del Padron	CU	106	159
+Tarija		BO	114	159
+Patos de Minas		BR	151	159
+Oldenburg		DE	269	159
+Paris 17 Batignolles-Monceau		FR	297	159
+Matsusaka		JP	236	159
+Catamarca		AR	57	159
+Tochigi		JP	236	159
+Bibirevo		RU	295	159
+Khoroshëvo-Mnevniki	Khoroshevo-Mnevniki	RU	295	159
+Bordj Bou Arreridj		DZ	3	158
+Dīla	Dila	ET	2	158
+Jaigaon		IN	204	158
+Atibaia		BR	151	158
+Batāla	Batala	IN	204	158
+Grenoble		FR	297	158
+Sāmarrā’	Samarra'	IQ	175	158
+Tempe Junction		US	139	158
+Palmdale		US	116	158
+George Town		MY	206	158
+El Achir		DZ	3	158
+Hayward		US	116	158
+Orai		IN	204	158
+Thốt Nốt	Thot Not	VN	193	158
+Gweru		ZW	23	158
+Abaetetuba		BR	73	158
+Centro Habana		CU	106	158
+Panguíla	Panguila	AO	33	158
+Bukit Batok New Town		SG	230	158
+Chom Thong		TH	178	158
+Gol’yanovo	Gol'yanovo	RU	295	158
+Sunggal		ID	197	157
+Admiralteisky		RU	295	157
+Salzburg		AT	315	157
+Diourbel		SN	16	157
+Ueda		JP	236	157
+Aberdeen		HK	194	157
+Salinas		US	116	157
+San Blas-Canillejas		ES	290	157
+Cuautla		MX	126	157
+Perbaungan		ID	197	157
+Nong Chok		TH	178	157
+Ussuriysk		RU	241	157
+Arif Wala		PK	202	157
+Nanpiao		CN	229	157
+Livorno		IT	301	157
+Río Cuarto	Rio Cuarto	AR	58	157
+Harar		ET	2	157
+Tiraspol		MD	274	157
+Enfield Town		GB	288	156
+Westonaria		ZA	24	156
+Lizhi		CN	229	156
+Hitachi-Naka		JP	236	156
+Saharsa		IN	204	156
+Qalyub		EG	12	156
+Escuintla		GT	102	156
+Marbella		ES	290	156
+Ereğli	Eregli	TR	281	156
+Batu Pahat		MY	206	156
+Sitiawan		MY	206	156
+Mariveles		PH	212	156
+San Pablo de las Salinas		MX	126	156
+Lampang		TH	178	156
+York		GB	288	156
+Bạc Liêu	Bac Lieu	VN	193	156
+Juja		KE	42	156
+Fès al Bali	Fes al Bali	MA	13	156
+Nek’emtē	Nek'emte	ET	2	156
+Örebro	OErebro	SE	309	155
+Al Miqdādīyah	Al Miqdadiyah	IQ	175	155
+Katsuta		JP	236	155
+Malabo		GQ	36	155
+Vidisha		IN	204	155
+Tuy Hòa	Tuy Hoa	VN	193	155
+Yizhou		CN	229	155
+Xinqiao		CN	229	155
+Sunnyvale		US	116	155
+Tema		GH	1	155
+Yichun		CN	229	155
+Đức Phổ	GJuc Pho	VN	193	155
+San Martin Texmelucan de Labastida		MX	126	155
+Ar Ramthā	Ar Ramtha	JO	169	155
+Hanumāngarh	Hanumangarh	IN	204	155
+São Mateus	Sao Mateus	BR	151	155
+Zemun		RS	268	155
+Telford		GB	288	155
+Kisi		NG	30	155
+Nilópolis	Nilopolis	BR	151	155
+Villa Canales		GT	102	155
+Guyong		PH	212	155
+Settat		MA	13	155
+Brusque		BR	151	155
+Paço do Lumiar	Paco do Lumiar	BR	97	155
+Jampur		PK	202	155
+Port Louis		MU	328	155
+Kawanishi		JP	236	155
+Thānesar	Thanesar	IN	204	155
+Kajansi		UG	26	155
+Al Ḩawāmidīyah	Al Hawamidiyah	EG	12	155
+Hassan		IN	204	155
+Lianghu		CN	229	155
+Tetuán de las Victorias	Tetuan de las Victorias	ES	290	155
+Birendranagar		NP	203	154
+Kishangarh		IN	204	154
+Dalūpura	Dalupura	IN	204	154
+Guangshui		CN	229	154
+Saint-Denis		RE	330	154
+Brăila	Braila	RO	272	154
+Lyubertsy		RU	295	154
+Bumba		CD	29	154
+Rudrapur		IN	204	154
+La Serena		CL	149	154
+Miskolc		HU	273	154
+Abū Kabīr	Abu Kabir	EG	12	154
+Fu’an	Fu'an	CN	229	154
+Kitengela		KE	42	154
+Frisco		US	83	154
+Zhaodong		CN	229	154
+Wujiaqu		CN	239	154
+Shomolu		NG	30	154
+Janzūr	Janzur	LY	49	154
+Xai-Xai		MZ	37	154
+Springfield		US	133	154
+Nalgonda		IN	204	154
+Katabi		UG	26	154
+Gwangyang		KR	228	154
+Kovrov		RU	295	154
+Viranşehir	Viransehir	TR	281	154
+Noda		JP	236	154
+San Cristóbal	San Cristobal	DO	150	154
+East Chattanooga		US	133	154
+Limassol		CY	214	154
+Kariya		JP	236	153
+Pasadena		US	83	153
+Mīt Ghamr	Mit Ghamr	EG	12	153
+Sanshui		CN	229	153
+Jackson		US	83	153
+Parelheiros		BR	151	153
+Enschede		NL	264	153
+Boshan		CN	229	153
+Hazāribāgh	Hazaribagh	IN	204	153
+Yangchun		CN	229	153
+Souk Ahras		DZ	3	153
+Musanze		RW	28	153
+Medinīpur	Medinipur	IN	204	153
+Andong		KR	228	153
+Bālurghāt	Balurghat	IN	204	153
+Pomona		US	116	153
+Valle de La Pascua		VE	80	153
+Kreuzberg		DE	269	153
+Chincha Alta		PE	115	153
+Cairns		AU	257	153
+Fyzābād	Fyzabad	IN	204	153
+Thị Trấn Thuận Châu	Thi Tran Thuan Chau	VN	193	153
+Dinapore		IN	204	152
+Dingzhou		CN	229	152
+Kansas City		US	83	152
+As Samawah		IQ	175	152
+Porbandar		IN	204	152
+Sinp’o	Sinp'o	KP	221	152
+Pengpu		CN	229	152
+Wazirabad		PK	202	152
+Washington Heights		US	133	152
+Lakewood		US	91	152
+Baqubah		IQ	175	152
+Simele		IQ	175	152
+Sumayl		IQ	175	152
+Neuss		DE	269	152
+Chenghua		CN	229	152
+Songnim-ni		KP	221	152
+Bānda	Banda	IN	204	152
+Cần Giuộc	Can Giuoc	VN	193	152
+Balvanera		AR	56	152
+Longfeng		CN	229	152
+Beining		CN	229	152
+Strogino		RU	295	152
+Gonbad-e Kāvūs	Gonbad-e Kavus	IR	234	151
+Etwatwa		ZA	24	151
+Higashimurayama		JP	236	151
+Garanhuns		BR	145	151
+Amsterdam Nieuw-West		NL	264	151
+Hindupur		IN	204	151
+Stavanger		NO	296	151
+Bintulu		MY	207	151
+Poole		GB	288	151
+Akhmīm	Akhmim	EG	12	151
+Kohat		PK	202	151
+Regensburg		DE	269	151
+Layyah		PK	202	151
+Girga		EG	12	151
+Koforidua		GH	1	151
+Bukit Merah Estate		SG	230	151
+Logroño	Logrono	ES	290	151
+Beāwar	Beawar	IN	204	151
+Sykhiv		UA	285	151
+Shujaabad		PK	202	151
+Escondido		US	116	151
+Ṣuwayliḥ	Suwaylih	JO	169	151
+Erzincan		TR	281	150
+Kırşehir	Kirsehir	TR	281	150
+Zarichnyi		UA	285	150
+La Laguna		ES	248	150
+Kokshetau		KZ	168	150
+Eminabad		PK	202	150
+Anantnag		IN	204	150
+Kukichūō	Kukichuo	JP	236	150
+Badajoz		ES	290	150
+Serilingampalle		IN	204	150
+Malatia-Sebastia		AM	245	150
+Talcahuano		CL	149	150
+Chillán	Chillan	CL	149	150
+Jaranwala		PK	202	150
+Kỳ Anh	Ky Anh	VN	178	150
+Nong Khaem		TH	178	150
+Piedras Negras		MX	123	150
+Kızıltepe	Kiziltepe	TR	281	150
+Astoria		US	133	150
+Musashino		JP	236	150
+Paranaguá	Paranagua	BR	151	150
+Balashikha		RU	295	150
+Raigarh		IN	204	150
+Gloucester		CA	161	150
+Vryheid		ZA	24	150
+Bandar Tasik Puteri		MY	206	150
+Bercham		MY	206	150
+Dili		TL	187	150
+Gimcheon		KR	228	150
+Malkajgiri		IN	204	150
+Setia Alam		MY	206	150
+Tordher		PK	202	150
+Zhulebino		RU	295	150
+Shāntipur	Shantipur	IN	204	149
+Chishtian		PK	202	149
+Playa del Carmen		MX	79	149
+Santa Rita		BR	97	149
+Split		HR	319	149
+Ursynów	Ursynow	PL	318	149
+Hollywood		US	133	149
+Madrid Centro		ES	290	149
+Iguatemi		BR	151	149
+Harunabad		PK	202	149
+Shūnan	Shunan	JP	236	149
+Agadez		NE	44	149
+Burnley		GB	288	149
+Watampone		ID	211	149
+Sabha		LY	49	149
+Disūq	Disuq	EG	12	149
+Cagliari		IT	301	149
+Borough Park		US	133	149
+Harrow		GB	288	149
+Berrechid		MA	13	149
+Queimados		BR	151	149
+Tambacounda		SN	16	149
+Huddersfield		GB	288	149
+Ārabī	Arabi	ET	2	148
+Kerch		UA	306	148
+Saguenay		CA	161	148
+Prenzlauer Berg	Prenzlauer Berg Bezirk	DE	269	148
+Fazenda Rio Grande		BR	151	148
+Komaki		JP	236	148
+Marvdasht		IR	234	148
+Melitopol		UA	285	148
+Dunhua		CN	229	148
+Bhuj		IN	204	148
+Arganzuela		ES	290	148
+Jyväskylä	Jyvaeskylae	FI	279	148
+Yonago		JP	236	148
+Ruqi		SO	40	148
+Rimini		IT	301	148
+Coquitlam		CA	163	148
+Aḍ-Ḍawāḥy	Ad-Dawahy	EG	12	148
+Arar		SA	225	148
+Valencia		US	116	148
+Moreno		AR	56	148
+Tama		JP	236	148
+Rockford		US	83	148
+El Limón	El Limon	VE	80	148
+Kalaban-Koro		ML	5	148
+Nîmes	Nimes	FR	297	148
+Dundee		GB	288	148
+Bārākpur	Barakpur	IN	204	148
+Sao Rafael		BR	151	148
+Sujiatun		CN	229	148
+Astanajapura		ID	197	148
+Ciudad Delicias		MX	84	148
+Siguiri		GN	15	148
+Kamsar		GN	15	148
+Mbanza Kongo		AO	33	148
+East Hampton		US	133	147
+Honggang		CN	229	147
+Sarrià-Sant Gervasi	Sarria-Sant Gervasi	ES	290	147
+Kiambu		KE	42	147
+Clermont-Ferrand		FR	297	147
+Joliet		US	83	147
+Barrie		CA	161	147
+Bang Kapi		TH	178	147
+Yima		CN	229	147
+Savannah		US	133	147
+Paterson		US	133	147
+Salamanca		ES	290	147
+Kolomna		RU	295	147
+Hājīpur	Hajipur	IN	204	147
+Rafsanjān	Rafsanjan	IR	234	147
+Hòa Thành	Hoa Thanh	VN	193	147
+Mestre		IT	301	147
+As Sālimīyah	As Salimiyah	KW	208	147
+Bridgeport		US	133	147
+Shevchenko		UA	285	147
+Kuntsevo		RU	295	147
+Kragujevac		RS	268	147
+Aktau		KZ	171	147
+Nusantara		ID	211	147
+Balcón de la Lisa	Balcon de la Lisa	CU	106	147
+Sasarām	Sasaram	IN	204	147
+Bohuniya		UA	285	147
+Iruma		JP	236	147
+Renca		CL	149	147
+Naperville		US	83	147
+Manama		BH	176	147
+Colima		MX	126	146
+Bhimavaram		IN	204	146
+Lárisa	Larisa	GR	267	146
+Nakhodka		RU	241	146
+Debre Birhan		ET	2	146
+Cacuaco		AO	33	146
+Aix-en-Provence		FR	297	146
+Cam Ranh		VN	193	146
+Jalalpur Jattan		PK	202	146
+Matanzas		CU	106	146
+Beed		IN	204	146
+Khasnahzān	Khasnahzan	IQ	175	146
+Taozhou		CN	229	146
+Saint-Quentin-en-Yvelines		FR	297	146
+Bandar Bukit Raja		MY	206	146
+Blackburn		GB	288	146
+Rosemont–La Petite-Patrie	Rosemont-La Petite-Patrie	CA	161	146
+Colina		CL	149	146
+Burāri	Burari	IN	204	146
+Ruda Śląska	Ruda Slaska	PL	318	146
+Nouadhibou		MR	45	146
+Puerto Plata		DO	150	146
+Urdaneta		PH	212	145
+Chamberí	Chamberi	ES	290	145
+Krishnanagar		IN	204	145
+Xinji		CN	229	145
+Jutiapa		GT	102	145
+Chitradurga		IN	204	145
+Bueng Kum		TH	178	145
+Cambridge		GB	288	145
+Kampung Pasir Gudang Baru		MY	206	145
+Kampung Sungai Glugur		MY	206	145
+Dibrugarh		IN	204	145
+Médéa	Medea	DZ	3	145
+Taishan		CN	229	145
+El Eulma		DZ	3	145
+Pécs	Pecs	HU	273	145
+Giá Rai	Gia Rai	VN	193	145
+Abohar		IN	204	145
+Tiruvannamalai		IN	204	145
+Teixeira de Freitas		BR	70	145
+Gainesville		US	133	145
+Concordia		AR	58	145
+Botucatu		BR	151	145
+Fujieda		JP	236	145
+Spanish Town		JM	110	145
+Blackpool		GB	288	145
+Urganch		UZ	227	145
+Bukoba		TZ	17	144
+Kaithal		IN	204	144
+Ingombota		AO	33	144
+Brest		FR	297	144
+Basildon		GB	288	144
+Franco da Rocha		BR	151	144
+Salamanca		ES	290	144
+Villeray–Saint-Michel–Parc-Extension	Villeray-Saint-Michel-Parc-Extension	CA	161	144
+Mesquite		US	83	144
+Ashikaga		JP	236	144
+Huyện Lâm Hà	Huyen Lam Ha	VN	193	144
+Acheng		CN	229	144
+Kelowna		CA	163	144
+Umarkot		PK	202	144
+León	Leon	NI	119	144
+Kakamigahara		JP	236	144
+Le Mans		FR	297	144
+Lodhran		PK	202	144
+Campo Largo		BR	151	144
+Trois-Rivières	Trois-Rivieres	CA	161	144
+Hailin		CN	229	144
+Amsterdam-Zuid		NL	264	144
+Tsuchiura		JP	236	144
+Elektrostal’	Elektrostal'	RU	295	144
+Balasore		IN	204	144
+Yong’an	Yong'an	CN	229	144
+Paris 11e Arrondissement		FR	297	144
+Kampong Pasir Ris		SG	230	144
+Huelva		ES	290	144
+Navoiy		UZ	227	144
+Syracuse		US	133	144
+Pinetown		ZA	24	144
+Teshi Old Town		GH	1	144
+Biryulëvo	Biryulevo	RU	295	144
+Orekhovo-Borisovo		RU	295	144
+Kusatsu		JP	236	143
+Amsterdam-West		NL	264	143
+Nanjin		CN	229	143
+Guelph		CA	161	143
+Qianjiang		CN	229	143
+Ramna Maidan		BD	186	143
+Godhra		IN	204	143
+Khemisset		MA	13	143
+Çanakkale	Canakkale	TR	281	143
+Torrance		US	116	143
+Três Lagoas	Tres Lagoas	BR	78	143
+San Jose		PH	212	143
+Ladysmith		ZA	24	143
+Lévis	Levis	CA	161	143
+Cachoeirinha		BR	151	143
+Heidelberg		DE	269	143
+Fresnillo		MX	126	143
+Touggourt		DZ	3	143
+Shillong		IN	204	143
+Surprise		US	139	143
+Norwich		GB	288	143
+Tịnh Biên	Tinh Bien	VN	193	143
+Moriguchi		JP	236	143
+Amiens		FR	297	143
+Cai Lậy	Cai Lay	VN	193	143
+Rewāri	Rewari	IN	204	143
+Basirhat City		IN	204	143
+Kuz’minki	Kuz'minki	RU	295	143
+Novyye Kuz’minki	Novyye Kuz'minki	RU	295	143
+Aalborg		DK	275	142
+La Trinidad		PH	212	142
+Ghardaïa	Ghardaia	DZ	3	142
+Timika		ID	198	142
+Pyatigorsk		RU	295	142
+Teófilo Otoni	Teofilo Otoni	BR	151	142
+Mbanza-Ngungu		CD	29	142
+Mercier–Hochelaga-Maisonneuve	Mercier-Hochelaga-Maisonneuve	CA	161	142
+Okinawa		JP	236	142
+Middlesbrough		GB	288	142
+Shahrisabz		UZ	227	142
+Moro		PK	202	142
+Ch’ŏngdan-ŭp	Ch'ongdan-up	KP	221	142
+Sant Andreu		ES	290	142
+Rybnik		PL	318	142
+Saïda	Saida	DZ	3	142
+Metairie Terrace		US	83	142
+Tuzla		BA	304	142
+Kovpakivskyi		UA	285	142
+eMbalenhle		ZA	24	142
+Trindade		BR	151	142
+Khanpur		PK	202	142
+Columbia		US	133	142
+Inezgane		MA	13	142
+Puerto Cortez		HN	159	142
+Pasadena		US	116	142
+Kāsipur	Kasipur	BD	186	142
+Toowoomba		AU	257	142
+Paderborn		DE	269	142
+Misato, Saitama		JP	236	142
+Chhatarpur		IN	204	142
+Kimberley		ZA	24	142
+Alto Hospicio		CL	149	142
+Ciego de Ávila	Ciego de Avila	CU	106	142
+Samālūţ	Samalut	EG	12	142
+Chertanovo Yuzhnoye		RU	295	142
+Jieshou		CN	229	141
+Maykop		RU	295	141
+Attock City		PK	202	141
+Kisaran		ID	197	141
+Mojokerto		ID	197	141
+Facatativá	Facatativa	CO	76	141
+Masai		MY	206	141
+Punto Fijo		VE	80	141
+Myingyan		MM	243	141
+Kamālshahr	Kamalshahr	IR	234	141
+Mandsaur		IN	204	141
+Zheleznodorozhnyy		RU	295	141
+Chas		IN	204	141
+Jahrom		IR	234	141
+Tours		FR	297	141
+Pālanpur	Palanpur	IN	204	141
+Bondoukou		CI	0	141
+Chichicastenango		GT	102	141
+Tarragona		ES	290	141
+Cachoeirinha		BR	151	141
+Tobruk		LY	49	141
+Sinch’ŏn-ŭp	Sinch'on-up	KP	221	141
+Abbotsford		CA	163	141
+Circoiscrizione II		IT	301	141
+Bolton		GB	288	141
+Yushu		CN	229	141
+Piteşti	Pitesti	RO	272	141
+Fukayachō	Fukayacho	JP	236	141
+Potosí	Potosi	BO	114	141
+Usera		ES	290	141
+Limoges		FR	297	141
+Cangaiba		BR	151	141
+Salto		BR	151	141
+Asaka		JP	236	141
+Ghazni		AF	200	141
+Orange		US	116	140
+Wola		PL	318	140
+Sanhe		CN	229	140
+Īlām	Ilam	IR	234	140
+Shimotoda		JP	236	140
+Comodoro Rivadavia		AR	57	140
+Kampung Sungai Ara		MY	206	140
+Fullerton		US	116	140
+Killeen		US	83	140
+Norilsk		RU	205	140
+Lleida		ES	290	140
+Coimbra		PT	286	140
+Mtwara		TZ	17	140
+Manjhand		PK	202	140
+Beni		CD	34	140
+Debre Mark’os	Debre Mark'os	ET	2	140
+Norzagaray		PH	212	140
+Qeładizê	Qeladize	IQ	175	140
+Vila Curuca		BR	151	140
+Nigel		ZA	24	140
+Shengavit		AM	245	140
+Catacamas		HN	159	140
+Buea		CM	19	140
+Shuizhai		CN	229	140
+Al’met’yevsk	Al'met'yevsk	RU	295	140
+Motherwell		ZA	24	140
+Paris 12e Arrondissement		FR	297	140
+McAllen		US	83	140
+Lakhīmpur	Lakhimpur	IN	204	140
+Ishinomaki		JP	236	140
+Mpumalanga		ZA	24	140
+Mian Channun		PK	202	140
+Ji Paraná	Ji Parana	BR	142	140
+Zaanstad		NL	264	140
+Kabin Buri		TH	178	140
+Kuwana		JP	236	140
+Ayacucho		PE	115	140
+Torbat-e Ḩeydarīyeh	Torbat-e Heydariyeh	IR	234	140
+Chamartín	Chamartin	ES	290	140
+Shanhaiguan		CN	229	140
+Şaḩam	Saham	OM	213	140
+Abéché	Abeche	TD	43	139
+Peristéri	Peristeri	GR	267	139
+Amersfoort		NL	264	139
+Darwin		AU	259	139
+Jeongeup		KR	228	139
+Bellevue		US	116	139
+Korolev		RU	295	139
+Valsād	Valsad	IN	204	139
+Shinyanga		TZ	17	139
+Sollentuna		SE	309	139
+Al Hindīyah	Al Hindiyah	IQ	175	139
+Yaizu		JP	236	139
+Payakumbuh		ID	197	139
+Damoh		IN	204	139
+Āsela	Asela	ET	2	139
+Haldwani		IN	204	139
+Irewe		NG	30	139
+Batang		ID	197	139
+Gbongan		NG	30	139
+Gama		BR	151	139
+Siem Reap		KH	219	139
+Anaco		VE	80	139
+Purwodadi		ID	197	139
+Koga		JP	236	139
+Yuepu		CN	229	139
+Hābra	Habra	IN	204	139
+Sidoarjo		ID	197	139
+Kyivskyi		UA	285	139
+Şabāḩ as Sālim	Sabah as Salim	KW	208	139
+Balneário Camboriú	Balneario Camboriu	BR	151	139
+Plaza de la Revolución	Plaza de la Revolucion	CU	106	139
+Lausanne		CH	320	139
+Choloma		HN	159	139
+Barcarena		BR	73	139
+Kairouan		TN	50	139
+Stockport		GB	288	139
+Budapest XI. kerület	Budapest XI. keruelet	HU	273	139
+Huadian		CN	229	139
+Crato		BR	97	139
+Kousséri	Kousseri	CM	19	139
+Weru		ID	197	139
+Al-'Ubūr	Al-'Ubur	EG	12	138
+Kolpino		RU	295	138
+Itapipoca		BR	97	138
+Conselheiro Lafaiete		BR	151	138
+Belgrano		AR	56	138
+Sarh		TD	43	138
+Gingoog		PH	212	138
+San Juan del Río	San Juan del Rio	MX	126	138
+Sekondi-Takoradi		GH	1	138
+Liuzhi		CN	229	138
+Altamira		BR	148	138
+Naga		PH	212	138
+Fuyu		CN	229	138
+Wūdān	Wudan	CN	229	138
+Vespasiano		BR	151	138
+Whitby		CA	161	138
+Metairie		US	83	138
+Chaohu		CN	229	138
+Kolār	Kolar	IN	204	138
+Bizerte		TN	50	138
+Táriba	Tariba	VE	80	138
+Ejigbo		NG	30	138
+Santa Cruz do Sul		BR	151	138
+Ksar El Kebir		MA	13	138
+Paris 11 Popincourt		FR	297	138
+Dabou		CI	0	138
+Bukit Panjang New Town		SG	230	138
+Sao Lucas		BR	151	138
+Paris 12 Reuilly		FR	297	138
+Bertoua		CM	19	137
+Jacmel		HT	140	137
+Srikakulam		IN	204	137
+Candelaria		PH	212	137
+Araruama		BR	151	137
+Vĩnh Long	Vinh Long	VN	193	137
+Praia		CV	249	137
+Resende		BR	151	137
+Liangping		CN	229	137
+Kirdāsah	Kirdasah	EG	12	137
+Ponce		PR	143	137
+Doilungdêqên	Doilungdeqen	CN	229	137
+Jieshi		CN	229	137
+Hejiang		CN	229	137
+Pasir Puteh		MY	206	137
+Mandya		IN	204	137
+Xiayang		CN	229	137
+Nor Nork		AM	245	137
+Bhisho		ZA	24	137
+Freguesia do Ó	Freguesia do O	BR	151	137
+Subang		ID	197	137
+Madhurampur Dehri		IN	204	137
+Negombo		LK	184	137
+Irákleion	Irakleion	GR	267	137
+Hampton		US	133	137
+Wuyishan		CN	229	137
+Miramar		US	133	137
+Jiashan		CN	229	137
+Jiagedaqi		CN	229	137
+Bilqās	Bilqas	EG	12	137
+Odintsovo		RU	295	137
+Rangkasbitung		ID	197	137
+Foggia		IT	301	137
+Antsiranana		MG	321	136
+Kānchrāpāra	Kanchrapara	IN	204	136
+San Juan Sacatepéquez	San Juan Sacatepequez	GT	102	136
+Minoh		JP	236	136
+Funtua		NG	30	136
+St. Catharines		CA	161	136
+Dawei		MM	243	136
+Igboho		NG	30	136
+Gunungsitoli		ID	197	136
+Apeldoorn		NL	264	136
+Cidade Lider		BR	151	136
+Marīvān	Marivan	IR	234	136
+Phủ Lý	Phu Ly	VN	178	136
+Divo		CI	0	136
+Huinong		CN	229	136
+Ebina		JP	236	136
+Larache		MA	13	136
+Varginha		BR	151	136
+Paris 14 Observatoire		FR	297	136
+Van Nuys		US	116	136
+Būsh	Bush	EG	12	136
+Mlolongo		KE	42	136
+Guarapari		BR	151	136
+Tương Mai	Tuong Mai	VN	178	136
+San José del Cabo	San Jose del Cabo	MX	124	136
+West Valley City		US	91	136
+Kisarazu		JP	236	136
+Gejiu		CN	229	136
+Bacău	Bacau	RO	272	136
+Saaba		BF	46	136
+Mingaladon		MM	243	136
+Dimāpur	Dimapur	IN	204	135
+Sasolburg		ZA	24	135
+Cheras		MY	206	135
+Tasek Glugor		MY	206	135
+Osorno		CL	149	135
+Amsterdam-Oost		NL	264	135
+Araras		BR	151	135
+Tumxuk		CN	229	135
+Kushtia		BD	186	135
+Pitalito		CO	76	135
+Baliuag		PH	212	135
+Hoàn Kiếm	Hoan Kiem	VN	178	135
+Isahaya		JP	236	135
+San Juan		PH	212	135
+Dayton		US	133	135
+Cẩm Phả Mines	Cam Pha Mines	VN	193	135
+Petapa		GT	102	135
+Māler Kotla	Maler Kotla	IN	204	135
+Buguma		NG	30	135
+Itaituba		BR	148	135
+Ahuntsic-Cartierville		CA	161	135
+Pyay		MM	243	135
+Shiqiao		CN	229	135
+Rabak		SD	27	135
+Tây Ninh	Tay Ninh	VN	193	135
+Le Vieux-Longueuil		CA	161	135
+Tyre		LB	180	135
+Kutaisi		GE	233	135
+Andīmeshk	Andimeshk	IR	234	135
+Siwān	Siwan	IN	204	135
+Madrid		CO	76	135
+Angono		PH	212	134
+Cartago		CO	76	134
+Shahreẕā	Shahreza	IR	234	134
+Hinthada		MM	243	134
+Apucarana		BR	151	134
+Cap-Haïtien	Cap-Haitien	HT	140	134
+Baturaja		ID	197	134
+Inazawa		JP	236	134
+Rodriguez		PH	212	134
+Kalol		IN	204	134
+Mīāndoāb	Miandoab	IR	234	134
+São Mateus	Sao Mateus	BR	151	134
+Laghouat		DZ	3	134
+Nevinnomyssk		RU	295	134
+San Mateo		PH	212	134
+Ţahţā	Tahta	EG	12	134
+San Juan		PH	212	134
+Sibiu		RO	272	134
+Olathe		US	83	134
+El Geneina Fort		SD	27	134
+Ikirun		NG	30	134
+Shenglilu		CN	229	134
+San Nicolás de los Arroyos	San Nicolas de los Arroyos	AR	56	134
+Léogâne	Leogane	HT	140	134
+Vila Jacui		BR	151	134
+Adiwerna		ID	197	134
+Cametá	Cameta	BR	73	134
+Al Qurnah		IQ	175	134
+Abakaliki		NG	30	134
+Vitória de Santo Antão	Vitoria de Santo Antao	BR	145	134
+Marianao		CU	106	134
+Warren		US	92	134
+Cizre		TR	281	134
+Circoiscrizione VIII		IT	301	134
+Bānkura	Bankura	IN	204	133
+İnegol	Inegol	TR	281	133
+Ebetsu		JP	236	133
+Anyama		CI	0	133
+Jiawang		CN	229	133
+Singaraja		ID	211	133
+Pātan	Patan	IN	204	133
+Würzburg	Wuerzburg	DE	269	133
+Barysaw		BY	293	133
+Đồng Hới	GJong Hoi	VN	178	133
+Randfontein		ZA	24	133
+Pervouralsk		RU	244	133
+Gondā City	Gonda City	IN	204	133
+Madīnat Ḩamad	Madinat Hamad	BH	176	133
+Ōme	Ome	JP	236	133
+Sinnūris	Sinnuris	EG	12	133
+Votorantim		BR	151	133
+Milagro		EC	103	133
+Jaú	Jau	BR	151	133
+Thandwe		MM	243	133
+Thornton		US	91	133
+Valdivia		CL	149	133
+Olmaliq		UZ	232	133
+Okrika		NG	30	133
+High Wycombe		GB	288	133
+Carrollton		US	83	133
+Talisay		PH	212	133
+Gao		ML	5	133
+Dhaulpur		IN	204	133
+Tarime		TZ	17	133
+Kentron		AM	245	133
+Milton		CA	161	132
+M'Sila		DZ	3	132
+Narita		JP	236	132
+Franceville		GA	31	132
+Puqi		CN	229	132
+Tondabayashichō	Tondabayashicho	JP	236	132
+Sandachō	Sandacho	JP	236	132
+Gondiā	Gondia	IN	204	132
+Dunedin		NZ	332	132
+Kislovodsk		RU	295	132
+Kyauktan		MM	243	132
+Schaerbeek		BE	271	132
+Hoofddorp		NL	264	132
+Machiques		VE	80	132
+Palakkad		IN	204	132
+Silifke		TR	281	132
+Charleston		US	133	132
+Langley		CA	163	132
+Midland		US	83	132
+Fujinomiya		JP	236	132
+Mingala Tangnyunt		MM	243	132
+Innsbruck		AT	315	132
+Bragança	Braganca	BR	73	132
+Kingston		CA	161	132
+Wugang		CN	229	132
+Gloucester		GB	288	132
+Kabal		PK	202	132
+Waco		US	83	132
+Cerro		CU	106	132
+Zama		JP	236	132
+Manokwari		ID	198	132
+Valinhos		BR	151	132
+Dimitrovgrad		RU	312	132
+Zhalantun		CN	229	132
+Bettiah		IN	204	132
+Maijdi		BD	186	132
+São Félix do Xingu	Sao Felix do Xingu	BR	73	132
+San Pedro Garza García	San Pedro Garza Garcia	MX	129	132
+Sapucaia do Sul		BR	151	132
+Kombolcha		ET	2	132
+Muricay		PH	212	132
+Sterling Heights		US	92	132
+Surat Thani		TH	178	132
+Fürth	Fuerth	DE	269	132
+Ferrara		IT	301	132
+Quận Đức Thịnh	Quan GJuc Thinh	VN	193	132
+Isidro Casanova		AR	56	131
+Ōmuta	Omuta	JP	236	131
+Villa Mercedes		CL	149	131
+Fuji		CN	229	131
+Palwal		IN	204	131
+Bielany		PL	318	131
+Dawukou		CN	229	131
+Bulaon		PH	212	131
+Garut		ID	197	131
+Ajdabiya		LY	49	131
+Abiko		JP	236	131
+Kadoma		JP	236	131
+Majie		CN	229	131
+Bhakkar		PK	202	131
+Rio Pequeno		BR	151	131
+Kāshmar	Kashmar	IR	234	131
+Jijel		DZ	3	131
+Martapura		ID	211	131
+Villeurbanne		FR	297	131
+Hải Châu	Hai Chau	VN	193	131
+Limbe		CM	19	131
+Rānīganj	Raniganj	IN	204	131
+Hepo		CN	229	131
+Iranshahr		IR	234	131
+Soubré	Soubre	CI	0	131
+Onomichi		JP	236	131
+Denton		US	83	131
+Etah		IN	204	131
+Pīlibhīt	Pilibhit	IN	204	131
+Shangzhi		CN	229	131
+Kharkiv Tractor Plant Microdistrict		UA	285	131
+Lashio		MM	243	131
+Novomoskovsk		RU	295	130
+Matsubara		JP	236	130
+Abengourou		CI	0	130
+Al Bāb	Al Bab	SY	185	130
+Shuangcheng		CN	229	130
+Circoiscrizione III		IT	301	130
+Exeter		GB	288	130
+Ho		GH	1	130
+Narowal		PK	202	130
+Lào Cai	Lao Cai	VN	178	130
+Al Ajaylat		LY	49	130
+Udon Thani		TH	178	130
+Baḥarkah	Baharkah	IQ	175	130
+Bayan Lepas		MY	206	130
+Petrogradka		RU	295	130
+Rajapalayam		IN	204	130
+Zipaquirá	Zipaquira	CO	76	130
+Jīroft	Jiroft	IR	234	130
+Cedar Rapids		US	83	130
+Dongyang		CN	229	130
+Nantou		CN	229	130
+Botad		IN	204	130
+Nablus		PS	192	130
+New Haven		US	133	130
+Arcahaie		HT	140	130
+Jiazi		CN	229	130
+Foumban		CM	19	130
+Roseville		US	116	130
+Quilpué	Quilpue	CL	149	130
+Rawson		AR	64	130
+Sīdī Ḥusayn	Sidi Husayn	TN	50	130
+Kati		ML	5	130
+Kembangan		SG	230	130
+Seri Kembangan		MY	206	130
+Colchester		GB	288	130
+Umeå	Umea	SE	309	130
+Din Daeng		TH	178	130
+Chaman		PK	202	130
+Sennar		SD	27	130
+Masaya		NI	119	130
+Visalia		US	116	130
+Nankana Sahib		PK	202	130
+Aley		LB	180	130
+Caála	Caala	AO	33	130
+Dongxing		CN	229	130
+Ramenki		RU	295	130
+San Martin		PE	115	130
+Sonārgaon	Sonargaon	BD	186	130
+Tottenham		GB	288	130
+Tychy		PL	318	130
+Zugló	Zuglo	HU	273	130
+Cambridge		CA	161	129
+Mardin		TR	281	129
+Pingxiang		CN	229	129
+Zwolle		NL	264	129
+Baidoa		SO	40	129
+Sầm Sơn	Sam Son	VN	193	129
+Santo António	Santo Antonio	CN	209	129
+Lugazi		UG	26	129
+Salford		GB	288	129
+Mandi Bahauddin		PK	202	129
+Tokat		TR	281	129
+Erebuni		AM	245	129
+Ô Môn	O Mon	VN	193	129
+Gapan		PH	212	129
+Deoria		IN	204	129
+Bayambang		PH	212	129
+Mianwali		PK	202	129
+Bat Yam		IL	199	129
+Coral Springs		US	133	129
+Sherbrooke		CA	161	129
+Al Bayḑā’	Al Bayda'	LY	49	129
+Jardim Helena		BR	151	129
+Sabará	Sabara	BR	151	129
+Acilia-Castel Fusano-Ostia Antica		IT	301	129
+Charlottenburg		DE	269	129
+Thousand Oaks		US	116	129
+Columbia		US	83	129
+Colatina		BR	151	129
+Győr	Gyor	HU	273	129
+Copiapó	Copiapo	CL	149	129
+Kokubunji		JP	236	129
+Quibdó	Quibdo	CO	76	129
+Guelmim		MA	13	129
+Charallave		VE	80	129
+Shahr-e Kord		IR	234	129
+Malambo		CO	76	129
+Tatuí	Tatui	BR	151	129
+Iwakuni		JP	236	129
+Leiyang		CN	229	129
+Białołeka	Bialoleka	PL	318	129
+Cadiz		PH	212	129
+Carnot		CF	6	129
+Zacatecas		MX	126	129
+Elizabeth		US	133	129
+Zyablikovo		RU	295	129
+Daur		PK	202	128
+Bingöl	Bingoel	TR	281	128
+Copacabana		BR	151	128
+Sātkhira	Satkhira	BD	186	128
+Parung		ID	197	128
+Palo Negro		VE	80	128
+Stamford		US	133	128
+Idlib		SY	185	128
+Moanda		CD	29	128
+Sīnah	Sinah	IQ	175	128
+Ōsaki	Osaki	JP	236	128
+Magelang		ID	197	128
+Concord		US	116	128
+Leiria		PT	286	128
+Puno		PE	115	128
+Kamyshin		RU	317	128
+Shuanglonghu		CN	229	128
+Nimach		IN	204	128
+Kafr ad Dawwār	Kafr ad Dawwar	EG	12	128
+Águas Claras	Aguas Claras	BR	151	128
+Bosque Saúde	Bosque Saude	BR	151	128
+Novocheboksarsk		RU	295	128
+Besançon	Besancon	FR	297	128
+Thành phố Sông Công	Thanh pho Song Cong	VN	193	128
+Rosario		PH	212	128
+Khardah		IN	204	128
+Sakakah		SA	225	128
+Khenifra		MA	13	128
+Al Manāqil	Al Manaqil	SD	27	128
+Rustavi		GE	233	128
+Jose Bonifacio		BR	151	128
+Manzanillo		CU	106	128
+Yavatmāl	Yavatmal	IN	204	128
+Hālīsahar	Halisahar	IN	204	128
+Serpukhov		RU	295	128
+Rionegro		CO	76	128
+Shache		CN	229	128
+Siheungdong		KR	228	128
+Khanna		IN	204	128
+Koidu		SL	21	128
+Norman		US	83	128
+Mosquera		CO	76	128
+Ivanovskoye		RU	295	128
+Orekhovo-Borisovo Severnoye		RU	295	128
+Bento Gonçalves	Bento Goncalves	BR	151	127
+Buôn Hồ	Buon Ho	VN	193	127
+Chũ	Chu	VN	178	127
+Västerås	Vaesteras	SE	309	127
+Seto		JP	236	127
+Alhambra		US	139	127
+Titāgarh	Titagarh	IN	204	127
+Newcastle under Lyme		GB	288	127
+Opole		PL	318	127
+Worcester		ZA	24	127
+Elbląg	Elblag	PL	318	127
+Gaojing		CN	229	127
+Sirajganj		BD	186	127
+Jequié	Jequie	BR	70	127
+Płock	Plock	PL	318	127
+Siguatepeque		HN	159	127
+Wałbrzych	Walbrzych	PL	318	127
+Mykilska Borshchahivka		UA	285	127
+Yevlakh		AZ	177	127
+Al Manzalah		EG	12	127
+Wau		SS	25	127
+Songnan		CN	229	127
+Södermalm	Soedermalm	SE	309	127
+Athens		US	133	127
+Amaigbo		NG	30	127
+Vila Mariana		BR	151	127
+Chiang Mai		TH	178	127
+Lafia		NG	30	127
+Jiangyou		CN	229	127
+Cikampek		ID	197	127
+Mustafābād	Mustafabad	IN	204	127
+Tengyue		CN	229	127
+Shajing		CN	229	127
+Jinfeng		CN	229	127
+Sancti Spíritus	Sancti Spiritus	CU	106	127
+Mataró	Mataro	ES	290	126
+Barretos		BR	151	126
+Kent		US	116	126
+Pakokku		MM	243	126
+Murom		RU	295	126
+Daska		PK	202	126
+Sertãozinho	Sertaozinho	BR	151	126
+Hāthras	Hathras	IN	204	126
+Pulong Santa Cruz		PH	212	126
+Klaten		ID	197	126
+Khasavyurt		RU	295	126
+Neftekamsk		RU	244	126
+Villaverde		ES	290	126
+Simi Valley		US	116	126
+Bayawan		PH	212	126
+Shakargarh		PK	202	126
+Jorhat		IN	204	126
+Santa Cruz		PH	212	126
+La Victoria		VE	80	126
+Pakpattan		PK	202	126
+Jingzhi		CN	229	126
+Danshui		CN	229	126
+Circoiscrizione V		IT	301	126
+Solihull		GB	288	126
+East Los Angeles		US	116	126
+Lalitpur		IN	204	126
+Jombang		ID	197	126
+Maxixe		MZ	37	126
+Nakhon Ratchasima		TH	178	126
+Chinandega		NI	119	126
+Al Jadīd	Al Jadid	LY	49	126
+Lambaré	Lambare	PY	69	126
+Iizuka		JP	236	126
+Hua Hin		TH	178	126
+San Carlos del Zulia		VE	80	126
+Vilkhivskyi		UA	285	126
+Rafaḩ	Rafah	PS	191	126
+Ampang		MY	206	126
+Guntakal		IN	204	126
+Ālā'ĕr	Ala'er	CN	239	126
+Santa Clara		US	116	126
+Pithampur		IN	204	126
+Paseh		ID	197	126
+Mothīhāri	Mothihari	IN	204	126
+Koganei		JP	236	126
+Retiro		ES	290	126
+Nossa Senhora de Fátima	Nossa Senhora de Fatima	CN	209	126
+Sunset Park		US	133	126
+Topeka		US	83	125
+Orléans	Orleans	CA	161	125
+Paek'ak		KP	221	125
+Huicheng		CN	229	125
+Puerto Ayacucho		VE	80	125
+Gashua		NG	30	125
+Les Cayes		HT	140	125
+Salerno		IT	301	125
+Savannakhet		LA	240	125
+Munūf	Munuf	EG	12	125
+Watford		GB	288	125
+Guará	Guara	BR	151	125
+Giresun		TR	281	125
+Xiazhen		CN	229	125
+Chaeryŏng-ni	Chaeryong-ni	KP	221	125
+Kastamonu		TR	281	125
+Kanhangad		IN	204	125
+‘Ajlūn	'Ajlun	JO	169	125
+Derince		TR	281	125
+Sukawati		ID	211	125
+Jagdalpur		IN	204	125
+Kuopio		FI	279	125
+Bang Sue		TH	178	125
+Mailsi		PK	202	125
+Los Ángeles	Los Angeles	CL	149	125
+Haimen		CN	229	125
+Karabük	Karabuek	TR	281	125
+Ntuzuma		ZA	24	125
+Tsuruoka		JP	236	125
+Saint Peters		GB	288	125
+Barbacena		BR	151	125
+Uruma		JP	236	125
+Debre Tabor		ET	2	125
+Sakiet ed Daier		TN	50	125
+Nzega		TZ	17	125
+Abilene		US	83	125
+Ban Samae Dam		TH	178	125
+Shahecheng		CN	229	125
+Kumbo		CM	19	125
+Ottawa South		CA	161	125
+Az Zulfī	Az Zulfi	SA	225	125
+Bălţi	Balti	MD	274	125
+Dokri		PK	202	125
+Tyoply Stan		RU	295	125
+Willemstad		CW	89	125
+Sultan Kudarat		PH	212	124
+Jagādhri	Jagadhri	IN	204	124
+Huixquilucan		MX	126	124
+Arapongas		BR	151	124
+Semnan		IR	234	124
+León	Leon	ES	290	124
+San Francisco de Macorís	San Francisco de Macoris	DO	150	124
+Yushu		CN	229	124
+Yuanlin		TW	231	124
+Santa Tecla		SV	96	124
+Sorriso		BR	88	124
+Ciudad Valles		MX	126	124
+Ouahigouya		BF	46	124
+Poblacion		PH	212	124
+Kashihara-shi		JP	236	124
+Ashmūn	Ashmun	EG	12	124
+Ağrı	Agri	TR	281	124
+Leeuwarden		NL	264	124
+Bến Tre	Ben Tre	VN	193	124
+Monza		IT	301	124
+New Mirpur City		PK	202	124
+Chía	Chia	CO	76	124
+Olanchito		HN	159	124
+Koreatown		US	116	124
+Targówek	Targowek	PL	318	124
+Lecheng		CN	229	124
+Nancun		CN	229	124
+Marand		IR	234	124
+As Sinbillāwayn	As Sinbillawayn	EG	12	124
+Crawley		GB	288	124
+Rudnyy		KZ	223	124
+Magangué	Magangue	CO	76	123
+Itaguaí	Itaguai	BR	151	123
+Bemowo		PL	318	123
+Metz		FR	297	123
+Jiupu		CN	229	123
+Dārjiling	Darjiling	IN	204	123
+Baoshan		CN	229	123
+Salvaleón de Higüey	Salvaleon de Higueey	DO	150	123
+Butanta		BR	151	123
+Thaton		MM	243	123
+Budapest III. kerület	Budapest III. keruelet	HU	273	123
+Kurichchi		IN	204	123
+Lumajang		ID	197	123
+Ise		JP	236	123
+Hagonoy		PH	212	123
+Samandağ	Samandag	TR	281	123
+Caraguatatuba		BR	151	123
+Birigui		BR	151	123
+Pinsk		BY	293	123
+Telde		ES	248	123
+Indramayu		ID	197	123
+Relizane		DZ	3	123
+Bordj el Kiffan		DZ	3	123
+Manas		KG	181	123
+Kirishima		JP	236	123
+Orizaba		MX	126	123
+Luoyang		CN	229	123
+Toba Tek Singh		PK	202	123
+Honmachi		JP	236	123
+Wolfsburg		DE	269	123
+Niihama		JP	236	123
+Umuarama		BR	151	123
+Jiaohe		CN	229	123
+Igarassu		BR	145	123
+Tsaritsyno		RU	295	123
+Dos Hermanas		ES	290	122
+Ajapnyak		AM	245	122
+Tabuk		PH	212	122
+Dam Dam		IN	204	122
+Hoima		UG	26	122
+Wuda		CN	229	122
+Az Zubayr		IQ	175	122
+Schöneberg	Schoeneberg	DE	269	122
+Beppu		JP	236	122
+Hardoī	Hardoi	IN	204	122
+Behbahān	Behbahan	IR	234	122
+Itatiba		BR	151	122
+Huangzhou		CN	229	122
+Sheepshead Bay		US	133	122
+Puruliya		IN	204	122
+Ubon Ratchathani		TH	178	122
+Virginia		ZA	24	122
+Brits		ZA	24	122
+Recklinghausen		DE	269	122
+Zhoucun		CN	229	122
+Cherkessk		RU	295	122
+Haveli Lakha		PK	202	122
+Al Maḩmūdīyah	Al Mahmudiyah	IQ	175	122
+Maastricht		NL	264	122
+Amherst		US	133	122
+Tekirdağ	Tekirdag	TR	281	122
+Shahr-e Ṣadrā	Shahr-e Sadra	IR	234	122
+Victorville		US	116	122
+Burton upon Trent		GB	288	122
+Calumpit		PH	212	122
+Lat Phrao		TH	178	122
+Göttingen	Goettingen	DE	269	122
+Titiwangsa		MY	206	122
+Phasi Charoen		TH	178	122
+Presnenskiy		RU	295	122
+Veshnyaki		RU	295	122
+Zābol	Zabol	IR	234	121
+Kaya		BF	46	121
+Xiangcheng		CN	229	121
+Dharmavaram		IN	204	121
+Gokalpur		IN	204	121
+Ādīgrat	Adigrat	ET	2	121
+Kotamobagu		ID	211	121
+Carora		VE	80	121
+Vallejo		US	116	121
+Bhadreswar		IN	204	121
+Dorūd	Dorud	IR	234	121
+Bern		CH	320	121
+San Pedro de la Paz		CL	149	121
+Nagaon		IN	204	121
+Lahti		FI	279	121
+Vejalpur		IN	204	121
+Longshui		CN	229	121
+Siracusa		IT	301	121
+Mubende		UG	26	121
+Stara Zagora		BG	308	121
+Ondjiva		AO	33	121
+Alberton		ZA	24	121
+Gràcia	Gracia	ES	290	121
+Chikmagalūr	Chikmagalur	IN	204	121
+Ekibastuz		KZ	168	121
+Algeciras		ES	290	121
+Lafayette		US	83	121
+Lianhe		CN	229	121
+Chico		US	116	121
+Bhadrak		IN	204	121
+Bagé	Bage	BR	151	121
+North Stamford		US	133	121
+Bergamo		IT	301	121
+Ruse		BG	308	121
+Sawai Madhopur		IN	204	121
+Chơn Thành	Chon Thanh	VN	193	121
+Ambikāpur	Ambikapur	IN	204	121
+Eunápolis	Eunapolis	BR	70	121
+Apalit		PH	212	121
+Hartford		US	133	121
+Bukittinggi		ID	197	121
+Dolisie		CG	10	121
+Zyuzino		RU	295	121
+Ejido		VE	80	120
+Berkeley		US	116	120
+Nova Lima		BR	151	120
+Plaridel		PH	212	120
+West Palm Beach		US	133	120
+Kashiwara		JP	236	120
+Uruguaiana		BR	151	120
+Ikoma		JP	236	120
+Heilbronn		DE	269	120
+El Mourouj		TN	50	120
+Ţūz Khūrmātū	Tuz Khurmatu	IQ	175	120
+Trento		IT	301	120
+Shahdad Kot		PK	202	120
+Catchiungo		AO	33	120
+Ingolstadt		DE	269	120
+Toa Payoh New Town		SG	230	120
+Lichuan		CN	229	120
+Bukit Bintang		MY	206	120
+La Concepción	La Concepcion	VE	80	120
+Ulm		DE	269	120
+Mandoli		IN	204	120
+San Carlos		VE	80	120
+Włocławek	Wloclawek	PL	318	120
+Allentown		US	133	120
+Satara		IN	204	120
+Bao'an Centre		CN	229	120
+Charsadda		PK	202	120
+Fernando de la Mora		PY	69	120
+Chūru	Churu	IN	204	120
+Perugia		IT	301	120
+Gangāpur	Gangapur	IN	204	120
+Zhujing		CN	229	120
+Bồ Đề	Bo GJe	VN	178	120
+Guelma		DZ	3	120
+Cabudwaaq		SO	2	120
+Cheremushky		UA	285	120
+Dubai Marina		AE	188	120
+Gereida		SD	27	120
+International City		AE	188	120
+Nabatîyé et Tahta	Nabatiye et Tahta	LB	180	120
+Orekhovo-Zuyevo		RU	295	120
+Rustaq		OM	213	120
+Solntsevo		RU	295	120
+Zhaoyuan		CN	229	120
+Madhyapur Thimi		NP	203	119
+Saint-Louis-de-Terrebonne		CA	161	119
+Evansville		US	83	119
+Bonon		CI	0	119
+Bottrop		DE	269	119
+Ghotki		PK	202	119
+Kwekwe		ZW	23	119
+Malindi		KE	42	119
+Ban I Chang		TH	178	119
+Rize		TR	281	119
+Almirante Tamandaré	Almirante Tamandare	BR	151	119
+Palm Bay		US	133	119
+Ann		MM	243	119
+Leiden		NL	264	119
+Thon Buri		TH	178	119
+Ajax		CA	161	119
+Bergedorf		DE	269	119
+Sambrial		PK	202	119
+Pescara		IT	301	119
+Modakeke		NG	30	119
+Nobeoka		JP	236	119
+Silang		PH	212	119
+Amanfrom		GH	1	119
+Marituba		BR	73	119
+Moḩammad Shahr	Mohammad Shahr	IR	234	119
+Paulo Afonso		BR	70	119
+Īẕeh	Izeh	IR	234	119
+Nazilli		TR	281	119
+Daitō	Daito	JP	236	119
+Hòa Cường	Hoa Cuong	VN	193	119
+Lira		UG	26	119
+Pforzheim		DE	269	119
+Salihli		TR	281	119
+Arabkir		AM	245	119
+Port Dickson		MY	206	119
+Berkane		MA	13	119
+Catanduva		BR	151	119
+Dordrecht		NL	264	119
+Battambang		KH	219	119
+Offenbach		DE	269	119
+Kitami		JP	236	119
+Vĩnh Yên	Vinh Yen	VN	178	119
+Madhavaram		IN	204	119
+Cagua		VE	80	119
+Fujairah		AE	188	118
+Mandimba		MZ	37	118
+Reykjavík	Reykjavik	IS	252	118
+Dohad		IN	204	118
+Cheltenham		GB	288	118
+Huaraz		PE	115	118
+Santa Coloma de Gramenet		ES	290	118
+Santana		BR	73	118
+Araxá	Araxa	BR	151	118
+Piraquara		BR	151	118
+Barshi		IN	204	118
+Bắc Quang	Bac Quang	VN	193	118
+Xunchang		CN	229	118
+Hưng Yên	Hung Yen	VN	178	118
+Miramar		MX	129	118
+Bremerhaven		DE	269	118
+Queenstown		ZA	24	118
+Nanbin		CN	229	118
+Bandar-e Anzalī	Bandar-e Anzali	IR	234	118
+Khlong Luang		TH	178	118
+Ādilābād	Adilabad	IN	204	118
+Fargo		US	83	118
+Brugge		BE	271	118
+Jhunjhunūn	Jhunjhunun	IN	204	118
+Iguala de la Independencia		MX	126	118
+Sarandi		BR	151	118
+Zomba		MW	9	118
+Sepatan		ID	197	118
+Malita		PH	212	118
+Zielona Góra	Zielona Gora	PL	318	118
+Luodian		CN	229	118
+Jetpur		IN	204	118
+Tsentralno-Miskyi		UA	285	118
+Uppal Kalan		IN	204	118
+São Lourenço da Mata	Sao Lourenco da Mata	BR	145	118
+Maghāghah	Maghaghah	EG	12	118
+Pita Kotte		LK	184	118
+Guiguinto		PH	212	118
+Gudivāda	Gudivada	IN	204	118
+Setúbal	Setubal	PT	286	118
+Torrejón de Ardoz	Torrejon de Ardoz	ES	290	118
+Aizu-Wakamatsu		JP	236	118
+Bama		NG	30	118
+Ilobu		NG	30	118
+Manolo Fortich		PH	212	118
+Itabira		BR	151	118
+Kiến An	Kien An	VN	178	118
+Jandira		BR	151	118
+Guaratinguetá	Guaratingueta	BR	151	118
+San Rafael		AR	61	118
+Shaoshan		CN	229	118
+Troparëvo	Troparevo	RU	295	118
+Bārān	Baran	IN	204	117
+Narmadapuram		IN	204	117
+Amreli		IN	204	117
+Nakhon Pathom		TH	178	117
+Kakegawa		JP	236	117
+Manfalūţ	Manfalut	EG	12	117
+Handa		JP	236	117
+Wushan		CN	229	117
+Friedrichshain	Friedrichshain Bezirk	DE	269	117
+Abomey		BJ	47	117
+Sokodé	Sokode	TG	32	117
+Araguari		BR	151	117
+Tarnów	Tarnow	PL	318	117
+Bangkok Noi		TH	178	117
+Jalingo		NG	30	117
+Raposo Tavares		BR	151	117
+Saanich		CA	163	117
+Ibanda		UG	26	117
+Bairro da Penha		BR	151	117
+Nyíregyháza	Nyiregyhaza	HU	273	117
+Sano		JP	236	117
+Karatsu		JP	236	117
+Achinsk		RU	205	117
+Pudukkottai		IN	204	117
+Shunyi		CN	229	117
+Rotherham		GB	288	117
+Ciudad de Villa de Álvarez	Ciudad de Villa de Alvarez	MX	126	117
+Banyuwangi		ID	197	117
+Rouiba		DZ	3	117
+Tebingtinggi		ID	197	117
+Tigwav		HT	140	117
+Narasaraopet		IN	204	117
+Lisala		CD	29	117
+Badin		PK	202	117
+Banfora		BF	46	117
+Punta Arenas		CL	144	117
+Kadoma		ZW	23	117
+Midsayap		PH	212	117
+Camboriú	Camboriu	BR	151	117
+Pyin Oo Lwin		MM	243	117
+Clearwater		US	133	117
+Himamaylan		PH	212	117
+Independence		US	83	117
+Heroica Guaymas		MX	107	117
+Kedungwuni		ID	197	117
+Ilebo		CD	34	117
+Kristiansand		NO	296	117
+Longjing		CN	229	117
+Kroonstad		ZA	24	117
+Remscheid		DE	269	117
+Billings		US	91	117
+Möng Yang	Moeng Yang	MM	243	117
+Čačak	Cacak	RS	268	117
+Ann Arbor		US	92	117
+Los Baños	Los Banos	PH	212	117
+Duekoué	Duekoue	CI	0	117
+Higashikurume		JP	236	117
+Rishra		IN	204	117
+Pinhais		BR	151	117
+Kyzyl		RU	205	116
+Cadiz		ES	290	116
+Dąbrowa Górnicza	Dabrowa Gornicza	PL	318	116
+Passos		BR	151	116
+Fāqūs	Faqus	EG	12	116
+Tacurong		PH	212	116
+Hōfu	Hofu	JP	236	116
+Gabela		AO	33	116
+Serangoon		SG	230	116
+Serangoon New Town		SG	230	116
+Funza		CO	76	116
+Merauke		ID	198	116
+Baripāda	Baripada	IN	204	116
+Kōnosu	Konosu	JP	236	116
+Soreang		ID	197	116
+Smolyanskyi		UA	285	116
+Noord		NL	264	116
+Dinaig		PH	212	116
+Manp’o	Manp'o	KP	221	116
+Muktsar		IN	204	116
+El Monte		US	116	116
+Tubarão	Tubarao	BR	151	116
+Forlì	Forli	IT	301	116
+Azamgarh		IN	204	116
+Santa Maria		BR	151	116
+Masaka		UG	26	116
+Cờ Đỏ	Co GJo	VN	193	116
+Taldykorgan		KZ	168	116
+Moncloa-Aravaca		ES	290	116
+Gulin		CN	229	116
+Al Majaz		AE	188	116
+Thung Khru		TH	178	116
+Barnāla	Barnala	IN	204	116
+Yelahanka		IN	204	116
+Pattaya		TH	178	116
+Chittorgarh		IN	204	116
+Chenggu		CN	229	116
+Harlem		US	133	116
+Orléans	Orleans	FR	297	116
+Rouen		FR	297	116
+Tinsukia		IN	204	116
+Westminster		US	91	116
+Dasha		CN	229	116
+Yakeshi		CN	229	116
+Ipiranga		BR	151	116
+Makumbako		TZ	17	116
+Khargone		IN	204	116
+Mariara		VE	80	116
+Digos		PH	212	116
+Tshilenge		CD	34	116
+Aïn Beïda	Ain Beida	DZ	3	116
+Andīsheh	Andisheh	IR	234	116
+Shahre Jadide Andisheh		IR	234	116
+Breves		BR	73	116
+Alcobendas		ES	290	116
+Kissidougou		GN	15	116
+San Tung Chung Hang		HK	194	116
+Taganskiy		RU	295	116
+Round Rock		US	83	115
+Noginsk		RU	295	115
+Tinaquillo		VE	80	115
+Wilmington		US	133	115
+Cavite City		PH	212	115
+Campo Grande		BR	151	115
+East Harlem		US	133	115
+Formosa		BR	151	115
+Tandil		AR	56	115
+Zoetermeer		NL	264	115
+São Gonçalo do Amarante	Sao Goncalo do Amarante	BR	97	115
+Sri Jayewardenepura Kotte		LK	184	115
+Nasushiobara		JP	236	115
+Várzea Paulista	Varzea Paulista	BR	151	115
+Baisha		CN	229	115
+Banī Mazār	Bani Mazar	EG	12	115
+Taunsa		PK	202	115
+Urasoe		JP	236	115
+Santana		BR	151	115
+Yelets		RU	295	115
+Suan Luang		TH	178	115
+Parla		ES	290	115
+Mỹ Hào	My Hao	VN	178	115
+Anliu		CN	229	115
+Ribeirão Pires	Ribeirao Pires	BR	151	115
+Recanto das Emas		BR	151	115
+Chunga		ZM	35	115
+Bīshah	Bishah	SA	225	115
+Novo-Peredelkino		RU	295	115
+Baidyabāti	Baidyabati	IN	204	115
+Okigwe		NG	30	115
+Ar Rifā‘	Ar Rifa'	BH	176	115
+Kasese		UG	26	115
+Tianfu		CN	229	115
+Arvada		US	91	115
+Otaru		JP	236	115
+Tayabas		PH	212	115
+Inkisi		CD	29	115
+Iriga City		PH	212	115
+Thornhill		CA	161	115
+Vacoas		MU	328	115
+Beaumont		US	83	115
+Vlorë	Vlore	AL	311	115
+Sanxia		TW	231	115
+Provo		US	91	115
+Tucuruí	Tucurui	BR	73	115
+Bastī	Basti	IN	204	115
+Peoria		US	83	115
+Ezeiza		AR	56	115
+Lasnamäe	Lasnamaee	EE	310	115
+Xiva		UZ	227	115
+Amasya		TR	281	114
+Mendoza		AR	61	114
+Balkh		AF	200	114
+Cubatão	Cubatao	BR	151	114
+Mingshui		CN	229	114
+Vila Medeiros		BR	151	114
+Phong Điền	Phong GJien	VN	178	114
+Nova Serrana		BR	151	114
+Wang Thonglang		TH	178	114
+Carlsbad		US	116	114
+Mandera		KE	42	114
+Qiaotou		CN	229	114
+Gyumri		AM	245	114
+Silopi		TR	281	114
+Gangavati		IN	204	114
+Ambur		IN	204	114
+Tangará da Serra	Tangara da Serra	BR	88	114
+Gorzów Wielkopolski	Gorzow Wielkopolski	PL	318	114
+Simões Filho	Simoes Filho	BR	70	114
+Giridih		IN	204	114
+Phool Nagar		PK	202	114
+Quezon		PH	212	114
+Aryanah		TN	50	114
+Tungipara		BD	186	114
+Ichinoseki		JP	236	114
+Khenchela		DZ	3	114
+Khon Kaen		TH	178	114
+Odessa		US	83	114
+Catalão	Catalao	BR	151	114
+Tando Muhammad Khan		PK	202	114
+Springfield		US	83	114
+Somaroboro		ZA	24	114
+Guadalajara de Buga		CO	76	114
+Pamanukan		ID	197	114
+Codó	Codo	BR	97	114
+Pardīs	Pardis	IR	234	114
+Pleiku		VN	193	114
+Downey		US	116	114
+Lower Hutt		NZ	332	114
+Yuyao		CN	229	114
+Hatsukaichi		JP	236	114
+Rānyah	Ranyah	IQ	175	114
+Tung Chung		HK	194	114
+Salto		UY	130	114
+Korolyov		UA	285	114
+Siirt		TR	281	114
+Zhaozhou		CN	229	114
+Ochakovo-Matveyevskoye		RU	295	114
+Villa Lugano		AR	56	114
+Punta Cardón	Punta Cardon	VE	80	113
+Akishima		JP	236	113
+Itacoatiara		BR	120	113
+Chililabombwe		ZM	35	113
+Rivière-des-Prairies–Pointe-aux-Trembles	Riviere-des-Prairies-Pointe-aux-Trembles	CA	161	113
+Worthing		GB	288	113
+Navojoa		MX	107	113
+Offa		NG	30	113
+Tobolsk		RU	244	113
+Tōkai	Tokai	JP	236	113
+Wardha		IN	204	113
+Wansheng		CN	229	113
+Pattoki		PK	202	113
+Wayaobu		CN	229	113
+Hikone		JP	236	113
+Nagahama		JP	236	113
+Pingshan		CN	229	113
+Songyuan		CN	229	113
+Maba		CN	229	113
+Fujimino		JP	236	113
+Doncaster		GB	288	113
+Bình Thủy	Binh Thuy	VN	193	113
+Dumaguete		PH	212	113
+Budapest XIII. kerület	Budapest XIII. keruelet	HU	273	113
+Nippes		DE	269	113
+Jaén	Jaen	ES	290	113
+Chengqiao		CN	229	113
+Chorzów	Chorzow	PL	318	113
+Porz am Rhein		DE	269	113
+Louga		SN	16	113
+Elmhurst		US	133	113
+Hoàng Mai	Hoang Mai	VN	178	113
+Yaritagua		VE	80	113
+Shahdadpur		PK	202	113
+Itumbiara		BR	151	113
+Khwisero		KE	42	113
+Costa Mesa		US	116	113
+Jauharabad		PK	202	113
+Miami Gardens		US	133	113
+Bagrām	Bagram	AF	200	113
+Chesterfield		GB	288	113
+North Peoria		US	83	113
+Shchyolkovo		RU	295	113
+Al Fashn		EG	12	112
+Fairfield		US	116	112
+Guanabacoa		CU	106	112
+Hammanskraal		ZA	24	112
+Ōshū	Oshu	JP	236	112
+Taourirt		MA	13	112
+Ţalkhā	Talkha	EG	12	112
+Neili		TW	231	112
+Vihari		PK	202	112
+Taonan		CN	229	112
+Youkaichi		JP	236	112
+Kazo		JP	236	112
+Santa Lucía Cotzumalguapa	Santa Lucia Cotzumalguapa	GT	102	112
+Jönköping	Joenkoeping	SE	309	112
+City of Port Phillip		AU	261	112
+Tadepalligudem		IN	204	112
+Haikou		CN	229	112
+Lansing		US	92	112
+Chanduasi		IN	204	112
+Bagaha		IN	204	112
+Nefteyugansk		RU	244	112
+Reutlingen		DE	269	112
+Bushwick		US	133	112
+Upata		VE	80	112
+Shaowu		CN	229	112
+Mengmao		CN	229	112
+Lawang		ID	197	112
+Bouskoura		MA	13	112
+Satu Mare		RO	272	112
+Itanhaém	Itanhaem	BR	151	112
+Kaiyuan		CN	229	112
+Kisii		KE	42	112
+Petržalka	Petrzalka	SK	270	112
+Kāzerūn	Kazerun	IR	234	112
+Ermelino Matarazzo		BR	151	112
+Achalpur		IN	204	112
+Planaltina		BR	151	112
+Guanare		VE	80	112
+Wuzhishan		CN	229	112
+Gravesend		US	133	112
+Rochester		US	83	112
+Gondal		IN	204	112
+Chichawatni		PK	202	112
+Farīdpur	Faridpur	BD	186	112
+Apopa		SV	96	112
+Carmona		PH	212	112
+Laoag		PH	212	112
+Elgin		US	83	112
+Dharashiv		IN	204	112
+Xigang		CN	229	112
+Chóngfú	Chongfu	CN	229	112
+Taipa		MO	209	112
+Port Blair		IN	204	112
+Minatitlán	Minatitlan	MX	126	112
+Esuk Oron		NG	30	112
+Atbara		SD	27	112
+Vicenza		IT	301	111
+Ciudad Guzmán	Ciudad Guzman	MX	126	111
+Ballarat		AU	261	111
+Tocoa		HN	159	111
+West Jordan		US	91	111
+Bagalkot		IN	204	111
+Lomas de Zamora		AR	56	111
+Yeoju		KR	228	111
+Dūmā	Duma	SY	185	111
+Winterthur		CH	320	111
+Novokuybyshevsk		RU	302	111
+Bou Saâda	Bou Saada	DZ	3	111
+Abnūb	Abnub	EG	12	111
+Qūchān	Quchan	IR	234	111
+Manacapuru		BR	120	111
+Kuningan		ID	197	111
+Suriāpet	Suriapet	IN	204	111
+Kandy		LK	184	111
+Zefta		EG	12	111
+Bangaon		IN	204	111
+Inglewood		US	116	111
+Kilis		TR	281	111
+Terrebonne		CA	161	111
+Kyimyindine		MM	243	111
+Set Ka Lay		MM	243	111
+Chelmsford		GB	288	111
+Marzahn		DE	269	111
+Chiquimula		GT	102	111
+Cileunyi		ID	197	111
+Ashoknagar Kalyangarh		IN	204	111
+Mongu		ZM	35	111
+Mulhouse		FR	297	111
+Al Fqih Ben Çalah	Al Fqih Ben Calah	MA	13	111
+Pulilan		PH	212	111
+Beau Bassin-Rose Hill		MU	328	111
+Tuscaloosa		US	83	111
+Sogamoso		CO	76	111
+Mbale		UG	26	111
+Sainte-Foy		CA	161	111
+Sainte-Foy–Sillery–Cap-Rouge	Sainte-Foy-Sillery-Cap-Rouge	CA	161	111
+Montreuil		FR	297	111
+Terni		IT	301	111
+Deesa		IN	204	111
+Navadwīp	Navadwip	IN	204	111
+Maran		MY	206	111
+Nandurbar		IN	204	111
+Kasuga		JP	236	111
+Nsukka		NG	30	111
+Nguru		NG	30	111
+Mabopane		ZA	24	110
+Namur		BE	271	110
+Cambé	Cambe	BR	151	110
+Encheng		CN	229	110
+Herzliya		IL	199	110
+Turhal		TR	281	110
+Gò Vấp	Go Vap	VN	193	110
+Richardson		US	83	110
+Bokhtar		TJ	189	110
+Hadejia		NG	30	110
+Zhuji		CN	229	110
+Perpignan		FR	297	110
+Lowell		US	133	110
+Lavras		BR	151	110
+São Pedro da Aldeia	Sao Pedro da Aldeia	BR	151	110
+East Independence		US	83	110
+Caen		FR	297	110
+Açailândia	Acailandia	BR	97	110
+Kyivskyi		UA	285	110
+Borāzjān	Borazjan	IR	234	110
+Gresham		US	116	110
+Yenangyaung		MM	243	110
+Antioch		US	116	110
+Manzini		SZ	39	110
+Paulínia	Paulinia	BR	151	110
+St. John's		CA	153	110
+Delicias		ES	290	110
+Masindi		UG	26	110
+Matsutō	Matsuto	JP	236	110
+Cambridge		US	133	110
+Kuchlagh		PK	202	110
+Sultānpur	Sultanpur	IN	204	110
+Delhi Cantonment		IN	204	110
+Bayugan		PH	212	110
+Firozpur		IN	204	110
+High Point		US	133	110
+Datun		CN	229	110
+Manchester		US	133	110
+Bāneh	Baneh	IR	234	110
+Gulshan		BD	186	110
+Geylang		SG	230	110
+Kresek		ID	197	110
+Bender		MD	274	110
+Mbombela		ZA	24	110
+Rodenkirchen		DE	269	110
+Sembawang Estate		SG	230	110
+Gabès	Gabes	TN	50	110
+Orkney		ZA	24	110
+Qingnian		CN	229	110
+Temecula		US	116	110
+An Nu‘mānīyah	An Nu'maniyah	IQ	175	110
+Kufa		IQ	175	110
+Lucapa		AO	33	110
+Mendip		GB	288	110
+Noyabrsk		RU	244	110
+Qal‘at Sukkar	Qal'at Sukkar	IQ	175	110
+Ressano Garcia		MZ	37	110
+Sengerema		TZ	17	110
+Bataysk		RU	295	109
+Pisa		IT	301	109
+Linshui		CN	229	109
+Kamagaya		JP	236	109
+Sutton Coldfield		GB	288	109
+Hailun		CN	229	109
+Maramag		PH	212	109
+Kecskemét	Kecskemet	HU	273	109
+Seversk		RU	237	109
+Ciamis		ID	197	109
+Murrieta		US	116	109
+Brovary		UA	285	109
+Santo Antônio de Jesus	Santo Antonio de Jesus	BR	70	109
+Lak Si		TH	178	109
+Wakefield		GB	288	109
+Centennial		US	91	109
+Shilong		CN	229	109
+Richmond		US	116	109
+Corona		US	133	109
+Thới Lai	Thoi Lai	VN	193	109
+Vilhena		BR	142	109
+Pandit Deen Dayal Upadhyaya Nagar		IN	204	109
+Dchira El Jihadia		MA	13	109
+Didao		CN	229	109
+Arsuz		TR	281	109
+Pelabuhanratu		ID	197	109
+Marugame		JP	236	109
+Arzamas		RU	295	109
+Habikino		JP	236	109
+Phalaborwa		ZA	24	109
+Walthamstow		GB	288	109
+Pueblo		US	91	109
+Guaianases		BR	151	109
+Ijebu-Igbo		NG	30	109
+Sergiyev Posad		RU	295	109
+Talisay		PH	212	109
+San Juan		AR	64	109
+Sehore		IN	204	109
+Jianchang		CN	229	109
+Hulan		CN	229	109
+Matagalpa		NI	119	109
+Khlong Toei		TH	178	109
+Leninsk-Kuznetsky		RU	215	109
+Kamyanets-Podilskyi		UA	285	109
+Kiryū	Kiryu	JP	236	108
+Handeni		TZ	17	108
+Balombo		AO	33	108
+Thunder Bay		CA	161	108
+Iwatsuki		JP	236	108
+Pearland		US	83	108
+Dehui		CN	229	108
+Pangkalanbuun		ID	220	108
+Waterbury		US	133	108
+Greeley		US	91	108
+Boulogne-Billancourt		FR	297	108
+Baia Mare		RO	272	108
+Kalisz		PL	318	108
+Warīsān	Warisan	AE	188	108
+Coronel Fabriciano		BR	151	108
+Mascara		DZ	3	108
+Maranguape		BR	97	108
+Uromi		NG	30	108
+Katumba		TZ	17	108
+Móng Cái	Mong Cai	VN	178	108
+Vila Maria		BR	151	108
+Kanpur Cantonment		IN	204	108
+Komatsu		JP	236	108
+West Covina		US	116	108
+Enterprise		US	116	108
+Bānsbāria	Bansbaria	IN	204	108
+Girón	Giron	CO	76	108
+Baghlān	Baghlan	AF	200	108
+Muriaé	Muriae	BR	151	108
+Hanjia		CN	229	108
+Trincomalee		LK	184	108
+La Cité-Limoilou	La Cite-Limoilou	CA	161	108
+Santiago		PH	212	108
+Taibai		CN	229	108
+Vedado		CU	106	108
+Dagenham		GB	288	108
+Xuyong		CN	229	108
+North Charleston		US	133	108
+Sohar		OM	213	108
+Nehe		CN	229	108
+Abu Gharaq		IQ	175	108
+Oktyabrsky		RU	244	108
+Tadpatri		IN	204	108
+Birnin Kebbi		NG	30	108
+Santa Cruz		PH	212	108
+Everett		US	116	108
+An Nuhūd	An Nuhud	SD	27	108
+Ŭllyul	Ullyul	KP	221	107
+Hadera		IL	199	107
+Rijeka		HR	319	107
+Douliu		TW	231	107
+Luis Eduardo Magalhães	Luis Eduardo Magalhaes	BR	70	107
+Catbalogan		PH	212	107
+College Station		US	83	107
+As Salţ	As Salt	JO	169	107
+Mishima		JP	236	107
+Baía Farta	Baia Farta	AO	33	107
+Jalpāiguri	Jalpaiguri	IN	204	107
+Jalai Nur		CN	229	107
+Tajimi		JP	236	107
+Castelar		AR	56	107
+Pompano Beach		US	133	107
+Coronel		CL	149	107
+Bacabal		BR	97	107
+Novo Gama		BR	151	107
+Dusit		TH	178	107
+Pishin		PK	202	107
+Mandurah		AU	262	107
+Basingstoke		GB	288	107
+Bandırma	Bandirma	TR	281	107
+Maidstone		GB	288	107
+Tieli		CN	229	107
+Umm Qaşr	Umm Qasr	IQ	175	107
+Butterworth		MY	206	107
+Shaping		CN	229	107
+Labé	Labe	GN	15	107
+Chālūs	Chalus	IR	234	107
+Koszalin		PL	318	107
+Bolzano		IT	301	107
+South Fulton		US	133	107
+Ubá	Uba	BR	151	107
+Sherpur		BD	186	107
+Obninsk		RU	295	107
+Circoiscrizione VI		IT	301	107
+Girardot City		CO	76	107
+Koblenz		DE	269	107
+Itaperuna		BR	151	107
+Siegen		DE	269	107
+Hirnytskyi		UA	285	107
+Mangalagiri		IN	204	107
+Taquara		BR	151	107
+Thohoyandou		ZA	24	107
+As Suwayq		OM	213	107
+Norwalk		US	116	107
+Yên Vinh	Yen Vinh	VN	178	107
+Mitrovicë	Mitrovice	XK	268	107
+Yevpatoriya		UA	306	107
+Pati		ID	197	107
+Elista		RU	295	106
+Dera Murad Jamali		PK	202	106
+Taungoo		MM	243	106
+Bedford		GB	288	106
+Bagong Silangan		PH	212	106
+Kangnyŏng	Kangnyong	KP	221	106
+Catia La Mar		VE	80	106
+Boulder		US	91	106
+Anning		CN	229	106
+Ituiutaba		BR	151	106
+Rayong		TH	178	106
+Sirte		LY	49	106
+Kotri		PK	202	106
+Cherëmushki	Cheremushki	RU	295	106
+Broken Arrow		US	83	106
+Daly City		US	116	106
+Cikarang		ID	197	106
+Arlit		NE	44	106
+Bahārestān	Baharestan	IR	234	106
+Ba Đồn	Ba GJon	VN	178	106
+Ranebennur		IN	204	106
+Longjiang		CN	229	106
+Hwado		KR	228	106
+Buhe		CN	229	106
+Hammamet		TN	50	106
+Pindiga		NG	30	106
+Berdyansk		UA	285	106
+Toufen		TW	231	106
+Mīāneh	Mianeh	IR	234	106
+Dakhla		EH	20	106
+Paniqui		PH	212	106
+Novotroitsk		RU	244	106
+Bergisch Gladbach		DE	269	106
+Rangamati		BD	186	106
+Alchevsk		UA	285	106
+Sơn La	Son La	VN	178	106
+Mingachevir		AZ	177	106
+Legnica		PL	318	106
+Drammen		NO	296	106
+Pare		ID	197	106
+Tokoza		ZA	24	106
+Balsas		BR	97	105
+Sydney		CA	98	105
+Derbent		RU	295	105
+Xinghua		CN	229	105
+Khurja		IN	204	105
+Mati		PH	212	105
+Arjawinangun		ID	197	105
+Le Plateau-Mont-Royal		CA	161	105
+Funchal		PT	251	105
+Kishanganj		IN	204	105
+Yautepec		MX	126	105
+Jataí	Jatai	BR	151	105
+Sergeli		UZ	232	105
+Azare		NG	30	105
+Nantou		TW	231	105
+Ipojuca		BR	145	105
+Lahad Datu		MY	207	105
+Vila Prudente		BR	151	105
+Subulussalam		ID	197	105
+Paragominas		BR	73	105
+Bukama		CD	34	105
+Ponnāni	Ponnani	IN	204	105
+Tanza		PH	212	105
+Inzai		JP	236	105
+Bhairab Bāzār	Bhairab Bazar	BD	186	105
+Hindaun		IN	204	105
+Jamālpur	Jamalpur	IN	204	105
+Abū Tīj	Abu Tij	EG	12	105
+Coatepeque		GT	102	105
+Baraki		DZ	3	105
+Robāţ Karīm	Robat Karim	IR	234	105
+'Ākra	'Akra	IQ	175	105
+Sandy Springs		US	133	105
+Burbank		US	116	105
+Taling Chan		TH	178	105
+San Justo		AR	56	105
+Hòa Bình	Hoa Binh	VN	178	105
+Saint-Paul		RE	330	105
+Ourense		ES	290	105
+Nāgaur	Nagaur	IN	204	105
+Riacho Fundo II		BR	151	105
+Green Bay		US	83	105
+Mityana		UG	26	105
+Jizan		SA	225	105
+Texcoco de Mora		MX	126	105
+Bang Bon		TH	178	105
+Nikopol		UA	285	105
+Santa Maria		US	116	105
+San Francisco De Borja		PE	115	105
+Yidu		CN	229	105
+Nancy		FR	297	105
+Kuala Krai		MY	206	105
+Zhonghe		CN	229	105
+Universal City		US	116	105
+Puyang Chengguanzhen		CN	229	104
+Ikeda		JP	236	104
+Waterloo		CA	161	104
+Ambala Sadar		IN	204	104
+Chinautla		GT	102	104
+Salzgitter		DE	269	104
+Ville-Marie		CA	161	104
+Moratalaz		ES	290	104
+Bhiwadi		IN	204	104
+Būndi	Bundi	IN	204	104
+Miryalaguda		IN	204	104
+Daxing		CN	229	104
+Artur Alvim		BR	151	104
+Assis		BR	151	104
+Santa Cruz do Capibaribe		BR	145	104
+Yezhou		CN	229	104
+Hidalgo del Parral		MX	84	104
+Saijō	Saijo	JP	236	104
+Jena		DE	269	104
+Wichita Falls		US	83	104
+Brantford		CA	161	104
+Gera		DE	269	104
+Tuyên Quang	Tuyen Quang	VN	178	104
+Ottakring		AT	315	104
+Al Fāw	Al Faw	IQ	175	104
+Angoche		MZ	37	104
+Depok		ID	197	104
+Toride		JP	236	104
+Mostar		BA	304	104
+Mazyr		BY	293	104
+Kamloops		CA	163	104
+Mazabuka		ZM	35	104
+Lakeland		US	133	104
+Pozniaky		UA	285	104
+Zhezqazghan		KZ	168	104
+Pailou		CN	229	104
+Lo Prado		CL	149	104
+Tizi Ouzou		DZ	3	104
+Pulandian		CN	229	104
+Helsingborg		SE	309	104
+Abreu e Lima		BR	145	104
+Kot Addu		PK	202	104
+Bouaflé	Bouafle	CI	0	104
+Kara		TG	32	104
+Clovis		US	116	104
+Kafue		ZM	35	104
+Campo Mourão	Campo Mourao	BR	151	104
+Salaqi		CN	229	104
+Kalulushi		ZM	35	104
+Lewisville		US	83	104
+Oued Zem		MA	13	104
+Izmaylovo		RU	295	104
+Kiselëvsk	Kiselevsk	RU	215	104
+Soyībug	Soyibug	IN	204	104
+Weldiya		ET	2	104
+Jishu		CN	229	103
+El Kelaa des Srarhna		MA	13	103
+Séguéla	Seguela	CI	0	103
+Ourinhos		BR	151	103
+Totonicapán	Totonicapan	GT	102	103
+Ad-Damir		SD	27	103
+Jagtiāl	Jagtial	IN	204	103
+Woking		GB	288	103
+Roorkee		IN	204	103
+Edéa	Edea	CM	19	103
+Yuxi		CN	229	103
+Lincoln		GB	288	103
+Poá	Poa	BR	151	103
+Bashan		CN	229	103
+Nkpor		NG	30	103
+Berbérati	Berberati	CF	6	103
+Sangla Hill		PK	202	103
+Tongren		CN	229	103
+Tyler		US	83	103
+Male		MV	327	103
+El Cajon		US	116	103
+Mandaqui		BR	151	103
+Piacenza		IT	301	103
+Gardez		AF	200	103
+Zhanaozen		KZ	171	103
+Gangu Chengguanzhen		CN	229	103
+Teziutlan		MX	126	103
+Kolda		SN	16	103
+Vila Matilde		BR	151	103
+Udgīr	Udgir	IN	204	103
+San Mateo		US	116	103
+Viseu		PT	286	103
+Nagda		IN	204	103
+Moers		DE	269	103
+Brandon		US	133	103
+Buzău	Buzau	RO	272	103
+Reus		ES	290	103
+Prabumulih		ID	197	103
+Itabaiana		BR	118	103
+Francistown		BW	22	103
+Isehara		JP	236	103
+Queluz		PT	286	103
+Betūl	Betul	IN	204	103
+Chikushino-shi		JP	236	103
+Akademicheskoe		RU	295	103
+Turgutlu		TR	281	103
+Lida		BY	293	103
+Taitung		TW	231	103
+Kalynivskyi		UA	285	103
+San		ML	5	103
+Jahānābād	Jahanabad	IN	204	103
+Lethbridge		CA	94	103
+Cursino		BR	151	103
+Velikiye Luki		RU	295	103
+Kashipur		IN	204	103
+Rialto		US	116	103
+West Bromwich		GB	288	103
+Ghazīpur	Ghazipur	IN	204	103
+Tanjung Pandan		ID	197	103
+Ikere-Ekiti		NG	30	103
+Hildesheim		DE	269	103
+Kharian		PK	202	103
+Bendigo		AU	261	103
+Rantauprapat		ID	197	103
+Chumakivskyi		UA	285	103
+Amaravati		IN	204	103
+Bogorodskoye		RU	295	103
+Nkayi		CG	10	103
+Pārsābād	Parsabad	IR	234	102
+Lahān	Lahan	NP	203	102
+Liberec		CZ	299	102
+Nagapattinam		IN	204	102
+Qurayyat		SA	225	102
+Buxar		IN	204	102
+Portmore		JM	110	102
+Santa Rosa		AR	63	102
+Palma Soriano		CU	106	102
+Pushkino		RU	295	102
+Khushāb	Khushab	PK	202	102
+Lafiagi		NG	30	102
+Caieiras		BR	151	102
+Xincheng		CN	229	102
+Lyon 03		FR	297	102
+Pasrur		PK	202	102
+Belawan		ID	197	102
+Pano Aqil		PK	202	102
+Piatra Neamţ	Piatra Neamt	RO	272	102
+Cabudare		VE	80	102
+Erlangen		DE	269	102
+Tepexpan		MX	126	102
+Tivaouane		SN	16	102
+Entebbe		UG	26	102
+Davenport		US	83	102
+Darnah		LY	49	102
+Dayrūţ	Dayrut	EG	12	102
+Whalley		CA	163	102
+Edison		US	133	102
+Skhidni Kvartaly		UA	285	102
+Curicó	Curico	CL	149	102
+Kangsŏn	Kangson	KP	221	102
+La Vega		DO	150	102
+Shāhzādpur	Shahzadpur	BD	186	102
+Tulancingo		MX	126	102
+Perdizes		BR	151	102
+Yono		JP	236	102
+Apatzingán	Apatzingan	MX	126	102
+Ciutat Vella		ES	290	102
+Hillsboro		US	116	102
+Mormugao		IN	204	102
+Seoni		IN	204	102
+Shabqadar		PK	202	102
+Mitte		DE	269	102
+Sabanalarga		CO	76	102
+Jishou		CN	229	102
+Ngong		KE	42	102
+Francisco Beltrão	Francisco Beltrao	BR	151	102
+Artëm	Artem	RU	241	102
+Sebeta		ET	2	102
+Tsuyama		JP	236	102
+Limerick		IE	276	102
+Aurangābād	Aurangabad	IN	204	102
+Lampa		CL	149	102
+Sungai Penuh		ID	197	102
+Ukhta		RU	295	102
+Japeri		BR	151	102
+Nakhon Si Thammarat		TH	178	102
+Putatan		PH	212	102
+Kani		JP	236	102
+Shuifu		CN	229	102
+Ōnojō	Onojo	JP	236	102
+Kot Radha Kishan		PK	202	102
+Al Jumayl		LY	49	102
+Brateyevo		RU	295	102
+Maldonado		UY	130	102
+Shchukino		RU	295	102
+Venlo		NL	264	101
+Mairiporã	Mairipora	BR	151	101
+Novara		IT	301	101
+Shūshtar	Shushtar	IR	234	101
+Wilmersdorf		DE	269	101
+Al-Musayab		IQ	175	101
+Pôr do Sol	Por do Sol	BR	151	101
+Parintins		BR	120	101
+Hedong		CN	229	101
+Hinganghāt	Hinganghat	IN	204	101
+Zonguldak		TR	281	101
+Iğdır	Igdir	TR	281	101
+Kawachi-Nagano		JP	236	101
+Eastbourne		GB	288	101
+Dhamtari		IN	204	101
+Delta		CA	163	101
+Orsha		BY	293	101
+Worcester		GB	288	101
+Las Cruces		US	91	101
+Székesfehérvár	Szekesfehervar	HU	273	101
+Lagarto		BR	118	101
+Kindrativskyi		UA	285	101
+Bath		GB	288	101
+Sidi Slimane		MA	13	101
+Leme		BR	151	101
+Iida		JP	236	101
+Los Puertos de Altagracia		VE	80	101
+South Bend		US	108	101
+Kansk		RU	205	101
+Chilliwack		CA	163	101
+Queenstown Estate		SG	230	101
+Argenteuil		FR	297	101
+Khanty-Mansiysk		RU	244	101
+Isulan		PH	212	101
+Itaim Bibi		BR	151	101
+Mbaké	Mbake	SN	16	101
+Pavlohrad		UA	285	101
+Simmering		AT	315	101
+Burayu		ET	2	101
+Chilakalūrupet	Chilakalurupet	IN	204	101
+Malappuram		IN	204	101
+Ébolowa	Ebolowa	CM	19	101
+Dartmouth		CA	105	101
+Orihuela		ES	290	101
+Kallang		SG	230	101
+Sangju		KR	228	101
+Perling		MY	206	101
+Albany		US	133	101
+São Cristóvão	Sao Cristovao	BR	118	101
+Medina Estates		GH	1	101
+Chakwal		PK	202	101
+Ngã Bảy	Nga Bay	VN	193	101
+Gillingham		GB	288	101
+Suruç	Suruc	TR	281	101
+Huacheng		CN	229	101
+Ocaña	Ocana	CO	76	101
+Hồng Ngự	Hong Ngu	VN	193	101
+Daoukro		CI	0	101
+Tokuyama		JP	236	101
+Ţimā	Tima	EG	12	101
+Donghae City		KR	228	101
+Standerton		ZA	24	101
+Kanoya		JP	236	101
+Mokopane		ZA	24	101
+Dikirnis		EG	12	101
+New Bedford		US	133	101
+Lāhījān	Lahijan	IR	234	101
+Leuven		BE	271	101
+Mezhdurechensk		RU	215	101
+Bānswāra	Banswara	IN	204	101
+Jolo		PH	212	101
+Novyye Cherëmushki	Novyye Cheremushki	RU	295	101
+Ryazanskiy		RU	295	101
+Elbasan		AL	311	100
+Pechersk		UA	285	100
+Ijok		MY	206	100
+Vista		US	116	100
+Davie		US	133	100
+Errachidia		MA	13	100
+Twifu Praso		GH	1	100
+Red Deer		CA	94	100
+Solikamsk		RU	244	100
+El Progreso		HN	159	100
+Chirmiri		IN	204	100
+Barra do Piraí	Barra do Pirai	BR	151	100
+Chikusei		JP	236	100
+Sungailiat		ID	197	100
+Arezzo		IT	301	100
+Újpest	Ujpest	HU	273	100
+Calasiao		PH	212	100
+Glazov		RU	302	100
+Rosarito		MX	160	100
+Ahar		IR	234	100
+Kallithéa	Kallithea	GR	267	100
+Juan Díaz	Juan Diaz	PA	137	100
+Yên Bái	Yen Bai	VN	178	100
+Grogol		ID	197	100
+Nāḩiyat al Iskandarīyah	Nahiyat al Iskandariyah	IQ	175	100
+Puerto Barrios		GT	102	100
+Bakwa		CD	34	100
+Chinatown		US	116	100
+Itārsi	Itarsi	IN	204	100
+Votuporanga		BR	151	100
+Si Maha Phot		TH	178	100
+Hà Tiên	Ha Tien	VN	193	100
+Oleksiyivka		UA	285	100
+Los Rastrojos		VE	80	100
+Masjed Soleymān	Masjed Soleyman	IR	234	100
+Vasco da Gama		IN	204	100
+Torbat-e Jām	Torbat-e Jam	IR	234	100
+Thākurgaon	Thakurgaon	BD	186	100
+Barakaldo		ES	290	100
+Oleksandrivskyi		UA	285	100
+Ermelo		ZA	24	100
+Klagenfurt am Wörthersee	Klagenfurt am Woerthersee	AT	315	100
+Linxi		CN	229	100
+Tiébo	Tiebo	SN	16	100
+Gangtok		IN	204	100
+Datia		IN	204	100
+Sakado		JP	236	100
+Sakata		JP	236	100
+Ust’-Ilimsk	Ust'-Ilimsk	RU	196	100
+Girona		ES	290	100
+Renton		US	116	100
+Chust		UZ	232	100
+Kalmunai		LK	184	100
+Udine		IT	301	100
+Xinzhai		CN	229	100
+Phagwāra	Phagwara	IN	204	100
+Izumisano		JP	236	100
+Trier		DE	269	100
+Ginowan		JP	236	100
+Inda Silasē	Inda Silase	ET	2	100
+Negara		ID	211	100
+Caçapava	Cacapava	BR	151	100
+Qaşr Bin Ghashīr	Qasr Bin Ghashir	LY	49	100
+Renala Khurd		PK	202	100
+Punta Cana		DO	150	100
+Roanoke		US	133	100
+Airoli		IN	204	100
+Alamar		CU	106	100
+Alasia		NG	30	100
+Bandar Mahkota Cheras		MY	206	100
+Becontree		GB	288	100
+Colonia Lindavista		MX	126	100
+Jaffa		IL	199	100
+Kangding		CN	229	100
+Model Town		PK	202	100
+Nyagatare		RW	28	100
+P’yŏngsŏng	P'yongsong	KP	221	100
+Raja Jang		PK	202	100
+Sabt Alalayah		SA	225	100
+Sakiet ez Zit		TN	50	100
+Sentul		MY	206	100
+Seri Manjung		MY	206	100
+Shahrak-e Pardīsān	Shahrak-e Pardisan	IR	234	100
+Sino-Singapore Tianjin Eco-city		CN	229	100
+Subotica		RS	268	100
+Suifenhe		CN	229	100
+Sumedang Utara		ID	197	100
+Tekstil’shchiki	Tekstil'shchiki	RU	295	100
+Tājūrā’	Tajura'	LY	49	100
+Yanjia		CN	229	100
+Thimphu		BT	235	98
+Bridgetown		BB	72	98
+Río Gallegos	Rio Gallegos	AR	62	95
+Nouméa	Noumea	NC	344	93
+Magadan		RU	210	92
+Nasinu		FJ	335	92
+Fort-de-France		MQ	122	89
+Moncton		CA	128	86
+Melilla		ES	14	85
+Suva		FJ	335	77
+Luxembourg		LU	289	76
+Mbabane		SZ	39	76
+Moroni		KM	324	74
+Chaguanas		TT	141	67
+Belize City		BZ	74	65
+Gitega		BI	11	64
+Bandar Seri Begawan		BN	182	64
+Cayenne		GF	81	61
+Kuwait City		KW	208	60
+Ushuaia		AR	67	56
+Honiara		SB	337	56
+Mamoudzou		YT	329	54
+Les Abymes		GP	101	53
+São Tomé	Sao Tome	ST	48	53
+Saint John’s	Saint John's	AG	54	51
+Saint Croix		VI	156	50
+Port of Spain		TT	141	49
+Saipan		MP	351	48
+Coyhaique		CL	87	45
+Dededo Village		GU	338	44
+Benjamin Constant		BR	95	43
+Famagusta		CY	190	42
+Apia		WS	331	40
+Tarawa		KI	353	40
+Arawa		PG	333	40
+Banjul		GM	7	37
+Port-Vila		VU	334	35
+Monaco		MC	294	32
+San Pawl il-Baħar	San Pawl il-Bahar	MT	291	32
+Juneau		US	111	31
+Ulaangom		MN	195	30
+Oranjestad		AW	68	29
+Faaa		PF	352	29
+George Town		KY	82	29
+Whitehorse		CA	164	28
+Ojinaga		MX	136	28
+Saint Helier		JE	282	28
+Gibraltar		GI	277	26
+Papeete		PF	352	26
+Douglas		IM	280	26
+Majuro		MH	340	25
+Gros Islet		LC	155	25
+Kingstown		VC	157	24
+Providenciales		TC	99	23
+Victoria		SC	326	22
+Nuku‘alofa	Nuku'alofa	TO	354	22
+Fort St. John		CA	90	21
+Mandan		US	134	21
+Andorra la Vella		AD	265	20
+Mezcales		MX	71	20
+Ponta Delgada		PT	246	20
+Castries		LC	155	20
+Charlotte Amalie		VI	156	20
+Broken Hill		AU	258	17
+Swift Current		CA	158	16
+Roseau		DM	93	16
+Saint Peter Port		GG	278	16
+Anadyr		RU	170	15
+Jasper		US	109	15
+Nuuk		GL	135	14
+Belmopan		BZ	74	13
+Avarua		CK	350	13
+Tórshavn	Torshavn	FO	250	13
+Basseterre		KN	154	12
+Pago Pago		AS	345	11
+Basse-Terre		GP	101	11
+Mariehamn		AX	292	10
+Kralendijk		BQ	113	10
+Road Town		VG	162	8
+Saint George's		GD	100	7
+Palikir		FM	348	6
+Valletta		MT	291	6
+Funafuti		TV	336	6
+Saint-Pierre		PM	127	6
+Gustavia		BL	152	5
+Marigot		MF	121	5
+Vaduz		LI	313	5
+San Marino		SM	303	4
+Cockburn Town		TC	99	3
+Longyearbyen		SJ	166	2
+Stanley		FK	255	2
+The Valley		AI	53	2
+Ciudad de la Paz		GQ	36	2
+Philipsburg		SX	117	1
+Flying Fish Cove		CX	322	1
+Mata-Utu		WF	355	1
+Yaren		NR	341	1
+Hagåtña	Hagatna	GU	338	1
+Brades		MS	131	1
+Hamilton		BM	247	0
+Kingston		NF	343	0
+Vatican City		VA	314	0
+Jamestown		SH	254	0
+Alofi		NU	342	0
+West Island		CC	323	0
+Adamstown		PN	347	0
+Port-aux-Français	Port-aux-Francais	TF	325	0
+Grytviken		GS	253	0
+Ngerulmud		PW	346	0
+Plymouth		MS	131	0

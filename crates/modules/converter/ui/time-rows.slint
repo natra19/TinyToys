@@ -1,0 +1,147 @@
+// The results of the Time tab: one Tab stop, Up and Down choose a row, Enter copies its value.
+// A timestamp has two groups, side by side or, when narrow, one above the other.
+import { Tokens, Tool, Icons, IconButton, Focusable, FocusRing, ScrollArea } from "@tt-ui/widgets.slint";
+import { Dim, ResultRow } from "parts.slint";
+
+component Head inherits Text {
+    color: Tokens.tool(Tool.converter).text;
+    font-size: Tokens.font-small;
+    font-weight: Tokens.weight-strong;
+    height: Dim.out-head;
+}
+
+export component TimeRows inherits Focusable {
+    in property <[ResultRow]> rows;
+    in property <int> split;
+    in property <bool> stacked;
+    in-out property <int> current;
+    in property <string> label;
+    callback copy(int);
+
+    property <int> count: self.rows.length;
+    property <bool> grouped: self.split > 0 && self.count > 0;
+    property <bool> paired: self.grouped && !self.stacked;
+    property <length> head: self.grouped ? Dim.out-head : 0px;
+    // clear of the scroll bar, where there is one
+    property <length> room: self.width - (self.content > self.height ? Tokens.scrollbar + 2 * Tokens.stroke : 0px);
+    property <length> left-width: self.paired ? (self.room - Tokens.space-2) * Dim.people-share : self.room;
+    property <length> right-x: self.paired ? self.left-width + Tokens.space-2 : 0px;
+    property <length> right-width: self.room - self.right-x;
+    property <length> content: self.head + (self.paired ? max(self.split, self.count - self.split) * Dim.out-row
+        : self.count * Dim.out-row + (self.grouped ? self.head : 0px));
+
+    pure function row-y(index: int) -> length {
+        if (!root.grouped) { return index * Dim.out-row; }
+        if (index < root.split) { return root.head + index * Dim.out-row; }
+        return root.paired ? root.head + (index - root.split) * Dim.out-row
+            : 2 * root.head + index * Dim.out-row;
+    }
+    function move(to: int) {
+        self.current = clamp(to, 0, max(0, self.count - 1));
+        list.show(self.current == 0 ? 0px : self.row-y(self.current));
+    }
+
+    focus-on-tab-navigation: self.count > 0;
+    accessible-role: AccessibleRole.list;
+    accessible-label: self.label;
+
+    key-pressed(event) => {
+        if (event.text == Key.DownArrow) { self.move(self.current + 1); return accept; }
+        if (event.text == Key.UpArrow) { self.move(self.current - 1); return accept; }
+        if (event.text == Key.Return) { if (self.count > 0) { self.copy(self.current); } return accept; }
+        reject
+    }
+
+    list := ScrollArea {
+        function show(top: length) {
+            self.content-y = clamp(self.content-y, -top, self.height - top - Dim.out-row);
+        }
+        Rectangle {
+            height: root.content;
+            if root.grouped: Head {
+                x: Tokens.space-2;
+                y: 0px;
+                text: "For people";
+            }
+            if root.grouped: Head {
+                x: root.right-x + Tokens.space-2;
+                y: root.paired ? 0px : root.head + root.split * Dim.out-row;
+                text: "For machines";
+            }
+            for row[index] in root.rows: Rectangle {
+                property <bool> on: index == root.current;
+                property <bool> machine: root.grouped && index >= root.split;
+                x: self.machine ? root.right-x : 0px;
+                y: root.row-y(index);
+                width: self.machine ? root.right-width : root.left-width;
+                height: Dim.out-row;
+                border-radius: Tokens.radius-control;
+                background: self.on ? Tokens.tool(Tool.converter).tint : transparent;
+                accessible-role: list-item;
+                accessible-id: row.id;
+                accessible-label: row.label + " " + row.value;
+                accessible-item-selectable: true;
+                accessible-item-selected: self.on;
+                accessible-item-index: index;
+                accessible-action-default => { root.current = index; root.copy(index); }
+
+                touch := TouchArea {
+                    clicked => {
+                        root.current = index;
+                        root.focus();
+                    }
+                }
+                if self.on: Rectangle {
+                    x: 0px;
+                    y: Tokens.space-1 + Tokens.stroke;
+                    width: Tokens.nav-bar;
+                    height: parent.height - 2 * self.y;
+                    border-radius: Tokens.radius-small;
+                    background: Tokens.tool(Tool.converter).mid;
+                }
+                key := Text {
+                    x: Tokens.space-2 + Tokens.stroke;
+                    width: !root.paired ? Dim.out-label
+                        : parent.machine ? Dim.out-label-machines : Dim.out-label-people;
+                    height: parent.height;
+                    text: row.label;
+                    color: parent.on ? Tokens.text : Tokens.text2;
+                    font-size: Tokens.font-small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+                Text {
+                    x: key.x + key.width + Tokens.space-1;
+                    width: parent.width - self.x - Dim.out-button;
+                    height: parent.height;
+                    text: row.value;
+                    color: Tokens.text;
+                    font-family: Tokens.mono-font;
+                    font-size: Tokens.font-small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+                // the button keeps the pointer on the row, so it stays while it is used
+                if self.on || touch.has-hover || copy-area.has-hover: IconButton {
+                    x: parent.width - self.width;
+                    y: (parent.height - self.height) / 2;
+                    width: Dim.out-button;
+                    height: Dim.out-button;
+                    icon: Icons.copy;
+                    label: "Copy " + row.label;
+                    tool: Tool.converter;
+                    focus-on-tab-navigation: false;
+                    clicked => { root.current = index; root.copy(index); }
+                }
+                copy-area := TouchArea {
+                    x: parent.width - Dim.out-button;
+                    width: Dim.out-button;
+                    enabled: false;
+                }
+            }
+        }
+    }
+    if root.ring: FocusRing { tool: Tool.converter; radius: Tokens.radius-item; inset: true; }
+}

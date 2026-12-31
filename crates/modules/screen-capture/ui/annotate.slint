@@ -1,0 +1,689 @@
+// The annotate bar, the text box over the picture and the discard question.
+import { Tokens, Icons, Icon, Tool } from "@tt-ui/widgets.slint";
+import { ChromeWindow, KeyScope, Floating, BarButton, BarSeparator } from "overlay.slint";
+
+// One style of the tool, drawn by the renderer.
+export struct StyleTile {
+    label: string,
+    sample: image,
+}
+
+// The fields of the bar, for a window that holds it.
+export struct BarState {
+    // the id of the chosen tool, such as "arrow"
+    tool: string,
+    // the chosen swatch, -1 for an ink that is none of them
+    colour: int,
+    custom: bool,
+    stroke: int,
+    pixelate: bool,
+    blur: bool,
+    // the pixelate cell or the blur strength
+    cell: int,
+    can-undo: bool,
+    can-redo: bool,
+    style: int,
+    styles: [StyleTile],
+    // 0 none, 1 styles, 2 custom colour, 3 taking a colour from the picture
+    panel: int,
+    // the tile the arrow keys are on
+    focus: int,
+    // contrasting edge: -1 not offered, 0 automatic, 1 on, 2 off
+    edge: int,
+    red: int,
+    green: int,
+    blue: int,
+    mixed: color,
+    hex: string,
+    hex-whole: bool,
+    recent: [color],
+}
+
+component ChannelRail inherits Rectangle {
+    in property <int> channel;
+    in property <int> value;
+    in property <string> label;
+    // what the two ends of the rail lead to
+    in property <color> low;
+    in property <color> high;
+    callback act(string);
+    width: 276px;
+    height: 20px;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: root.value;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 255;
+    accessible-id: "cap-channel-" + root.channel;
+    accessible-action-set-value(text) => { root.set(text.to-float()); }
+    function set(level: float) {
+        root.act("channel-" + root.channel + "-" + round(clamp(level, 0, 255)));
+    }
+    Text { x: 0; text: root.label; color: Tokens.text; vertical-alignment: center; height: parent.height; accessible-role: none; }
+    Rectangle {
+        x: 20px;
+        width: 256px;
+        Rectangle {
+            y: 5px;
+            height: 10px;
+            border-radius: 5px;
+            border-width: Tokens.hairline;
+            border-color: Tokens.control-border;
+            background: @linear-gradient(90deg, root.low 0%, root.high 100%);
+        }
+        Rectangle {
+            x: root.value * 1px - 5px;
+            y: 2px;
+            width: 10px;
+            height: 16px;
+            border-radius: 3px;
+            background: white;
+            border-width: 2px;
+            border-color: #181818;
+        }
+        TouchArea {
+            pointer-event(event) => {
+                if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                    root.set(self.mouse-x / 1px);
+                }
+            }
+            moved => {
+                if (self.pressed) { root.set(self.mouse-x / 1px); }
+            }
+        }
+    }
+}
+
+// The styles of a tool or a colour of one's own, floating above the bar.
+export component AnnotatePopup inherits Floating {
+    in property <BarState> bar;
+    callback act(string);
+    out property <length> natural-width: column.preferred-width;
+    out property <length> natural-height: column.preferred-height;
+
+    property <int> columns: root.bar.styles.length == 4 ? 2 : 3;
+    property <string> tool-name: root.bar.tool == "arrow" ? "Arrow" : root.bar.tool == "box" ? "Box"
+        : root.bar.tool == "ellipse" ? "Ellipse" : root.bar.tool == "line" ? "Line"
+        : root.bar.tool == "text" ? "Text" : "Shape";
+
+    border-radius: 8px;
+    accessible-role: groupbox;
+    accessible-label: root.bar.panel == 1 ? root.tool-name + " style" : "Custom colour";
+
+    // a click between the controls does not reach the picture
+    TouchArea { }
+
+    column := VerticalLayout {
+        padding: 10px;
+        alignment: start;
+
+        // Every section always exists: the window is sized before the first draw, and an
+        // `if` element is not counted until then.
+        Text {
+            visible: root.bar.panel != 3;
+            height: self.visible ? self.preferred-height + 8px : 0px;
+            vertical-alignment: top;
+            text: root.bar.panel == 1 ? root.tool-name + " style" : "Custom colour";
+            color: Tokens.text;
+            font-weight: Tokens.weight-strong;
+            accessible-role: none;
+        }
+        Rectangle {
+            visible: root.bar.panel == 1;
+            property <int> rows: Math.ceil(root.bar.styles.length / root.columns);
+            width: self.visible ? root.columns * 112px - 4px : 0px;
+            height: self.visible ? self.rows * 68px + 4px : 0px;
+            for tile[index] in root.bar.styles: Rectangle {
+                x: mod(index, root.columns) * 112px;
+                y: Math.floor(index / root.columns) * 68px;
+                width: 108px;
+                height: 64px;
+                border-radius: Tokens.radius-control;
+                border-width: index == root.bar.style || index == root.bar.focus ? 2px : Tokens.hairline;
+                border-color: index == root.bar.style ? Tokens.tool(Tool.capture).mid
+                    : index == root.bar.focus ? Tokens.text2 : Tokens.line;
+                background: touch.has-hover ? Tokens.hover : transparent;
+                accessible-role: button;
+                accessible-label: tile.label;
+                accessible-checkable: true;
+                accessible-checked: index == root.bar.style;
+                accessible-id: "cap-style-" + index;
+                accessible-action-default => { root.act("style-" + index); }
+                Image { y: 6px; x: (parent.width - self.width) / 2; width: 72px; height: 29px; source: tile.sample; accessible-role: none; }
+                Text {
+                    y: 42px;
+                    width: parent.width;
+                    text: (index == root.bar.style ? "✓ " : "") + tile.label;
+                    color: Tokens.text;
+                    font-size: Tokens.font-small;
+                    horizontal-alignment: center;
+                    accessible-role: none;
+                }
+                touch := TouchArea { clicked => { root.act("style-" + index); } }
+            }
+        }
+        HorizontalLayout {
+            visible: root.bar.panel == 1 && root.bar.edge >= 0;
+            height: self.visible ? self.preferred-height : 0px;
+            width: self.visible ? self.preferred-width : 0px;
+            padding-top: 4px;
+            alignment: start;
+            BarButton {
+                text: "Contrasting edge: " + (root.bar.edge == 0 ? "Auto" : root.bar.edge == 1 ? "On" : "Off");
+                tip: "A thin outline where the ink is hard to see";
+                filled: true;
+                accessible-id: "cap-edge";
+                clicked => { root.act("edge"); }
+            }
+        }
+
+        Rectangle {
+            visible: root.bar.panel == 2;
+            width: self.visible ? mixer.preferred-width : 0px;
+            height: self.visible ? mixer.preferred-height : 0px;
+            clip: true;
+            mixer := VerticalLayout {
+            padding-top: 8px;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 8px;
+                Rectangle { width: 40px; height: 20px; border-radius: 4px; border-width: Tokens.hairline; border-color: Tokens.control-border; background: root.bar.mixed; }
+                Rectangle {
+                    width: 84px;
+                    border-radius: 4px;
+                    border-width: Tokens.hairline;
+                    border-color: root.bar.hex-whole ? Tokens.control-border : Tokens.warning;
+                    Text { text: root.bar.hex; color: Tokens.text; vertical-alignment: center; horizontal-alignment: center; accessible-id: "cap-hex"; }
+                }
+                Text {
+                    text: root.bar.hex-whole ? "" : "Use #RRGGBB";
+                    color: Tokens.text2;
+                    font-size: Tokens.font-small;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+            }
+            ChannelRail {
+                channel: 0; label: "R"; value: root.bar.red;
+                low: rgb(0, root.bar.green, root.bar.blue); high: rgb(255, root.bar.green, root.bar.blue);
+                act(id) => { root.act(id); }
+            }
+            ChannelRail {
+                channel: 1; label: "G"; value: root.bar.green;
+                low: rgb(root.bar.red, 0, root.bar.blue); high: rgb(root.bar.red, 255, root.bar.blue);
+                act(id) => { root.act(id); }
+            }
+            ChannelRail {
+                channel: 2; label: "B"; value: root.bar.blue;
+                low: rgb(root.bar.red, root.bar.green, 0); high: rgb(root.bar.red, root.bar.green, 255);
+                act(id) => { root.act(id); }
+            }
+            HorizontalLayout {
+                spacing: Tokens.stroke;
+                height: Tokens.control-height;
+                for colour[index] in root.bar.recent: BarButton {
+                    narrowest: 26px;
+                    swatch: colour; label: "Recent colour " + (index + 1);
+                    accessible-id: "cap-recent-" + index;
+                    clicked => { root.act("recent-" + index); }
+                }
+            }
+            HorizontalLayout {
+                spacing: Tokens.stroke;
+                alignment: end;
+                BarButton {
+                    text: "Pick from picture"; filled: true;
+                    accessible-id: "cap-sample";
+                    clicked => { root.act("sample"); }
+                }
+                BarButton {
+                    text: "Apply"; primary: true; enabled: root.bar.hex-whole;
+                    accessible-id: "cap-apply-colour";
+                    clicked => { root.act("apply-colour"); }
+                }
+            }
+        }
+
+        }
+
+        Text {
+            visible: root.bar.panel == 3;
+            width: self.visible ? self.preferred-width : 0px;
+            height: self.visible ? self.preferred-height : 0px;
+            text: "Click the picture to take a colour. Esc cancels.";
+            color: Tokens.text;
+        }
+    }
+}
+
+export component AnnotatePopupWindow inherits ChromeWindow {
+    in property <BarState> bar;
+    callback act(string);
+    callback key(string, bool, bool);
+    out property <length> natural-width: view.natural-width;
+    out property <length> natural-height: view.natural-height;
+    width: self.natural-width;
+    height: self.natural-height;
+
+    KeyScope {
+        key(text, shift, control) => { root.key(text, shift, control); }
+        view := AnnotatePopup {
+            bar: root.bar;
+            act(id) => { root.act(id); }
+        }
+    }
+}
+
+export component AnnotateBar inherits Floating {
+    in property <BarState> bar;
+    in property <bool> embedded;
+    callback act(string);
+    out property <length> natural-width: column.preferred-width;
+    out property <length> natural-height: column.preferred-height;
+
+    property <bool> styled: root.bar.styles.length > 0;
+    property <bool> inked: root.bar.tool != "hide";
+    // where the button that opens the popup starts
+    out property <length> trigger-x: (root.bar.panel == 2 ? custom-button.absolute-position.x
+        : style-button.absolute-position.x) - root.absolute-position.x;
+
+    public function focus-first() { first.focus(); }
+
+    column := VerticalLayout {
+        padding: 5px;
+        spacing: Tokens.stroke;
+
+        HorizontalLayout {
+            spacing: Tokens.stroke;
+            first := BarButton {
+                icon: @image-url("annotate-icons/select.svg"); label: "Select"; tip: "Select  V";
+                checkable: true; checked: root.bar.tool == "select";
+                accessible-id: "cap-tool-select";
+                clicked => { root.act("tool-select"); }
+            }
+            for item in [
+                { id: "arrow", label: "Arrow", tip: "Arrow  A", icon: @image-url("annotate-icons/arrow.svg") },
+                { id: "box", label: "Box", tip: "Box  R", icon: Icons.square },
+                { id: "ellipse", label: "Ellipse", tip: "Ellipse  E", icon: @image-url("annotate-icons/ellipse.svg") },
+                { id: "line", label: "Line", tip: "Line  L", icon: @image-url("annotate-icons/line.svg") },
+                { id: "pen", label: "Pen", tip: "Pen  P", icon: @image-url("annotate-icons/pen.svg") },
+                { id: "text", label: "Text", tip: "Text  T", icon: Icons.text-t },
+                { id: "highlight", label: "Highlight", tip: "Highlight  H", icon: @image-url("annotate-icons/highlight.svg") },
+                { id: "number", label: "Number", tip: "Number  N", icon: @image-url("annotate-icons/number.svg") },
+                { id: "hide", label: "Hide", tip: "Hide  B", icon: @image-url("annotate-icons/hide.svg") },
+                { id: "crop", label: "Crop", tip: "Crop  C", icon: @image-url("annotate-icons/crop.svg") },
+            ]: BarButton {
+                icon: item.icon; label: item.label; tip: item.tip;
+                checkable: true; checked: root.bar.tool == item.id;
+                accessible-id: "cap-tool-" + item.id;
+                clicked => { root.act("tool-" + item.id); }
+            }
+            // the edit window only: there is nothing to resize or look around on the screen
+            HorizontalLayout {
+                visible: root.embedded;
+                width: self.visible ? self.preferred-width : 0px;
+                spacing: Tokens.stroke;
+                BarButton {
+                    icon: @image-url("annotate-icons/resize.svg"); label: "Resize"; tip: "Resize  S";
+                    checkable: true; checked: root.bar.tool == "resize";
+                    accessible-id: "cap-tool-resize";
+                    clicked => { root.act("tool-resize"); }
+                }
+                VerticalLayout { alignment: center; BarSeparator { } }
+                BarButton {
+                    icon: @image-url("annotate-icons/hand.svg"); label: "Hand";
+                    tip: "Hand  G, or hold Space";
+                    checkable: true; checked: root.bar.tool == "hand";
+                    accessible-id: "cap-tool-hand";
+                    clicked => { root.act("tool-hand"); }
+                }
+            }
+            VerticalLayout { alignment: center; BarSeparator { } }
+            BarButton {
+                icon: Icons.arrow-counterclockwise; label: "Undo"; tip: "Undo  Ctrl+Z";
+                enabled: root.bar.can-undo;
+                accessible-id: "cap-undo";
+                clicked => { root.act("undo"); }
+            }
+            BarButton {
+                icon: Icons.arrow-clockwise; label: "Redo"; tip: "Redo  Ctrl+Y";
+                enabled: root.bar.can-redo;
+                accessible-id: "cap-redo";
+                clicked => { root.act("redo"); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            // In a window with its own Copy and Save these and Cancel are not offered.
+            HorizontalLayout {
+                visible: !root.embedded;
+                width: self.visible ? self.preferred-width : 0px;
+                spacing: Tokens.stroke;
+                VerticalLayout { alignment: center; BarSeparator { } }
+                BarButton {
+                    icon: Icons.save; label: "Save"; tip: "Save  Ctrl+S";
+                    accessible-id: "cap-save";
+                    clicked => { root.act("save"); }
+                }
+                BarButton {
+                    text: "Copy"; tip: "Copy  Enter"; primary: true;
+                    accessible-id: "cap-copy";
+                    clicked => { root.act("copy"); }
+                }
+                BarButton {
+                    icon: Icons.checkmark; label: "Done"; tip: "Done: back to the selection";
+                    accessible-id: "cap-done";
+                    clicked => { root.act("done"); }
+                }
+                BarButton {
+                    icon: Icons.dismiss; label: "Cancel"; tip: "Cancel the capture";
+                    accessible-id: "cap-cancel";
+                    clicked => { root.act("cancel"); }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: Tokens.stroke;
+            // Every set always exists: the window is sized before the first draw, and
+            // an `if` element is not counted until then.
+            HorizontalLayout {
+                visible: root.styled;
+                width: self.visible ? self.preferred-width : 0px;
+                spacing: Tokens.stroke;
+                style-button := BarButton {
+                    label: "Style"; tip: "Style  F";
+                    checkable: true; checked: root.bar.panel == 1;
+                    accessible-id: "cap-styles";
+                    clicked => { root.act("styles"); }
+                    HorizontalLayout {
+                        alignment: center;
+                        Image {
+                            width: 45px;
+                            height: 18px;
+                            y: (parent.height - self.height) / 2;
+                            source: root.styled ? root.bar.styles[root.bar.style].sample : root.no-image;
+                            accessible-role: none;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Icon { source: Icons.chevron-down; size: Tokens.icon-small; tint: Tokens.text2; }
+                        }
+                    }
+                    narrowest: 68px;
+                }
+                VerticalLayout { alignment: center; BarSeparator { } }
+            }
+            HorizontalLayout {
+                visible: root.inked;
+                width: self.visible ? self.preferred-width : 0px;
+                spacing: 0px;
+                for item[index] in [
+                    { label: "Cherry", key: "1", colour: #FF294B },
+                    { label: "Orange", key: "2", colour: #FF7900 },
+                    { label: "Sun", key: "3", colour: #FFDA00 },
+                    { label: "Emerald", key: "4", colour: #00C66A },
+                    { label: "Azure", key: "5", colour: #176BFF },
+                    { label: "Ink", key: "6", colour: #101218 },
+                    { label: "Lime", key: "7", colour: #A1ED00 },
+                    { label: "Cyan", key: "8", colour: #00D9EC },
+                    { label: "Violet", key: "9", colour: #8945FF },
+                    { label: "Pink", key: "0", colour: #FF32B2 },
+                    { label: "White", key: "", colour: #FFFFFF },
+                ]: BarButton {
+                    // a highlight has no use for black or white: paler slots stand in
+                    property <bool> slate: root.bar.tool == "highlight" && index == 5;
+                    property <bool> ice: root.bar.tool == "highlight" && index == 10;
+                    narrowest: 26px;
+                    swatch: self.slate ? #7384AC : self.ice ? #ABDFFF : item.colour;
+                    label: self.slate ? "Slate" : self.ice ? "Ice" : item.label;
+                    tip: self.label + (item.key == "" ? "" : "  " + item.key);
+                    checkable: true; checked: root.bar.colour == index;
+                    accessible-id: "cap-colour-" + index;
+                    clicked => { root.act("colour-" + index); }
+                }
+                custom-button := BarButton {
+                    icon: Icons.add; label: "Custom colour"; tip: "Custom colour";
+                    checkable: true; checked: root.bar.custom || root.bar.panel == 2;
+                    accessible-id: "cap-colour-custom";
+                    clicked => { root.act("custom"); }
+                }
+            }
+            HorizontalLayout {
+                visible: root.inked && root.bar.tool != "highlight";
+                width: self.visible ? self.preferred-width : 0px;
+                spacing: 0px;
+                VerticalLayout { alignment: center; BarSeparator { } }
+                for item[index] in [
+                    { label: "Thin", tip: "Thin  [" },
+                    { label: "Medium", tip: "Medium  [ ]" },
+                    { label: "Thick", tip: "Thick  ]" },
+                ]: BarButton {
+                    narrowest: 26px;
+                    label: item.label; tip: item.tip;
+                    checkable: true; checked: root.bar.stroke == index;
+                    accessible-id: "cap-width-" + index;
+                    clicked => { root.act("width-" + index); }
+                    Rectangle {
+                        width: (index == 0 ? 5 : index == 1 ? 8 : 12) * 1px;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: Tokens.text;
+                    }
+                }
+            }
+            HorizontalLayout {
+                visible: !root.inked;
+                width: self.visible ? self.preferred-width : 0px;
+                spacing: Tokens.stroke;
+                BarButton {
+                    text: "Solid"; tip: "Use Solid for passwords.";
+                    checkable: true; checked: !root.bar.pixelate && !root.bar.blur;
+                    accessible-id: "cap-hide-solid";
+                    clicked => { root.act("hide-solid"); }
+                }
+                BarButton {
+                    text: "Pixelate"; tip: "Use Solid for passwords.";
+                    checkable: true; checked: root.bar.pixelate;
+                    accessible-id: "cap-hide-pixelate";
+                    clicked => { root.act("hide-pixelate"); }
+                }
+                BarButton {
+                    text: "Blur"; tip: "Use Solid for passwords.";
+                    checkable: true; checked: root.bar.blur;
+                    accessible-id: "cap-hide-blur";
+                    clicked => { root.act("hide-blur"); }
+                }
+                BarButton {
+                    icon: Icons.subtract; label: "Weaker"; tip: "Weaker  [";
+                    enabled: root.bar.pixelate || root.bar.blur;
+                    accessible-id: "cap-cell-smaller";
+                    clicked => { root.act("cell-smaller"); }
+                }
+                Text {
+                    text: root.bar.cell;
+                    width: 24px;
+                    color: root.bar.pixelate || root.bar.blur ? Tokens.text : Tokens.disabled;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                BarButton {
+                    icon: Icons.add; label: "Stronger"; tip: "Stronger  ]";
+                    enabled: root.bar.pixelate || root.bar.blur;
+                    accessible-id: "cap-cell-larger";
+                    clicked => { root.act("cell-larger"); }
+                }
+                Text { text: "Use Solid for passwords."; color: Tokens.text2; font-size: Tokens.font-small; vertical-alignment: center; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+    }
+    property <image> no-image;
+}
+
+export component AnnotateWindow inherits ChromeWindow {
+    in property <BarState> bar;
+    callback act(string);
+    callback key(string, bool, bool);
+    out property <length> natural-width: view.natural-width;
+    out property <length> natural-height: view.natural-height;
+    out property <length> trigger-x: view.trigger-x;
+    width: self.natural-width;
+    height: self.natural-height;
+
+    public function focus-bar() { scope.focus(); view.focus-first(); }
+
+    scope := KeyScope {
+        key(text, shift, control) => { root.key(text, shift, control); }
+        view := AnnotateBar {
+            bar: root.bar;
+            act(id) => { root.act(id); }
+        }
+    }
+}
+
+// The text being typed over the picture. `zoom` is the screen pixels per picture pixel.
+export component TextBoxView inherits Rectangle {
+    in property <image> backdrop;
+    // em height and side room of the letters, in picture pixels
+    in property <int> px;
+    in property <int> side;
+    in property <color> ink;
+    in property <string> initial;
+    in property <float> zoom: 1;
+    out property <bool> composing: input.preedit-text != "";
+    callback typed(string);
+    callback act(string);
+    // a click beside the text
+    callback outside();
+    callback composing-changed(bool);
+    clip: true;
+    background: Tokens.surface;
+    changed composing => { root.composing-changed(self.composing); }
+
+    public function focus-text() { input.focus(); }
+
+    Image {
+        x: 0;
+        y: 0;
+        width: root.backdrop.width * root.zoom * 1phx;
+        height: root.backdrop.height * root.zoom * 1phx;
+        source: root.backdrop;
+        accessible-role: none;
+    }
+    TouchArea { clicked => { root.outside(); } }
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: min(root.width, max(input.preferred-width + root.side * root.zoom * 2phx + 2 * Tokens.stroke, 40px));
+        height: min(root.height, input.preferred-height + Tokens.stroke);
+        border-width: Tokens.stroke;
+        border-color: #1F5FBF;
+    }
+    FocusScope {
+        property <bool> closing;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape && input.preedit-text == "") {
+                self.closing = true;
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "s" || event.text == "S")) {
+                root.act("save");
+                return accept;
+            }
+            reject
+        }
+        capture-key-released(event) => {
+            if (event.text == Key.Escape && self.closing) {
+                self.closing = false;
+                root.act("text-done");
+                return accept;
+            }
+            reject
+        }
+        input := TextInput {
+            x: root.side * root.zoom * 1phx;
+            y: 0;
+            width: root.width - self.x;
+            height: root.height;
+            single-line: false;
+            wrap: no-wrap;
+            vertical-alignment: top;
+            font-family: "Segoe UI";
+            font-weight: 600;
+            font-size: max(root.px * root.zoom * 1phx, 1px);
+            color: root.ink;
+            text: root.initial;
+            accessible-role: text-input;
+            accessible-id: "cap-text";
+            accessible-label: "Text on the picture";
+            accessible-description: "Enter for a new line, Esc to finish the text";
+            edited => { root.typed(self.text); }
+        }
+    }
+}
+
+export component TextWindow inherits ChromeWindow {
+    in property <image> backdrop;
+    in property <int> px;
+    in property <int> side;
+    in property <color> ink;
+    in property <string> initial;
+    out property <bool> composing: view.composing;
+    callback typed(string);
+    callback act(string);
+    callback outside();
+    background: Tokens.surface;
+
+    public function focus-text() { view.focus-text(); }
+
+    view := TextBoxView {
+        width: root.width;
+        height: root.height;
+        backdrop: root.backdrop;
+        px: root.px;
+        side: root.side;
+        ink: root.ink;
+        initial: root.initial;
+        typed(text) => { root.typed(text); }
+        act(id) => { root.act(id); }
+        outside => { root.outside(); }
+    }
+}
+
+export component DiscardWindow inherits ChromeWindow {
+    callback act(string);
+    callback key(string, bool, bool);
+    out property <length> natural-width: 300px;
+    out property <length> natural-height: column.preferred-height;
+    width: self.natural-width;
+    height: self.natural-height;
+
+    public function focus-keep() { scope.focus(); keep.focus(); }
+
+    scope := KeyScope {
+        key(text, shift, control) => { root.key(text, shift, control); }
+        Floating {
+            accessible-role: groupbox;
+            accessible-label: "Discard your drawings?";
+            column := VerticalLayout {
+                padding: Tokens.space-3;
+                spacing: Tokens.space-1;
+                Text { text: "Discard your drawings?"; color: Tokens.text; font-weight: Tokens.weight-strong; }
+                Text { text: "Enter or Esc keeps them."; color: Tokens.text2; font-size: Tokens.font-small; }
+                HorizontalLayout {
+                    padding-top: Tokens.space-2;
+                    spacing: Tokens.space-2;
+                    alignment: end;
+                    keep := BarButton {
+                        text: "Keep"; primary: true;
+                        accessible-id: "cap-keep";
+                        clicked => { root.act("keep"); }
+                    }
+                    BarButton {
+                        text: "Discard"; icon: Icons.delete;
+                        accessible-id: "cap-discard";
+                        clicked => { root.act("discard"); }
+                    }
+                }
+            }
+        }
+    }
+}

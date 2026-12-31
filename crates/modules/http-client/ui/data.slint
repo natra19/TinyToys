@@ -1,0 +1,303 @@
+// What the window shows, and the few ways it tells Rust what happened. Rust owns every value.
+import { ViewerView, ViewerEvent } from "@tt-ui/viewer/types.slint";
+import { MenuItem } from "@tt-ui/widgets.slint";
+
+export struct TabItem { method: string, title: string, unsaved: bool, preview: bool }
+// a `{{name}}` in a value: the text before it and the text itself, to measure where it sits
+export struct VarMark { prefix: string, text: string, missing: bool }
+// `fixed`: an automatic or inherited header, which can only be unchecked
+export struct TableRow { checked: bool, name: string, value: string, tag: string, fixed: bool, blank: bool, marks: [VarMark], file: bool, note: string }
+// `source`: status, header, cookie, JSON path; `keep`: until closed, on this PC
+export struct CaptureRow { source: int, path: string, variable: string, keep: int, secret: bool }
+// of OAuth 2, Digest and AWS: a text, a secret or one of `choices`
+export struct AuthRow { id: string, label: string, value: string, placeholder: string, secret: bool, choices: [string], chosen: int }
+export struct CookieRow { name: string, value: string, place: string, expires: string }
+export struct HistoryLine { id: int, when: string, method: string, url: string, status: string, time: string, size: string }
+export struct ActionButton { label: string, id: string }
+// `kind`: 0 collection, 1 folder, 2 request
+export struct TreeItem { depth: int, kind: int, name: string, method: string, expanded: bool, warning: bool, unsaved: bool, selected: bool }
+// `blank`: the empty new row
+export struct EnvRow { name: string, value: string, secret: bool, revealed: bool, no-value: bool, blank: bool }
+// a `{{name}}` of the body editor
+export struct LineMark { line: int, prefix: string, text: string, missing: bool }
+export struct QuestionRow { label: string, value: string }
+export struct QuestionButton { id: string, label: string }
+// of the environment menu. `kind`: 0 heading, 1 environment, 2 explanation, 3 line, 4 action
+export struct EnvOption { kind: int, label: string, id: int, checked: bool }
+// of the list of the environments view; `index` is what `env-show` takes
+export struct EnvItem { header: bool, label: string, note: string, index: int, selected: bool, active: bool }
+// of the variables offered after `{{`; `create`: the entry that makes one
+export struct CompletionRow { name: string, value: string, from: string, create: bool }
+
+// the answer of the body editor's keys: what it is to hold now
+export struct TypingEdit { handled: bool, text: string, anchor: int, caret: int }
+
+export global HttpData {
+    // every button and key: a name and an index; false leaves a key to the focused element
+    callback act(string, int) -> bool;
+    // a field or a cell (`params:3:value`) was typed into
+    callback edited(string, string);
+    // Ctrl+V in a field: its text, anchor and caret in bytes. Only Rust reads the clipboard.
+    callback paste-requested(string, string, int, int);
+    callback viewer-event(ViewerEvent) -> bool;
+    // a key of the body editor, `undo`, `redo`, or `typed` and `set` for its history
+    callback typing(string, string, int, int, string) -> TypingEdit;
+    // a field that takes variables was typed into (`typed`), or its caret moved
+    callback complete(string, string, int, bool);
+    // the variables offered for the field `comp-key`, empty while none is; `comp-x` and
+    // `comp-y` are set by that field: its caret and its lower edge in the window
+    in property <string> comp-key;
+    in property <[CompletionRow]> comp-items;
+    in property <int> comp-at;
+    in-out property <length> comp-x;
+    in-out property <length> comp-y;
+    in-out property <length> comp-field: 32px;
+    // the answer to a paste
+    in property <string> paste-key;
+    in property <string> paste-text;
+    in property <int> paste-caret;
+    in property <int> paste-serial;
+
+    in property <[TabItem]> tabs;
+    in property <int> active;
+    in property <string> method;
+    in property <string> url;
+    in property <bool> sending;
+    in property <bool> unchecked;
+    in property <string> message;
+    in property <bool> message-warning;
+
+    // Params, Headers, Body, Auth, Captures, Settings
+    in property <int> section;
+    in property <string> params-label: "Params";
+    in property <string> headers-label: "Headers";
+    in property <[TableRow]> params;
+    in property <[TableRow]> headers;
+    in property <int> auto-count;
+    in property <bool> show-auto;
+
+    // None, JSON, Text, XML, Form, Multipart, File, GraphQL
+    in property <int> body-kind;
+    in property <string> body-text;
+    in property <string> body-lines;
+    in property <string> body-status;
+    in property <bool> body-too-large;
+    in property <string> body-note;
+    in property <bool> gql-too-large;
+    in property <string> gql-note;
+    in property <[string]> text-types;
+    in property <int> text-type;
+    in property <[TableRow]> form;
+
+    // the sign-ins
+    in property <[AuthRow]> auth-rows;
+    // empty: no token block
+    in property <string> token-status;
+    in property <bool> token-waiting;
+    // the chosen client certificate, or that there is none
+    in property <string> certificate;
+    in property <string> auth-hint;
+
+    // of GraphQL and of the file body
+    in property <string> gql-variables;
+    in property <string> gql-lines;
+    in property <string> file-path;
+    in property <string> file-type;
+    in property <string> file-note;
+
+    in property <string> captures-label: "Captures";
+    in property <[CaptureRow]> captures;
+    in property <string> cookies-label: "Cookies";
+    in property <string> cookies-clear;
+    in property <[CookieRow]> cookies;
+
+    in property <bool> preview-available;
+    in property <image> picture;
+    in property <int> picture-width;
+    in property <int> picture-height;
+    in property <string> picture-kind;
+    in property <string> picture-note;
+
+    // Inherit, None, Basic, Bearer, API key; -1 for another
+    in property <int> auth-kind;
+    in property <string> auth-name;
+    in property <string> auth-secret;
+    in property <int> auth-placement;
+    in property <bool> auth-revealed;
+    in property <string> auth-note;
+    in property <string> auth-inherit-label: "Inherit from folder";
+    // a collection has nothing to inherit from
+    in property <bool> auth-no-inherit;
+    in property <bool> inherit-open;
+    in property <[LineMark]> body-marks;
+
+    // the settings of a collection or folder
+    in property <bool> set-open;
+    in property <string> set-path;
+    in property <bool> set-folder;
+    in property <string> set-name;
+    in property <bool> set-unsaved;
+    in property <[TableRow]> set-headers;
+    in property <[EnvRow]> set-vars;
+
+    // a row being dragged: its name, the insertion line (a row boundary) or the folder row
+    in property <string> drag-label;
+    in property <int> drag-line: -1;
+    in property <int> drag-depth;
+    in property <int> drag-into: -1;
+    // set by F6, taken by the tree
+    in-out property <bool> tree-wanted;
+    in-out property <bool> tree-focused;
+
+    in property <string> timeout;
+    in property <string> timeout-default;
+    in property <bool> follow;
+    in property <bool> check-certificates;
+    in property <bool> check-enabled;
+    in property <int> proxy;
+    in property <string> proxy-address;
+    in property <string> proxy-note;
+    in property <int> http-version;
+
+    // 0 not sent, 1 waiting, 2 a response, 3 no response, 4 cancelled, 5 streaming
+    in property <int> res-state;
+    in property <bool> pristine;
+    in property <string> res-title;
+    in property <string> res-sentence;
+    in property <string> res-detail;
+    // 0 success, 1 redirect, 2 client or server error
+    in property <int> res-kind;
+    in property <string> res-time;
+    in property <string> res-size;
+    in property <string> res-protocol;
+    in property <string> res-redirects;
+    in property <string> res-notes;
+    in property <string> res-code;
+    // a stream is shown that was scrolled back from its newest
+    in property <bool> stream-behind;
+    in property <[ActionButton]> res-actions;
+    // Body, Headers, Cookies, Sent
+    in property <int> res-tab;
+    in property <string> res-headers-label: "Headers";
+    // Pretty, Raw, Preview
+    in property <int> view-mode;
+    in property <bool> pretty-available;
+    // the pretty view holds JSON, so a value of it can be used
+    in property <bool> json-shown;
+    in property <string> view-note;
+    in property <ViewerView> view;
+    in property <bool> find-open;
+    in property <int> find-serial;
+    in property <string> find-text;
+    in property <string> find-count;
+    // a card over the window: title and lines; empty title for none
+    in property <string> card-title;
+    in property <[string]> card-lines;
+
+    in property <bool> history-open;
+    in property <[HistoryLine]> history;
+    in property <string> history-filter;
+    in property <int> history-selected;
+    in property <bool> history-bodies;
+    in property <bool> history-on;
+
+    in property <[VarMark]> url-marks;
+    in property <string> message-action;
+    in property <bool> inherit-secret;
+    in property <string> inherit-value;
+
+    in property <[TreeItem]> tree;
+    in property <bool> no-collections;
+    in property <int> tree-selected;
+    in property <string> search;
+    in property <string> search-summary;
+    in property <string> tree-note;
+    // the row menu is opened here and by Rust, and closed here
+    in-out property <bool> menu-open;
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+    in property <[MenuItem]> menu-items;
+    // of the environments view: one line on how to use what is in the table
+    in property <string> env-example;
+
+    // the picker: the chosen environment's name or `None`, and its menu
+    in property <string> env-current: "None";
+    in property <bool> env-chosen;
+    in property <[EnvOption]> env-options;
+    in property <int> env-option-checked: -1;
+    in-out property <bool> env-menu-open;
+
+    in property <bool> env-view;
+    in property <[EnvItem]> env-list;
+    in property <string> env-title;
+    // where the shown environment can be used
+    in property <string> env-where;
+    in property <bool> env-is-active;
+    in property <bool> env-can-use;
+    // there is no environment at all yet
+    in property <bool> env-none;
+    in property <bool> env-globals;
+    // empty, `Saved` or `Not saved`
+    in property <string> env-state;
+    // Rename, Duplicate and Delete of the shown environment, at this place
+    in-out property <bool> env-actions-open;
+    in-out property <length> env-actions-x;
+    in-out property <length> env-actions-y;
+    // a new environment was made: its first row takes the keyboard
+    in-out property <bool> env-focus;
+    in property <[EnvRow]> env-rows;
+
+    in property <string> var-name;
+    in property <[string]> var-lines;
+    in property <bool> var-can-copy;
+    in property <bool> var-can-edit;
+
+    in property <string> q-title;
+    in property <string> q-text;
+    in property <[QuestionRow]> q-rows;
+    in property <[QuestionButton]> q-buttons;
+    // counts the questions, so that each gets a fresh sheet with the safe button focused
+    in property <int> q-serial;
+
+    // counts the forms opened from a form, so that the second gets its own sheet
+    in property <int> f-serial;
+    // shown above the choices; empty: the choices are a plain list
+    in property <string> f-choices-label;
+    in property <string> f-title;
+    in property <string> f-label;
+    in property <string> f-value;
+    in property <[string]> f-choices;
+    in property <int> f-chosen;
+    in property <string> f-check-label;
+    in property <bool> f-checked;
+    in property <string> f-second-label;
+    in property <bool> f-second;
+    in property <string> f-note;
+    // above the field, and whether to say how the variable is used
+    in property <string> f-lead;
+    in property <bool> f-use;
+    // of a failed send: the last measured step and the time, empty when nothing was measured
+    in property <string> res-phase;
+    in property <string> f-preview;
+    in property <string> f-primary;
+    in property <string> f-error;
+
+    // 0 none, 2 clear history, 3 copy as cURL, 4 custom method, 5 question, 6 form
+    in property <int> dialog;
+    in property <string> dialog-body;
+    in property <[string]> shells;
+    in property <int> curl-shell;
+    in property <bool> curl-secrets;
+    in property <string> curl-preview;
+    in property <string> curl-warning;
+
+    in property <int> url-focus-serial;
+    // set by a key, taken by the element once it exists
+    in-out property <bool> search-wanted;
+    in-out property <bool> var-focus;
+    in property <int> split: 50;
+    in property <bool> sidebar: true;
+    // below 960 wide or 600 high: the sidebar is a drawer and one pane shows at a time
+    in property <bool> drawer;
+    in property <int> pane;
+}

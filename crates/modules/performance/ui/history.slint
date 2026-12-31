@@ -1,0 +1,216 @@
+// The History view of the Performance tab: range bar, notes, plots and the pointed moment.
+import { Tokens, Tool, Tabs, Button, ButtonKind, Icon, Icons } from "@tt-ui/widgets.slint";
+import { HistData, HistView } from "history-data.slint";
+import { Charts } from "history-charts.slint";
+import { Moment } from "history-moment.slint";
+import { Signal, Size } from "signal.slint";
+
+export { HistData }
+
+component Note inherits Rectangle {
+    in property <string> text;
+    in property <bool> warning;
+    in property <bool> turn-on;
+    min-height: row.min-height;
+    preferred-height: self.min-height;
+    background: self.warning ? Signal.warning-ground : transparent;
+    border-radius: Tokens.radius-control;
+    accessible-role: AccessibleRole.text;
+    accessible-label: self.text;
+    row := HorizontalLayout {
+        padding-left: Tokens.space-2;
+        padding-right: self.padding-left;
+        spacing: Tokens.space-2;
+        min-height: 28px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.warning ? Icons.warning : Icons.clock;
+                size: Tokens.icon-small;
+                tint: root.warning ? Signal.warning : Signal.ink2;
+            }
+        }
+        Text {
+            text: root.text;
+            color: Signal.ink;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+        if root.turn-on: VerticalLayout {
+            alignment: center;
+            Button {
+                text: "Turn on recording";
+                tool: Tool.performance;
+                accessible-id: "hist-turn-on";
+                clicked => { HistData.turn-on-clicked(); }
+            }
+        }
+    }
+}
+
+component Bar inherits HorizontalLayout {
+    in property <bool> narrow;
+    height: Tokens.control-height;
+    spacing: self.narrow ? 6px : Tokens.space-2;
+    Tabs {
+        label: "Time range";
+        tool: Tool.performance;
+        accessible-id: "hist-range";
+        items: [
+            { text: "1 h", id: "hist-range-1h" },
+            { text: "6 h", id: "hist-range-6h" },
+            { text: "24 h", id: "hist-range-24h" },
+            { text: "7 d", id: "hist-range-7d" },
+            { text: "30 d", id: "hist-range-30d" },
+        ];
+        current: HistData.preset;
+        selection-requested(i) => { HistData.preset-chosen(i); }
+    }
+    Rectangle { horizontal-stretch: 1; min-width: 0; }
+    Button {
+        text: "Previous high";
+        tool: Tool.performance;
+        accessible-id: "hist-prev";
+        clicked => { HistData.previous-clicked(); }
+    }
+    Button {
+        text: "Next high";
+        tool: Tool.performance;
+        accessible-id: "hist-next";
+        clicked => { HistData.next-clicked(); }
+    }
+    Button {
+        text: "Now";
+        tool: Tool.performance;
+        accessible-id: "hist-now";
+        clicked => { HistData.now-clicked(); }
+    }
+}
+
+/// History is off without data, or waits for the first record.
+component Centred inherits Rectangle {
+    Rectangle {
+        background: Signal.surface;
+        border-radius: Tokens.radius-block;
+        border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+        border-color: Signal.rule;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(440px, parent.width);
+        height: content.preferred-height;
+        accessible-role: groupbox;
+        accessible-label: "History";
+        content := VerticalLayout {
+            width: parent.width;
+            padding: Tokens.space-5;
+            spacing: Tokens.space-3;
+            if HistData.view == HistView.off: Text {
+                text: "History is off.";
+                color: Signal.ink;
+                font-size: Tokens.font-title;
+                font-weight: Tokens.weight-strong;
+                horizontal-alignment: center;
+                accessible-id: "hist-off";
+            }
+            if HistData.view == HistView.off: Text {
+                text: HistData.cost;
+                color: Signal.ink;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
+            if HistData.view == HistView.off: HorizontalLayout {
+                alignment: center;
+                Button {
+                    text: "Turn on recording";
+                    kind: ButtonKind.primary;
+                    tool: Tool.performance;
+                    accessible-id: "hist-turn-on";
+                    clicked => { HistData.turn-on-clicked(); }
+                }
+            }
+            if HistData.view == HistView.first: HorizontalLayout {
+                alignment: center;
+                Icon { source: Icons.clock; tint: Signal.accent; }
+            }
+            if HistData.view == HistView.first: Text {
+                text: "Recording. The first values appear within a minute.";
+                color: Signal.ink;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+                accessible-id: "hist-first";
+            }
+        }
+    }
+}
+
+component Loading inherits Rectangle {
+    background: Signal.surface;
+    border-radius: Tokens.radius-block;
+    VerticalLayout {
+        padding: Tokens.space-3;
+        spacing: Tokens.space-1;
+        for name in ["CPU", "Memory", "Disk", "Network", "GPU"]: Rectangle {
+            vertical-stretch: 1;
+            background: Signal.page;
+            border-radius: Tokens.radius-small;
+            border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+            border-color: Signal.rule;
+            Text {
+                text: name + ": Loading...";
+                color: Signal.ink2;
+                font-size: Tokens.font-small;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+export component HistoryPane inherits Rectangle {
+    property <bool> whole: HistData.view == HistView.off || HistData.view == HistView.first;
+    /// A wide window gives the pointed moment a column of its own.
+    property <length> aside: Size.wide ? 340px : 0px;
+
+    if root.whole: Centred {
+        width: root.width;
+        height: root.height;
+    }
+    if !root.whole: VerticalLayout {
+        spacing: Tokens.space-2;
+        Bar { narrow: Size.narrow; }
+        if HistData.off-note: Note { text: "Recording is off."; turn-on: true; }
+        if HistData.unreadable: Note { text: "Some history couldn't be read."; warning: true; }
+        if HistData.save-failed: Note {
+            text: "Couldn't save the history. Check the free space on your disk.";
+            warning: true;
+        }
+        body := Rectangle {
+            vertical-stretch: 1;
+            property <length> readout: (Size.compact ? 104px : 122px) + 32px + Tokens.space-2;
+            property <length> chart-width: self.width - (root.aside > 0px ? root.aside + Size.gap : 0px);
+            property <length> chart-height: self.height - (root.aside > 0px ? 0px : self.readout + Tokens.space-2);
+            if HistData.view == HistView.records: Charts {
+                x: 0;
+                y: 0;
+                width: body.chart-width;
+                height: body.chart-height;
+                narrow: Size.narrow;
+            }
+            if HistData.view == HistView.loading: Loading {
+                x: 0;
+                y: 0;
+                width: body.chart-width;
+                height: body.chart-height;
+            }
+            Moment {
+                x: root.aside > 0px ? parent.width - root.aside : 0px;
+                y: root.aside > 0px ? 0px : parent.height - body.readout;
+                width: root.aside > 0px ? root.aside : parent.width;
+                height: root.aside > 0px ? parent.height : body.readout;
+                stacked: root.aside > 0px;
+            }
+        }
+    }
+}

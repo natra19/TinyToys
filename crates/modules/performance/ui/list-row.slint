@@ -1,0 +1,174 @@
+// One row of the process list: the name with its icon and the numbers with their heat.
+import { Tokens, Tool, Icon, Icons } from "@tt-ui/widgets.slint";
+import { TipBox } from "@tt-ui/widgets/base.slint";
+import { ProcData, ProcRow } from "data.slint";
+import { Signal, Size } from "signal.slint";
+
+/// The widths of the columns after the name; 0 for one that is not shown.
+export struct ProcColumns { pid: length, cpu: length, memory: length, io: length, gpu: length }
+
+/// A number with at most two flat rectangles behind it: a tint from step 2, and from step 3 a
+/// bar whose length says the step. The number itself says the value.
+component Cell inherits Rectangle {
+    in property <string> text;
+    in property <string> hint;
+    in property <int> heat;
+    in property <bool> current;
+    in property <color> ink: Signal.ink;
+    /// The resource's colour, and its 6 % and 10 % tints.
+    in property <color> mark;
+    in property <color> soft;
+    in property <color> strong;
+    callback clicked();
+
+    if root.heat >= 2 && !root.current && !Tokens.high-contrast: Rectangle {
+        x: 3px;
+        width: parent.width - 6px;
+        background: root.heat == 2 ? root.soft : root.strong;
+    }
+    if root.heat >= 3 && !Tokens.high-contrast: Rectangle {
+        property <float> share: root.heat == 3 ? 0.69 : 0.92;
+        width: parent.width * self.share;
+        x: max(0px, parent.width - 10px - self.width);
+        height: root.heat == 3 ? 3px : 4px;
+        y: parent.height - self.height;
+        background: root.mark;
+    }
+    Text {
+        width: parent.width - 20px;
+        x: 10px;
+        height: parent.height - 3px;
+        text: root.text;
+        color: root.current ? Signal.selection-ink : root.hint == "" ? root.ink : Signal.ink2;
+        font-size: Size.cell-font;
+        font-weight: root.current || root.heat >= 3 ? Tokens.weight-strong : Tokens.weight-normal;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    if root.hint != "": Rectangle {
+        TouchArea { clicked => { root.clicked(); } }
+        Tooltip { TipBox { text: root.hint; } }
+    }
+}
+
+export component Row inherits Rectangle {
+    in property <ProcRow> item;
+    in property <int> index;
+    in property <bool> current;
+    in property <bool> ringed;
+    in property <ProcColumns> columns;
+    property <color> ink: root.current ? Signal.selection-ink : root.item.member ? Signal.ink2 : Signal.ink;
+    callback focus-list();
+    height: Size.row;
+    function choose() {
+        root.focus-list();
+        ProcData.row-clicked(root.index);
+    }
+
+    accessible-role: list-item;
+    accessible-id: root.item.id;
+    accessible-label: root.item.label;
+    accessible-description: root.item.description;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.current;
+    accessible-expandable: root.item.group;
+    accessible-expanded: root.item.expanded;
+    accessible-action-default => { root.choose(); }
+    accessible-action-expand => { ProcData.row-toggled(root.index); }
+
+    background: root.current ? Signal.selection : area.has-hover ? Signal.quiet : transparent;
+    area := TouchArea {
+        clicked => { root.choose(); }
+        double-clicked => { ProcData.row-double-clicked(root.index); }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                root.focus-list();
+                ProcData.row-menu(root.index, self.absolute-position.x + self.mouse-x,
+                    self.absolute-position.y + self.mouse-y);
+            }
+        }
+        // the whole name, where the column cuts it
+        if name.preferred-width > name.width: Tooltip { TipBox { text: root.item.name; } }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        Rectangle { width: root.item.member ? 28px : 0px; }
+        Rectangle {
+            width: Tokens.icon-small;
+            if root.item.group: Rectangle {
+                Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    source: root.item.expanded ? Icons.chevron-down : Icons.chevron-right;
+                    size: Tokens.icon-small;
+                    tint: root.ink;
+                }
+                TouchArea { clicked => { root.focus-list(); ProcData.row-toggled(root.index); } }
+            }
+        }
+        Rectangle { width: 7px; }
+        Rectangle {
+            width: Tokens.icon-small;
+            if root.item.has-icon: Image {
+                x: 0;
+                y: (parent.height - self.height) / 2;
+                width: Tokens.icon-small;
+                height: Tokens.icon-small;
+                source: root.item.icon;
+                accessible-role: none;
+            }
+            if !root.item.has-icon: Icon {
+                x: 0;
+                y: (parent.height - self.height) / 2;
+                source: Icons.app-generic;
+                size: Tokens.icon-small;
+                tint: root.ink;
+            }
+        }
+        Rectangle { width: 6px; }
+        // the name is cut before the words after it
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: 0;
+            HorizontalLayout {
+                alignment: start;
+                spacing: Tokens.space-1;
+                name := Text {
+                    text: root.item.name;
+                    color: root.ink;
+                    font-size: Size.cell-font;
+                    font-weight: root.current ? Tokens.weight-strong : Tokens.weight-normal;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    min-width: 0;
+                    accessible-role: none;
+                }
+                if root.item.hung: Text {
+                    text: "· Not responding";
+                    color: root.current && Tokens.high-contrast ? Signal.selection-ink : Signal.warning;
+                    font-size: Size.cell-font;
+                    font-weight: Tokens.weight-strong;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+        if root.columns.pid > 0px: Cell { width: root.columns.pid; text: root.item.pid; current: root.current; clicked => { root.choose(); } }
+        Cell { width: root.columns.cpu; text: root.item.cpu; hint: root.item.cpu-hint; heat: root.item.cpu-heat; current: root.current; mark: Signal.cpu; soft: Signal.cpu-6; strong: Signal.cpu-10; clicked => { root.choose(); } }
+        Cell { width: root.columns.memory; text: root.item.memory; hint: root.item.memory-hint; heat: root.item.memory-heat; current: root.current; mark: Signal.memory; soft: Signal.memory-6; strong: Signal.memory-10; clicked => { root.choose(); } }
+        if root.columns.io > 0px: Cell { width: root.columns.io; text: root.item.io; hint: root.item.io-hint; heat: root.item.io-heat; current: root.current; mark: Signal.disk; soft: Signal.disk-6; strong: Signal.disk-10; clicked => { root.choose(); } }
+        Cell { width: root.columns.gpu; text: root.item.gpu; hint: root.item.gpu-hint; heat: root.item.gpu-heat; current: root.current; mark: Signal.gpu; soft: Signal.gpu-6; strong: Signal.gpu-10; clicked => { root.choose(); } }
+    }
+    if root.current: Rectangle {
+        x: 0;
+        width: 3px;
+        background: Tokens.high-contrast ? Signal.selection-ink : Signal.accent;
+    }
+    // inside the row, so that focus differs from selection
+    if root.ringed: Rectangle {
+        border-width: Tokens.stroke;
+        border-color: Tokens.high-contrast ? Signal.selection-ink : Signal.accent;
+    }
+}

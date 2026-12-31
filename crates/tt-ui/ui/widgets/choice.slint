@@ -1,0 +1,161 @@
+import { Tokens, Tool } from "../tokens.slint";
+import { Focusable, Pressable, FocusRing, Icon, SelectionBar } from "base.slint";
+import { Icons } from "../icons.slint";
+
+/// `id` becomes the item's accessible-id; `note` is a sample shown after the text.
+export struct ChoiceItem { text: string, id: string, note: string }
+
+/// One tab stop; arrows move the choice. The owner of `selected` applies `selection-requested`.
+export component RadioGroup inherits Focusable {
+    in property <[ChoiceItem]> items;
+    in property <int> selected;
+    in property <string> label;
+    in property <Tool> tool;
+    callback selection-requested(int);
+
+    function step(delta: int) {
+        if (self.items.length > 0) {
+            self.selection-requested(mod(self.selected + delta + self.items.length, self.items.length));
+        }
+    }
+
+    accessible-role: radio-group;
+    accessible-label: self.label;
+    accessible-enabled: self.enabled;
+
+    key-pressed(event) => {
+        if (event.text == Key.DownArrow || event.text == Key.RightArrow) { self.step(1); return accept; }
+        if (event.text == Key.UpArrow || event.text == Key.LeftArrow) { self.step(-1); return accept; }
+        if (event.text == " " && self.selected < 0) { self.selection-requested(0); return accept; }
+        reject
+    }
+
+    VerticalLayout {
+        for item[index] in root.items: row := Rectangle {
+            property <bool> on: index == root.selected;
+            height: Tokens.row-height;
+
+            accessible-role: radio-button;
+            accessible-id: item.id;
+            accessible-label: item.text;
+            accessible-enabled: root.enabled;
+            accessible-checkable: true;
+            accessible-checked: self.on;
+            accessible-action-default => { if (root.enabled) { root.selection-requested(index); } }
+
+            touch := TouchArea {
+                enabled: root.enabled;
+                clicked => { root.selection-requested(index); }
+            }
+            // choices are settings rows: a hairline between them, the entry inside
+            if index > 0: Rectangle {
+                y: 0;
+                height: Tokens.hairline;
+                background: Tokens.line;
+            }
+            entry := Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: Tokens.list-row-height;
+                border-radius: Tokens.radius-item;
+                background: row.on && root.enabled ? Tokens.tool(root.tool).tint : touch.has-hover && root.enabled ? Tokens.hover : transparent;
+            }
+            if self.on && root.enabled: SelectionBar {
+                y: entry.y;
+                height: entry.height;
+                tool: root.tool;
+            }
+            HorizontalLayout {
+                padding-left: Tokens.space-2;
+                padding-right: Tokens.space-2;
+                spacing: Tokens.space-3;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: Tokens.radio-size;
+                        height: Tokens.radio-size;
+                        border-radius: self.width / 2;
+                        border-width: row.on ? Tokens.space-1 + Tokens.hairline : Tokens.stroke;
+                        border-color: !root.enabled ? Tokens.disabled
+                            : row.on ? Tokens.tool(root.tool).mid : Tokens.control-border;
+                        background: row.on ? Tokens.tool(root.tool).on-mid : Tokens.raised;
+                    }
+                }
+                Text {
+                    text: item.text;
+                    color: root.enabled ? Tokens.text : Tokens.disabled;
+                    font-weight: row.on && root.enabled ? Tokens.weight-strong : Tokens.weight-normal;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+                if item.note != "": Text {
+                    text: item.note;
+                    color: !root.enabled ? Tokens.disabled : Tokens.text2;
+                    font-family: Tokens.mono-font;
+                    font-size: Tokens.font-small;
+                    vertical-alignment: center;
+                }
+            }
+            if root.ring && (self.on || (root.selected < 0 && index == 0)): FocusRing {
+                y: entry.y;
+                height: entry.height;
+                tool: root.tool;
+                radius: Tokens.radius-item;
+                inset: true;
+            }
+        }
+    }
+}
+
+export component Checkbox inherits Pressable {
+    in property <string> text;
+    in property <string> label: self.text;
+    in property <bool> checked;
+    in property <Tool> tool;
+    callback toggled(bool);
+
+    min-width: row.preferred-width;
+    preferred-width: self.min-width;
+    height: Tokens.control-height;
+    horizontal-stretch: 0;
+
+    accessible-role: checkbox;
+    accessible-label: self.label;
+    accessible-enabled: self.enabled;
+    accessible-checkable: true;
+    accessible-checked: self.checked;
+    accessible-action-default => { if (self.enabled) { self.toggled(!self.checked); } }
+    activated => { self.toggled(!self.checked); }
+
+    row := HorizontalLayout {
+        spacing: Tokens.space-2;
+        VerticalLayout {
+            alignment: center;
+            box := Rectangle {
+                width: Tokens.check-size;
+                height: Tokens.check-size;
+                border-radius: Tokens.radius-small;
+                border-width: Tokens.hairline;
+                border-color: !root.enabled ? Tokens.disabled
+                    : root.checked ? Tokens.tool(root.tool).mid : Tokens.control-border;
+                background: !root.checked ? Tokens.raised
+                    : root.enabled ? Tokens.tool(root.tool).mid : Tokens.off;
+                if root.checked: Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    size: Tokens.icon-small;
+                    source: Icons.checkmark;
+                    tint: root.enabled ? Tokens.tool(root.tool).on-mid : Tokens.disabled;
+                }
+                if root.ring: FocusRing { tool: root.tool; radius: box.border-radius; }
+            }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: root.enabled ? Tokens.text : Tokens.disabled;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}

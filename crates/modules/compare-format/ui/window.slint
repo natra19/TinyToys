@@ -1,0 +1,128 @@
+// The Compare & Format window: tabs, the window's keys and the two pages.
+import { Tokens, Tool, Icons, TabStrip, Toast, FocusTipLayer } from "@tt-ui/widgets.slint";
+import { Command } from "commands.slint";
+import { FormatPage } from "format.slint";
+import { ComparePage } from "compare.slint";
+import { CompareData } from "compare-data.slint";
+import { OptionsMenu } from "options-menu.slint";
+
+export component CompareWindow inherits Window {
+    // 0 Format, 1 Compare
+    in property <int> tab;
+    in property <string> toast;
+    in property <int> toast-serial;
+    callback tab-requested(int);
+    callback command(Command) -> bool;
+    callback toast-expired();
+
+    // Keys reach the window only while something in it has the keyboard: take it before the
+    // focused element goes away.
+    public function hold-keyboard() { keys.focus(); }
+    // arrows on the tab strip keep the keyboard there
+    out property <bool> tabs-focused: tabs.has-focus;
+
+    function ask(command: Command) -> EventResult {
+        return root.command(command) ? EventResult.accept : EventResult.reject;
+    }
+
+    title: "Compare & Format";
+    min-width: 720px;
+    min-height: 480px;
+    preferred-width: 1000px;
+    preferred-height: 680px;
+    background: Tokens.surface;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    keys := FocusScope {
+        accessible-role: groupbox;
+        accessible-label: "Compare & Format";
+        accessible-id: "cf-window";
+        // holds the keyboard, but is not somewhere to Tab to
+        focus-on-tab-navigation: false;
+
+        capture-key-pressed(e) => {
+            // the first two steps of Esc: the rest belongs to what has the keyboard
+            if (e.text == Key.Escape) { return root.ask(Command.cancel); }
+            if (e.text == Key.F4 && !e.modifiers.control && !e.modifiers.alt) { return root.ask(Command.go-to-error); }
+            if (e.text == Key.F8) {
+                return root.ask(e.modifiers.shift ? Command.previous-change : Command.next-change);
+            }
+            if (!e.modifiers.control || e.modifiers.alt) { return reject; }
+            if (e.text == Key.Tab || e.text == Key.Backtab) { return root.ask(Command.other-tab); }
+            if (e.text == Key.Return) {
+                return root.ask(e.modifiers.shift ? Command.copy-result : Command.compare);
+            }
+            if (e.modifiers.shift) {
+                if (e.text == "v" || e.text == "V") { return root.ask(Command.paste); }
+                if (e.text == "c" || e.text == "C") { return root.ask(Command.copy-path); }
+                return reject;
+            }
+            if (e.text == "w" || e.text == "W") { return root.ask(Command.close); }
+            if (e.text == "o" || e.text == "O") { return root.ask(Command.open); }
+            if (e.text == "s" || e.text == "S") { return root.ask(Command.save); }
+            if (e.text == "f" || e.text == "F") { return root.ask(Command.search); }
+            reject
+        }
+        // what the focused element did not use
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { return root.ask(Command.escape); }
+            if (e.modifiers.control && !e.modifiers.shift && (e.text == "c" || e.text == "C")) {
+                return root.ask(Command.copy-value);
+            }
+            reject
+        }
+
+        VerticalLayout {
+            // not sized by its content, so that the pages may look at the window's width
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            Rectangle {
+                height: Tokens.list-row-tall;
+                background: Tokens.bg;
+                HorizontalLayout {
+                    x: Tokens.space-3;
+                    width: parent.width - 2 * Tokens.space-3;
+                    alignment: start;
+                    VerticalLayout {
+                        alignment: center;
+                        tabs := TabStrip {
+                            label: "Compare & Format tabs";
+                            tool: Tool.compare;
+                            items: [{ text: "Format", id: "cf-tab-format" }, { text: "Compare", id: "cf-tab-compare" }];
+                            icons: [Icons.braces, Icons.branch-compare];
+                            tips: ["Format (Ctrl+Tab switches tabs)", "Compare (Ctrl+Tab switches tabs)"];
+                            current: root.tab;
+                            selection-requested(i) => { root.tab-requested(i); }
+                        }
+                    }
+                }
+            }
+            // only the shown tab exists, for Tab and for UI Automation
+            if root.tab == 0: FormatPage {
+                vertical-stretch: 1;
+            }
+            if root.tab == 1: ComparePage {
+                vertical-stretch: 1;
+            }
+        }
+        Toast {
+            x: parent.width - self.width - Tokens.space-3;
+            // clear of the footer
+            y: parent.height - self.height - Tokens.list-row-tall - Tokens.space-2;
+            width: min(self.preferred-width, parent.width - 2 * Tokens.space-3);
+            text: root.toast;
+            serial: root.toast-serial;
+            tool: Tool.compare;
+            expired => { root.toast-expired(); }
+        }
+    }
+    // outside `keys`: the menu takes every key, so that Esc closes it before anything else
+    if root.tab == 1 && CompareData.menu-open: OptionsMenu {
+        width: root.width;
+        height: root.height;
+    }
+    FocusTipLayer { width: root.width; height: root.height; }
+}

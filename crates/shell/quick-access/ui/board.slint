@@ -1,0 +1,296 @@
+// The board of tiles and the folder that opens over it, all placed by Rust.
+import { Tokens, Icons, Badge, ScrollArea } from "@tt-ui/widgets.slint";
+import { GlassSelection } from "@tt-ui/widgets/glass.slint";
+import { Qa, TileData, Place, Hue } from "data.slint";
+import { GlassButton } from "look.slint";
+
+/// 0 before the popup opens, 1 once risen; later rows start a little later.
+component Rise {
+    in property <int> order;
+    out property <float> at: Qa.opened ? 1 : 0;
+    animate at {
+        duration: Qa.motion ? Tokens.rise : 0ms;
+        delay: Qa.motion ? min(self.order, 3) * Tokens.rise-step : 0ms;
+        easing: ease-out;
+    }
+}
+
+component Mini inherits Image {
+    in property <bool> ink;
+    width: 18px;
+    height: 18px;
+    colorize: self.ink ? Tokens.glass-ink : transparent;
+    accessible-role: none;
+}
+
+component TileView inherits Rectangle {
+    in property <TileData> data;
+    in property <int> index;
+    in property <Place> place;
+    /// Where the tile's surroundings start on the popup, to snap the icon to whole pixels.
+    in property <length> origin-x;
+    in property <length> origin-y;
+    rise := Rise { order: root.data.order; }
+    property <bool> pulsing: self.data.id != "" && Qa.pulse-id == self.data.id;
+    property <length> icon-side: Qa.tile-icon;
+    // Snap icon coordinates to whole physical pixels so Slint blits the bitmap 1:1.
+    property <length> icon-x: round(((self.origin-x + self.x + (self.width - self.icon-side) / 2) / 1px) * Qa.scale) / Qa.scale * 1px
+        - self.origin-x - self.x;
+    property <length> icon-y: round(((self.origin-y + self.y + Qa.tile-icon-y) / 1px) * Qa.scale) / Qa.scale * 1px
+        - self.origin-y - self.y;
+
+    x: self.data.x;
+    y: self.data.y;
+    width: self.data.w;
+    height: self.data.h;
+
+    Rectangle {
+        y: (1 - rise.at) * Tokens.space-2;
+        width: parent.width;
+        height: parent.height;
+        opacity: rise.at * (root.data.lifted ? 0.38 : 1);
+
+        accessible-role: list-item;
+        accessible-label: root.data.accessible;
+        accessible-id: root.data.id;
+        accessible-item-selectable: true;
+        accessible-item-selected: root.data.selected;
+        accessible-action-default => { Qa.clicked(root.place, root.index, false); }
+
+        Rectangle {
+            x: 2px;
+            width: parent.width - 4px;
+            border-radius: 12px;
+            background: touch.has-hover && !root.data.selected && !Qa.drag.active ? Tokens.glass-hover : transparent;
+            border-width: Tokens.high-contrast && touch.has-hover && !root.data.selected ? 1px : 0px;
+            border-color: Tokens.glass-ink;
+            animate background { duration: Qa.motion ? 80ms : 0ms; }
+        }
+        if root.data.folder: Rectangle {
+            x: root.icon-x - 4px;
+            y: root.icon-y - 4px;
+            width: 48px;
+            height: 48px;
+            border-radius: 11px;
+            background: root.data.hue == Hue.neutral ? Tokens.glass-control-hover
+                : Qa.colors(root.data.hue).mid.with-alpha(0.23);
+            border-width: 1px;
+            border-color: Tokens.glass-line;
+            if root.data.minis > 0: Mini { x: 4px; y: 4px; source: root.data.mini-a; ink: root.data.ink-a; }
+            if root.data.minis > 1: Mini { x: 26px; y: 4px; source: root.data.mini-b; ink: root.data.ink-b; }
+            if root.data.minis > 2: Mini { x: 4px; y: 26px; source: root.data.mini-c; ink: root.data.ink-c; }
+            if root.data.minis > 3: Mini { x: 26px; y: 26px; source: root.data.mini-d; ink: root.data.ink-d; }
+        }
+        if !root.data.folder && !root.data.colorize: Image {
+            x: root.icon-x - Qa.shadow-pad;
+            y: root.icon-y - Qa.shadow-pad;
+            width: root.icon-side + 2 * Qa.shadow-pad;
+            height: self.width;
+            source: root.data.shadow;
+            visible: !Tokens.high-contrast;
+            accessible-role: none;
+        }
+        if !root.data.folder: Image {
+            property <length> side: (root.data.colorize ? 28px : root.icon-side) + (root.pulsing ? 4px : 0px);
+            animate side { duration: Qa.motion ? Tokens.pulse : 0ms; }
+            x: root.icon-x + (root.icon-side - self.side) / 2;
+            y: root.icon-y + (root.icon-side - self.side) / 2;
+            width: self.side;
+            height: self.side;
+            source: root.data.icon;
+            colorize: !root.data.colorize ? transparent
+                : root.data.selected ? Tokens.glass-selected-ink : Tokens.glass-ink;
+            opacity: root.data.dim ? 0.5 : 1;
+            accessible-role: none;
+        }
+        if root.data.running: Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: Qa.tile-dash-y + (root.data.folder ? 3px : 0px);
+            width: 14px;
+            height: 3px;
+            border-radius: 1.5px;
+            background: root.data.selected && Tokens.high-contrast ? Tokens.glass-selected-ink : Tokens.glass-accent;
+        }
+        Text {
+            x: 2px;
+            y: Qa.tile-text-y;
+            width: parent.width - 4px;
+            height: min(38px, parent.height - self.y);
+            text: root.data.name;
+            color: root.data.selected ? Tokens.glass-selected-ink : Tokens.glass-ink;
+            opacity: root.data.dim ? 0.6 : 1;
+            font-family: "Segoe UI";
+            font-size: 13.5px;
+            wrap: word-wrap;
+            overflow: elide;
+            horizontal-alignment: center;
+            vertical-alignment: top;
+            accessible-role: none;
+        }
+        if root.data.badge != "": Badge {
+            x: parent.width - self.width - 4px;
+            y: 2px;
+            text: root.data.badge;
+            warning: root.data.warn;
+        }
+        touch := TouchArea {
+            property <bool> ctrl;
+            property <bool> far;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    self.ctrl = event.modifiers.control;
+                    if (event.button == PointerEventButton.left) { self.far = false; }
+                }
+                if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
+                    Qa.context(root.place, root.index,
+                        self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
+                if (self.far && (event.kind == PointerEventKind.cancel
+                        || (event.kind == PointerEventKind.up && event.button == PointerEventButton.left))) {
+                    Qa.drag-end(event.kind == PointerEventKind.cancel);
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    if (abs(self.mouse-x - self.pressed-x) > 6px || abs(self.mouse-y - self.pressed-y) > 6px) {
+                        self.far = true;
+                    }
+                    if (self.far) {
+                        Qa.drag-move(root.place, root.index,
+                            self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                    }
+                }
+            }
+            clicked => { if (!self.far) { Qa.clicked(root.place, root.index, self.ctrl); } }
+        }
+    }
+}
+
+export component Board inherits Rectangle {
+    height: Qa.board-height;
+
+    if Qa.mark-shown && !Qa.folder.shown: GlassSelection {
+        x: Qa.mark-x + 2px;
+        y: Qa.mark-y;
+        width: Qa.mark-w - 4px;
+        height: Qa.mark-h;
+        animate x, y, width, height { duration: Qa.motion ? Tokens.move : 0ms; easing: ease-out; }
+    }
+    for tile[index] in Qa.tiles: TileView {
+        data: tile;
+        index: index;
+        place: Place.board;
+        origin-x: Qa.board-x;
+        origin-y: Qa.board-y + Qa.scroll;
+    }
+}
+
+/// The open folder: an opaque panel over the board. It stays, unseen, while one of its
+/// members is dragged away, so that the drag is not lost with it.
+export component FolderPanel inherits Rectangle {
+    x: Qa.folder.x;
+    y: Qa.folder.y;
+    width: Qa.folder.w;
+    height: Qa.folder.h;
+    opacity: Qa.folder.shown ? 1 : 0;
+    background: Tokens.high-contrast ? Tokens.surface : Tokens.glass ? Tokens.surface : Tokens.glass-panel;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Tokens.glass-line;
+    drop-shadow-blur: Tokens.high-contrast ? 0px : 24px;
+    drop-shadow-color: #00000050;
+    accessible-role: groupbox;
+    accessible-label: Qa.folder.name + ", group, " + Qa.folder.count + " apps";
+    accessible-id: "qa-folder";
+
+    // nothing under the panel is pointed at through it
+    TouchArea { scroll-event(event) => { accept } }
+
+    head := Rectangle {
+        x: 12px;
+        y: 12px;
+        width: parent.width - 24px;
+        height: 34px;
+        border-radius: 7px;
+        background: Qa.folder.hue == Hue.neutral ? Tokens.glass-control-hover
+            : Qa.colors(Qa.folder.hue).mid.with-alpha(0.23);
+        Rectangle {
+            x: 9px;
+            y: 8px;
+            width: 5px;
+            height: 18px;
+            border-radius: 2px;
+            background: Qa.folder.hue == Hue.neutral ? Tokens.glass-ink2 : Qa.colors(Qa.folder.hue).mid;
+        }
+        title := Text {
+            x: 24px;
+            width: min(self.preferred-width, parent.width - 130px);
+            height: parent.height;
+            text: Qa.folder.name;
+            color: Tokens.glass-ink;
+            font-size: 15px;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: button;
+            accessible-label: "Rename " + Qa.folder.name;
+            accessible-id: "qa-group-name-" + Qa.folder.group;
+            accessible-action-default => { Qa.folder-rename(); }
+            TouchArea { clicked => { Qa.folder-rename(); } }
+        }
+        Text {
+            x: title.x + title.width + 8px;
+            height: parent.height;
+            text: Qa.folder.count;
+            color: Tokens.glass-ink2;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+        GlassButton {
+            x: parent.width - 70px;
+            y: 1px;
+            height: 32px;
+            width: 32px;
+            icon: Icons.add;
+            label: "Add to " + Qa.folder.name;
+            id: "qa-folder-add";
+            clicked => { Qa.folder-add(); }
+        }
+        GlassButton {
+            x: parent.width - 36px;
+            y: 1px;
+            height: 32px;
+            width: 32px;
+            icon: Icons.more-horizontal;
+            label: "Group options for " + Qa.folder.name;
+            id: "qa-folder-more";
+            clicked => { Qa.folder-menu(); }
+        }
+    }
+    ScrollArea {
+        x: 12px;
+        y: 54px;
+        width: parent.width - 24px;
+        height: parent.height - self.y - 12px;
+        follow-focus: false;
+        drag-scroll: false;
+        content-y <=> Qa.folder-scroll;
+        bar: false;
+        Rectangle {
+            height: Qa.folder.content;
+            if Qa.mark-shown && Qa.folder.shown: GlassSelection {
+                x: Qa.mark-x + 2px;
+                y: Qa.mark-y;
+                width: Qa.mark-w - 4px;
+                height: Qa.mark-h;
+            }
+            for tile[index] in Qa.members: TileView {
+                data: tile;
+                index: index;
+                place: Place.folder;
+                origin-x: root.x + 12px;
+                origin-y: root.y + 54px + Qa.folder-scroll;
+            }
+        }
+    }
+}

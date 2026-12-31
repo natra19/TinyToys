@@ -1,0 +1,146 @@
+import { Tokens, Tool, SettingGroup, SettingRow, Switch, Button, Dialog, InlineMessage, Severity, RowList, ToolHeader, Icons } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { PageBody } from "../components/page.slint";
+import { ToolArt } from "../art.slint";
+import { ShortcutLine } from "../components/shortcut-line.slint";
+
+// Rust owns every value; the UI only displays it and sends intent.
+export global QuickAccessState {
+    in property <bool> enabled;
+    in property <bool> show-tools;
+    in property <bool> recent;
+    // why the layout could not be restored, or empty
+    in property <string> error;
+
+    callback set-enabled(bool);
+    callback set-show-tools(bool);
+    callback set-recent(bool);
+    callback import-start();
+    callback restore-layout();
+}
+
+export component QuickAccessPage inherits Rectangle {
+    in property <bool> narrow;
+    property <bool> confirming;
+
+    PageBody {
+        ToolHeader {
+            title: "Quick Access";
+            description: "Open your apps, files and folders from one popup.";
+            icon: Icons.apps-list;
+            tool: Tool.app;
+            on: QuickAccessState.enabled;
+            status: QuickAccessState.enabled
+                ? "Press the shortcut or use the tray menu to open it."
+                : "The shortcut is released.";
+            show-art: !root.narrow;
+            switch-id: "quick-access-enabled";
+            toggled(value) => { QuickAccessState.set-enabled(value); }
+            ToolArt { hue: Tool.app; on: QuickAccessState.enabled; scale: 2 / 3; }
+        }
+        SettingGroup {
+            title: "Popup";
+            RowList {
+                SettingRow {
+                    title: "Open Quick Access";
+                    description: "Press again to close it.";
+                    enabled: QuickAccessState.enabled;
+                    ShortcutLine {
+                        data: AppState.shell-rows[0];
+                        tool: Tool.app;
+                        enabled: QuickAccessState.enabled;
+                    }
+                }
+                SettingRow {
+                    title: "Show TinyToys tools";
+                    description: "A small column of tools at the side of the popup.";
+                    enabled: QuickAccessState.enabled;
+                    VerticalLayout {
+                        alignment: center;
+                        Switch {
+                            label: "Show TinyToys tools";
+                            checked: QuickAccessState.show-tools;
+                            enabled: QuickAccessState.enabled;
+                            accessible-id: "quick-access-show-tools";
+                            toggled(value) => { QuickAccessState.set-show-tools(value); }
+                        }
+                    }
+                }
+                SettingRow {
+                    title: "Recent";
+                    description: "Shows open apps and apps opened from Quick Access. Only app ids and times are saved; turning it off deletes them.";
+                    enabled: QuickAccessState.enabled;
+                    VerticalLayout {
+                        alignment: center;
+                        Switch {
+                            label: "Recent";
+                            checked: QuickAccessState.recent;
+                            enabled: QuickAccessState.enabled;
+                            accessible-id: "quick-access-recent";
+                            toggled(value) => { QuickAccessState.set-recent(value); }
+                        }
+                    }
+                }
+                SettingRow {
+                    title: "Apps pinned in Start";
+                    description: "Adds the ones that are not in Quick Access yet.";
+                    enabled: QuickAccessState.enabled;
+                    VerticalLayout {
+                        alignment: center;
+                        Button {
+                            text: "Import from Start";
+                            enabled: QuickAccessState.enabled;
+                            accessible-id: "quick-access-import";
+                            clicked => {
+                                AppState.cancel-recording();
+                                QuickAccessState.import-start();
+                            }
+                        }
+                    }
+                }
+                SettingRow {
+                    title: "Default layout";
+                    description: "Only the apps pinned in your Start menu.";
+                    VerticalLayout {
+                        alignment: center;
+                        restore := Button {
+                            text: "Restore default layout";
+                            accessible-id: "quick-access-restore";
+                            clicked => {
+                                AppState.cancel-recording();
+                                root.confirming = true;
+                            }
+                        }
+                    }
+                }
+            }
+            if QuickAccessState.error != "": InlineMessage {
+                text: QuickAccessState.error;
+                severity: Severity.error;
+            }
+        }
+    }
+    // over the whole window, the sidebar too
+    if root.confirming: Dialog {
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: root.width + root.absolute-position.x;
+        height: root.height + root.absolute-position.y;
+        title: "Restore default layout";
+        body: "Replace your groups with the apps pinned in Start? Your groups are removed.";
+        primary-text: "Restore";
+        title-id: "quick-access-restore-title";
+        body-id: "quick-access-restore-body";
+        cancel-id: "quick-access-restore-cancel";
+        primary-id: "quick-access-restore-confirm";
+        primary => {
+            root.confirming = false;
+            restore.focus();
+            QuickAccessState.restore-layout();
+        }
+        cancelled => {
+            root.confirming = false;
+            restore.focus();
+        }
+    }
+}

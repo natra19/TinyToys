@@ -1,0 +1,321 @@
+// The paste popup: Current and History, whose items expand in place. Rust owns the state.
+import { Tokens, Tool, Icon, Icons, Button, ScrollArea } from "@tt-ui/widgets.slint";
+import { OptionRow, PopupRow, KeyHint, Hints, RowIcon } from "rows.slint";
+import { Header, Divider, PopupView } from "header.slint";
+
+export { Tokens } from "@tt-ui/widgets.slint";
+export { PopupRow, KeyHint, RowIcon, PopupView }
+
+export component PasteWindow inherits Window {
+    in property <PopupView> view;
+    in property <string> context;
+    in property <string> collected;
+    in property <bool> has-filter;
+    in-out property <string> filter;
+    in property <[PopupRow]> rows;
+    in property <int> selected;
+    // History: the row of the expanded item (-1: none) and the rows below it
+    in property <int> expanded-row: -1;
+    in property <int> child-rows;
+    in property <string> message;
+    in property <string> message-sub;
+    in property <bool> message-button;
+    in property <string> note;
+    in property <bool> has-preview;
+    in property <string> preview;
+    in property <bool> has-preview-image;
+    in property <image> preview-image;
+    in property <string> warning;
+    in property <[KeyHint]> hints;
+
+    // true: the key is used up
+    callback key(string, bool, bool, int, int) -> bool;
+    callback filter-edited(string);
+    callback row-clicked(int);
+    callback chevron-clicked(int);
+    callback tab-clicked(PopupView);
+    callback clear-clicked();
+    callback settings-clicked();
+
+    public function grab-focus() {
+        if (root.view == PopupView.history && root.has-filter) { field.focus-input(); } else { scope.focus(); }
+    }
+
+    // items are tall, everything else is short
+    property <length> item-height: root.view == PopupView.history ? Tokens.list-row-tall : Tokens.list-row-height;
+    pure function children-before(row: int) -> int {
+        return root.expanded-row < 0 ? 0 : clamp(row - root.expanded-row - 1, 0, root.child-rows);
+    }
+    pure function row-top(row: int) -> length {
+        return (row - self.children-before(row)) * root.item-height
+            + self.children-before(row) * Tokens.list-row-height;
+    }
+    // scrolls as little as needed to show the span; its top wins when it does not fit
+    function reveal(top: length, bottom: length) {
+        scroller.content-y = max(min(scroller.content-y, scroller.height - bottom - 4px), -top);
+    }
+    // rows that are not there cannot be scrolled to
+    function show-selected() {
+        // no empty space is left below a list that became shorter
+        scroller.content-y = max(scroller.content-y, min(0px, scroller.height - self.row-top(root.rows.length) - 4px));
+        if (root.selected < 0) { return; }
+        self.reveal(self.row-top(root.selected), self.row-top(root.selected + 1));
+    }
+    // as much of the expanded item's rows as fits, then the selected one
+    function show-expanded() {
+        if (root.expanded-row >= 0) {
+            self.reveal(self.row-top(root.expanded-row), self.row-top(root.expanded-row + root.child-rows + 1));
+        }
+        self.show-selected();
+    }
+    changed selected => { self.show-selected(); }
+    changed expanded-row => { self.show-expanded(); }
+    changed child-rows => { self.show-expanded(); }
+    changed view => { scroller.content-y = 0px; self.show-selected(); }
+
+    title: "TinyToys paste";
+    no-frame: true;
+    always-on-top: true;
+    width: 400px;
+    height: 440px;
+    background: Tokens.popup-surface;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    scope := FocusScope {
+        capture-key-pressed(event) => {
+            root.key(event.text, event.modifiers.control, event.modifiers.alt || event.modifiers.meta,
+                field.cursor, field.anchor) ? accept : reject
+        }
+        VerticalLayout {
+            padding: Tokens.hairline;
+            Header {
+                view: root.view;
+                tab-clicked(view) => { root.tab-clicked(view); }
+            }
+            // context line; History has it only while collecting
+            if root.view != PopupView.history || root.collected != "": HorizontalLayout {
+                height: 36px;
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: Tokens.space-2;
+                Text {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    text: root.context;
+                    color: Tokens.text2-on-popup;
+                    font-size: Tokens.font-small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-id: "popup-context";
+                }
+                if root.collected != "": Text {
+                    text: root.collected;
+                    color: Tokens.text2-on-popup;
+                    font-size: Tokens.font-small;
+                    vertical-alignment: center;
+                    accessible-id: "popup-collected";
+                }
+                if root.collected != "": VerticalLayout {
+                    alignment: center;
+                    Button {
+                        kind: quiet;
+                        tool: Tool.copy;
+                        text: "Clear";
+                        label: "Clear collection (Ctrl+Backspace)";
+                        accessible-id: "popup-clear";
+                        clicked => { root.clear-clicked(); }
+                    }
+                }
+            }
+            field := Rectangle {
+                property <bool> shown: root.view == PopupView.history && root.has-filter;
+                out property <int> cursor: input.cursor-position-byte-offset;
+                out property <int> anchor: input.anchor-position-byte-offset;
+                public function focus-input() { input.focus(); }
+                height: self.shown ? Tokens.control-height + Tokens.space-1 : 0px;
+                visible: self.shown;
+                Rectangle {
+                    x: Tokens.space-2;
+                    y: 0;
+                    width: parent.width - 2 * Tokens.space-2;
+                    height: Tokens.control-height;
+                    border-radius: Tokens.radius-control;
+                    border-width: input.has-focus ? Tokens.stroke : Tokens.hairline;
+                    border-color: input.has-focus ? Tokens.tool(Tool.copy).mid : Tokens.control-border;
+                    background: Tokens.raised;
+                    clip: true;
+                    if root.filter == "": Text {
+                        x: Tokens.space-2 + Tokens.stroke;
+                        text: "Filter history";
+                        color: Tokens.text2;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                    input := TextInput {
+                        x: Tokens.space-2 + Tokens.stroke;
+                        width: parent.width - 2 * self.x;
+                        text <=> root.filter;
+                        color: Tokens.text;
+                        single-line: true;
+                        vertical-alignment: center;
+                        selection-background-color: Tokens.tool(Tool.copy).tint2;
+                        selection-foreground-color: Tokens.text;
+                        accessible-role: text-input;
+                        accessible-id: "popup-filter";
+                        accessible-label: "Filter history";
+                        accessible-value: self.text;
+                        accessible-action-set-value(value) => {
+                            self.text = value;
+                            root.filter-edited(value);
+                        }
+                        edited => { root.filter-edited(self.text); }
+                    }
+                }
+            }
+            if root.note != "": HorizontalLayout {
+                height: 24px;
+                padding-left: 14px;
+                padding-right: 14px;
+                Text {
+                    text: root.note;
+                    color: Tokens.text2-on-popup;
+                    font-size: Tokens.font-small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-id: "popup-note";
+                }
+            }
+            // messages sit at the top of the list area
+            if root.message != "": VerticalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                padding-top: Tokens.space-2 + Tokens.stroke;
+                spacing: Tokens.space-1;
+                accessible-role: groupbox;
+                accessible-id: "popup-message";
+                accessible-label: root.message;
+                accessible-live-region: polite;
+                Text { text: root.message; color: Tokens.text; wrap: word-wrap; }
+                if root.message-sub != "": Text {
+                    text: root.message-sub;
+                    color: Tokens.text2-on-popup;
+                    font-size: Tokens.font-small;
+                    wrap: word-wrap;
+                }
+                if root.message-button: HorizontalLayout {
+                    alignment: start;
+                    padding-top: Tokens.space-1;
+                    Button {
+                        tool: Tool.copy;
+                        text: "Open settings";
+                        accessible-id: "popup-open-settings";
+                        clicked => { root.settings-clicked(); }
+                    }
+                }
+            }
+            if root.view == PopupView.history && root.rows.length > 0: Rectangle { height: 4px; }
+            scroller := ScrollArea {
+                accessible-role: list;
+                accessible-label: root.view == PopupView.history ? "Clipboard history" : "Paste format";
+                property <length> wanted: root.row-top(root.rows.length) + 4px;
+                // the list takes what it needs; in History it takes all
+                vertical-stretch: root.view == PopupView.history ? 1 : 0;
+                min-height: 0px;
+                preferred-height: self.wanted;
+                max-height: root.view == PopupView.history ? 10000px : self.wanted;
+                visible: root.rows.length > 0;
+                changed height => { root.show-expanded(); }
+                for row[index] in root.rows: HorizontalLayout {
+                    height: row.child ? Tokens.list-row-height : root.item-height;
+                    property <length> edge: Tokens.space-1 + Tokens.stroke;
+                    padding-left: row.child ? self.edge + Tokens.space-5 : self.edge;
+                    padding-right: self.edge;
+                    OptionRow {
+                        data: row;
+                        index: index;
+                        count: root.rows.length;
+                        selected: index == root.selected;
+                        clicked => { root.row-clicked(index); }
+                        chevron-clicked => { root.chevron-clicked(index); }
+                    }
+                }
+            }
+            if root.has-preview: Rectangle {
+                vertical-stretch: 1;
+                min-height: 68px;
+                background: Tokens.bg;
+                clip: true;
+                accessible-role: groupbox;
+                accessible-id: "popup-preview";
+                accessible-label: "Preview";
+                accessible-value: root.preview;
+                Divider { y: 0; width: parent.width; }
+                if root.has-preview-image: Image {
+                    x: 14px;
+                    y: Tokens.space-2;
+                    width: 128px;
+                    height: min(72px, parent.height - 2 * Tokens.space-2);
+                    source: root.preview-image;
+                    image-fit: contain;
+                    accessible-role: none;
+                }
+                if !root.has-preview-image: Text {
+                    // whole lines only, at most 6
+                    property <length> line: 17px;
+                    x: 14px;
+                    y: Tokens.space-2;
+                    width: parent.width - 28px;
+                    height: clamp(floor((parent.height - 2 * Tokens.space-2) / self.line), 1, 6) * self.line;
+                    text: root.preview;
+                    color: Tokens.text;
+                    font-family: Tokens.mono-font;
+                    font-size: Tokens.font-small;
+                    wrap: word-wrap;
+                    overflow: elide;
+                    vertical-alignment: top;
+                    accessible-role: none;
+                }
+            }
+            // keeps the footer at the bottom when nothing above fills the height
+            if !root.has-preview && (root.view != PopupView.history || root.rows.length == 0): Rectangle {
+                vertical-stretch: 1;
+            }
+            if root.warning != "": Rectangle {
+                height: warning-text.preferred-height + Tokens.space-3;
+                Divider { y: 0; width: parent.width; }
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    spacing: Tokens.space-2;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon { source: Icons.warning; tint: Tokens.warning; size: Tokens.icon-small; }
+                    }
+                    warning-text := Text {
+                        horizontal-stretch: 1;
+                        text: root.warning;
+                        color: Tokens.warning-on-popup;
+                        font-size: Tokens.font-small;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        accessible-id: "popup-warning";
+                    }
+                }
+            }
+            Divider { }
+            Hints {
+                height: Tokens.list-row-height;
+                accessible-role: groupbox;
+                accessible-id: "popup-hints";
+                accessible-label: "Keys";
+                hints: root.hints;
+            }
+        }
+    }
+    // no system frame, so the window draws its own edge
+    Rectangle {
+        border-width: Tokens.hairline;
+        border-color: Tokens.line;
+    }
+}

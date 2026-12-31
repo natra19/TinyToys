@@ -1,0 +1,380 @@
+// The Quick Access popup. Rust owns the state.
+import { Tokens, Icons, ScrollArea, FocusTipLayer, TextField } from "@tt-ui/widgets.slint";
+import { GlassRim, GlassRule, GlassSearch, GlassGround } from "@tt-ui/widgets/glass.slint";
+import { GlassButton } from "look.slint";
+import { Qa, Hue, Place, TileData, RowData, LetterData, MenuLine, MenuData, FolderData, DragData, NameData, RailData, CardData, WindowRow } from "data.slint";
+import { Board, FolderPanel } from "board.slint";
+import { AppList } from "list.slint";
+import { Menu, DragLayer } from "menu.slint";
+import { Card, Bars } from "parts.slint";
+import { Rail } from "rail.slint";
+import { Pk, PickRow, Picker } from "picker.slint";
+export { Tokens, Icons, Qa, Hue, Place, TileData, RowData, LetterData, MenuLine, MenuData }
+export { FolderData, DragData, NameData, RailData, CardData, WindowRow, Pk, PickRow }
+
+component ViewTab inherits Rectangle {
+    in property <string> text;
+    in property <string> id;
+    in property <int> index;
+    property <bool> current: Qa.view == self.index && !Qa.searching;
+    height: 34px;
+    border-radius: 8px;
+    background: touch.has-hover || (root.index == 0 && Qa.drag.on-pinned) ? Tokens.glass-control-hover : transparent;
+    border-width: (root.index == 0 && Qa.drag.on-pinned) || focus.has-focus ? 2px : 0px;
+    border-color: Tokens.glass-accent;
+    accessible-role: tab;
+    accessible-label: self.text;
+    accessible-id: self.id;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.current;
+    accessible-item-index: self.index;
+    accessible-item-count: 3;
+    accessible-action-default => { Qa.view-chosen(self.index); }
+    Text {
+        text: root.text;
+        color: root.current ? Tokens.glass-ink : Tokens.glass-ink2;
+        font-size: 14px;
+        font-weight: root.current ? 600 : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    if root.current: Rectangle {
+        x: 8px;
+        y: parent.height - 3px;
+        width: parent.width - 16px;
+        height: 3px;
+        border-radius: 1.5px;
+        background: Tokens.glass-accent;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") { Qa.view-chosen(root.index); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { clicked => { Qa.view-chosen(root.index); } }
+}
+
+export component QuickWindow inherits Window {
+    title: "Quick Access";
+    no-frame: true;
+    always-on-top: true;
+    width: Qa.width;
+    height: Qa.height;
+    background: Tokens.glass-back;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+    forward-focus: keys;
+
+    // from the window's edges to the search line
+    property <length> pad: 20px;
+    property <length> head: 77px;
+    property <length> views: 48px;
+    property <length> top: self.head + self.views;
+    property <length> rail-width: Qa.rail-shown ? 58px : 0px;
+    property <length> main: root.width - root.rail-width;
+
+    public function focus-filter() { filter.take-focus(); }
+    public function focus-board() { board-keys.focus(); }
+    public function set-filter(text: string) { filter.text = text; }
+
+    keys := FocusScope {
+        capture-key-pressed(event) => {
+            Qa.shortcut(event.text, event.modifiers.control, event.modifiers.alt, event.modifiers.shift)
+                ? accept : reject
+        }
+        key-pressed(event) => {
+            Qa.key(event.text, event.modifiers.control, event.modifiers.alt || event.modifiers.meta)
+                ? accept : reject
+        }
+
+        GlassGround { }
+
+        Rectangle {
+            accessible-role: groupbox;
+            accessible-label: "Quick Access";
+            accessible-id: "qa-window";
+        }
+
+        Rectangle {
+            visible: !Qa.card.shown && !Pk.shown;
+
+            filter := GlassSearch {
+                x: root.pad + 4px;
+                y: (root.head - self.height) / 2;
+                width: (clear.visible ? clear.x : add.x) - self.x - hint.width - 10px;
+                placeholder: "Search your apps";
+                id: "qa-filter";
+                edited(value) => { Qa.filter-edited(value); }
+                key(text, control) => { Qa.filter-key(text, control) }
+            }
+            GlassRule {
+                x: root.pad;
+                y: root.head - 1px;
+                width: root.main - 2 * root.pad;
+            }
+            hint := Text {
+                x: (clear.visible ? clear.x : add.x) - self.width - 10px;
+                y: 0;
+                // the narrow popup keeps the room for what is typed
+                width: Qa.hint == "" || Qa.hint == Qa.empty-title || root.main < 640px ? 0px
+                    : min(self.preferred-width, root.main / 3);
+                height: root.head;
+                text: Qa.hint;
+                color: Tokens.glass-ink2;
+                font-size: 12px;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-id: "qa-hint";
+                accessible-role: text;
+                accessible-label: Qa.hint;
+            }
+            clear := GlassButton {
+                visible: filter.text != "";
+                x: add.x - self.width - 10px;
+                y: (root.head - self.height) / 2;
+                icon: Icons.dismiss;
+                label: "Clear";
+                id: "qa-clear";
+                clicked => {
+                    filter.text = "";
+                    Qa.filter-edited("");
+                    filter.take-focus();
+                }
+            }
+            add := GlassButton {
+                x: gear.x - self.width - 10px;
+                y: (root.head - self.height) / 2;
+                icon: Icons.add;
+                text: "Add";
+                enabled: Qa.edit-blocked == "";
+                id: "qa-add";
+                clicked => { Qa.add-menu(); }
+            }
+            gear := GlassButton {
+                x: root.main - self.width - root.pad;
+                y: (root.head - self.height) / 2;
+                icon: Icons.settings;
+                label: "Open TinyToys";
+                id: "qa-open-settings";
+                clicked => { Qa.settings-clicked(); }
+            }
+
+            // the views, what just happened, and what the view offers
+            ViewTab { x: root.pad; y: root.head + 7px; width: 72px; text: "Pinned"; id: "qa-view-pinned"; index: 0; }
+            ViewTab { x: root.pad + 81px; y: root.head + 7px; width: 78px; text: "All apps"; id: "qa-view-all"; index: 1; }
+            ViewTab { x: root.pad + 168px; y: root.head + 7px; width: 72px; text: "Recent"; id: "qa-view-recent"; index: 2; }
+            HorizontalLayout {
+                x: root.pad + 250px;
+                y: root.head + 7px;
+                width: root.main - self.x - root.pad;
+                height: 34px;
+                alignment: end;
+                spacing: 8px;
+                // what a release would do stands out as a chip
+                if Qa.drag.active && Qa.status != "": Rectangle {
+                    width: chip.preferred-width + 24px;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Tokens.glass-line;
+                    background: Tokens.high-contrast ? Tokens.surface : Tokens.glass-panel;
+                    chip := Text {
+                        text: Qa.status;
+                        color: Tokens.glass-ink;
+                        font-size: 12px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        accessible-role: text;
+                        accessible-label: self.text;
+                        accessible-live-region: polite;
+                        accessible-id: "qa-drag-status";
+                    }
+                }
+                if !Qa.drag.active && Qa.status != "" && !Pk.shown: Text {
+                    horizontal-stretch: 1;
+                    text: Qa.status;
+                    color: Tokens.glass-ink2;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                    overflow: elide;
+                    accessible-role: text;
+                    accessible-label: self.text;
+                    accessible-live-region: polite;
+                    accessible-id: "qa-message";
+                }
+                if Qa.view == 1 && !Qa.searching && Qa.status == "": Text {
+                    text: Qa.count;
+                    color: Tokens.glass-ink2;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+                if Qa.view == 2 && !Qa.searching && Qa.recent-clear: GlassButton {
+                    text: "Clear";
+                    id: "qa-recent-clear";
+                    height: 34px;
+                    clicked => { Qa.recent-clear-clicked(); }
+                }
+                if Qa.view == 2 && !Qa.searching && Qa.recent-on: GlassButton {
+                    text: "Turn off";
+                    id: "qa-recent-toggle";
+                    height: 34px;
+                    clicked => { Qa.recent-turn-off(); }
+                }
+                if Qa.undo-shown && !Pk.shown: GlassButton {
+                    text: "Undo";
+                    id: "qa-undo";
+                    height: 34px;
+                    clicked => { Qa.undo(); }
+                }
+                if Qa.view == 0 && !Qa.searching: GlassButton {
+                    icon: Icons.more-horizontal;
+                    label: "More";
+                    id: "qa-more";
+                    height: 34px;
+                    enabled: Qa.edit-blocked == "";
+                    clicked => { Qa.more-menu(); }
+                }
+            }
+
+            board-keys := FocusScope {
+                x: 0;
+                y: root.top;
+                width: root.main;
+                height: root.height - root.top;
+                focus-on-click: false;
+                key-pressed(event) => {
+                    Qa.board-key(event.text, event.modifiers.control) ? accept : reject
+                }
+                if Qa.tiled: ScrollArea {
+                    x: Qa.board-x;
+                    y: Qa.board-y - root.top;
+                    width: parent.width - 2 * self.x;
+                    height: parent.height - self.y - 6px;
+                    follow-focus: false;
+                    drag-scroll: false;
+                    content-y <=> Qa.scroll;
+                    bar: false;
+                    Board {
+                        // the board behind an open folder is quieter
+                        opacity: Qa.folder.shown ? 0.45 : 1;
+                    }
+                }
+                if !Qa.tiled: AppList {
+                    x: root.pad;
+                    width: parent.width - 2 * self.x;
+                    height: parent.height - 6px;
+                }
+                if Qa.empty-title != "": Rectangle {
+                    x: root.pad;
+                    width: parent.width - 2 * root.pad;
+                    height: parent.height - 18px;
+                    accessible-role: groupbox;
+                    accessible-label: Qa.empty-title;
+                    accessible-live-region: polite;
+                    VerticalLayout {
+                        spacing: 8px;
+                        alignment: center;
+                        Text {
+                            text: Qa.empty-title;
+                            color: Tokens.glass-ink;
+                            font-size: 20px;
+                            font-weight: 600;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        if Qa.empty-body != "": Text {
+                            text: Qa.empty-body;
+                            color: Tokens.glass-ink;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        if Qa.empty-action != "": HorizontalLayout {
+                            alignment: center;
+                            padding-top: 12px;
+                            GlassButton {
+                                text: Qa.empty-action;
+                                primary: true;
+                                id: "qa-empty-action";
+                                clicked => { Qa.empty-clicked(); }
+                            }
+                        }
+                        if Qa.empty-invite: HorizontalLayout {
+                            alignment: center;
+                            spacing: 10px;
+                            padding-top: 12px;
+                            GlassButton {
+                                text: "Add apps";
+                                icon: Icons.add;
+                                primary: true;
+                                id: "qa-invite-add";
+                                clicked => { Qa.invite-clicked(); }
+                            }
+                            GlassButton {
+                                text: "Import from Start";
+                                id: "qa-invite-import";
+                                clicked => { Qa.import-clicked(); }
+                            }
+                        }
+                    }
+                }
+            }
+            // a click beside the open folder closes it
+            if Qa.folder.shown: TouchArea {
+                y: root.top;
+                width: root.main;
+                height: root.height - root.top;
+                clicked => { Qa.folder-close(); }
+            }
+            if Qa.folder.there: FolderPanel { }
+            if Qa.rail-shown: Rail {
+                // anchored right: it widens over the board and nothing under it moves
+                x: root.width - self.width;
+                height: root.height;
+                enabled: !Qa.drag.active && !Qa.menu.shown && !Qa.name.shown;
+            }
+            if Qa.name.shown: TextField {
+                x: Qa.name.x;
+                y: Qa.name.y;
+                width: Qa.name.w;
+                label: "Name";
+                text <=> Qa.name-text;
+                tool: notes;
+                accessible-id: "qa-rename";
+                accepted(text) => { Qa.named(); }
+                key(event) => {
+                    if (event.text == Key.Escape) { Qa.name-cancel(); return accept; }
+                    reject
+                }
+                init => { self.focus(); self.select-all(); }
+                changed has-focus => { if (!self.has-focus) { Qa.named(); } }
+            }
+        }
+        if Qa.drag.active: DragLayer { }
+        if Qa.menu.shown: Menu { width: parent.width; height: parent.height; }
+        if Pk.shown: Picker {
+            width: parent.width;
+            height: parent.height;
+        }
+        Bars {
+            visible: !Qa.card.shown;
+            message: Pk.shown;
+            x: root.pad;
+            // above the picker's footer
+            y: root.height - self.height - Tokens.space-2
+                - (Pk.shown ? Tokens.control-height + 2 * Tokens.space-2 : 0px);
+            width: root.main - 2 * root.pad;
+            height: self.preferred-height;
+        }
+        if Qa.card.shown: Card {
+            // the board is hidden, the picker is not
+            backing: Tokens.glass && !Pk.shown ? transparent : Tokens.surface;
+            width: parent.width;
+            height: parent.height;
+        }
+        FocusTipLayer { }
+        GlassRim { }
+    }
+}

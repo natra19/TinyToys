@@ -1,0 +1,23 @@
+TinyToys
+Copyright (C) 2026 TinyToys contributors
+https://github.com/natra19/TinyToys
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License, version 3, as published by the
+Free Software Foundation. See the LICENSE file.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+Additional term under section 7(b) of the GNU General Public License, version 3:
+
+If you convey this program, or a work based on it or on any part of it, you must
+preserve this attribution in the source files or documentation that accompany
+the work and, if the work has an interactive user interface, in the Appropriate
+Legal Notices it displays:
+
+    Based on TinyToys, Copyright (C) 2026 TinyToys contributors,
+    https://github.com/natra19/TinyToys
+
+Third-party components keep their own licences.

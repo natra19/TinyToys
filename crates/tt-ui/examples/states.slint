@@ -1,0 +1,166 @@
+// The shared widgets in the states that can be set without a pointer: gallery page 4, and the
+// fixture of the newer tests in tests/v4.rs and tests/v4_render.rs.
+import {
+    Tokens, Tool, Icons, Button, ButtonKind, IconButton, Switch, RadioGroup, TextField, Select, DropdownButton,
+    Tabs, TabStrip, ListRow, NavItem, InlineMessage, NoticeView, Severity, ShortcutEditor, ShortcutState,
+    Block, ContextMenu, MenuItem, FocusTip, FocusTipLayer,
+} from "@tt-ui/widgets.slint";
+
+component Line inherits HorizontalLayout {
+    spacing: Tokens.space-2;
+    alignment: start;
+}
+
+export component StatesPage inherits Rectangle {
+    in-out property <bool> menu-open;
+    in-out property <bool> expanded;
+    in-out property <int> tab;
+    in-out property <string> log;
+    in property <[MenuItem]> menu-items: [
+        { id: "heading-show", separator: true, label: "Show" },
+        { id: "seconds", label: "Seconds", checkable: true, checked: true, enabled: true },
+        { id: "date", label: "Date", checkable: true, enabled: true },
+        { id: "heading-format", separator: true, label: "Format" },
+        { id: "h24", label: "24-hour clock", checkable: true, enabled: true },
+    ];
+
+    HorizontalLayout {
+        padding: Tokens.space-4;
+        spacing: Tokens.space-5;
+        VerticalLayout {
+            width: 400px;
+            alignment: start;
+            spacing: Tokens.space-2;
+            Line {
+                Button { text: "Secondary"; accessible-id: "st-plain"; }
+                Button { text: "Primary"; kind: primary; }
+                Button { text: "Quiet"; kind: quiet; }
+                Button { text: "Delete"; kind: danger; icon: Icons.delete; }
+            }
+            Line {
+                Button { text: "Disabled"; enabled: false; }
+                Button { text: "Marked"; marked: true; tool: color; }
+                Button {
+                    text: "Options";
+                    expandable: true;
+                    expanded: root.expanded;
+                    accessible-id: "st-options";
+                    clicked => { root.expanded = !root.expanded; root.menu-open = true; }
+                }
+                Button { text: "Hint"; hint: "Copies every row."; accessible-id: "st-hint"; }
+                IconButton { icon: Icons.copy; label: "Copy"; }
+            }
+            Line {
+                Block {
+                    width: 200px;
+                    height: Tokens.control-height + 2 * Tokens.space-2;
+                    tool: converter;
+                    HorizontalLayout {
+                        padding: Tokens.space-2;
+                        spacing: Tokens.space-2;
+                        Button { text: "On a block"; on-block: true; marked: true; tool: converter; }
+                        IconButton { icon: Icons.copy; label: "Copy"; on-block: true; tool: converter; }
+                    }
+                }
+                Rectangle {
+                    width: 200px;
+                    background: Tokens.raised;
+                    border-width: Tokens.hairline;
+                    border-color: Tokens.line;
+                    border-radius: Tokens.radius-block;
+                    HorizontalLayout {
+                        padding: Tokens.space-2;
+                        spacing: Tokens.space-2;
+                        Button { text: "Raised"; on-raised: true; marked: true; tool: converter; }
+                        IconButton { icon: Icons.copy; label: "Copy"; on-raised: true; accessible-id: "st-raised-copy"; tool: converter; }
+                    }
+                }
+            }
+            Line {
+                Tabs { label: "Unit"; tool: converter; current: 0; items: [{ text: "Metric" }, { text: "Imperial" }]; }
+                Tabs { label: "Disabled unit"; enabled: false; current: 0; items: [{ text: "Light" }, { text: "Dark" }]; }
+            }
+            Line {
+                TabStrip {
+                    label: "Pages";
+                    tool: converter;
+                    accessible-id: "st-tabs";
+                    current: root.tab;
+                    items: [{ id: "st-units", text: "Units" }, { id: "st-zones", text: "Time zones" }, { id: "st-plain", text: "Plain" }];
+                    icons: [Icons.apps-list, Icons.desktop];
+                    tips: ["Convert a value", "Compare places"];
+                    selection-requested(i) => { root.tab = i; }
+                }
+            }
+            VerticalLayout {
+                ListRow { digit: "1"; icon: Icons.text-t; title: "Selected row"; trailing: "2 min"; selected: true; tool: converter; }
+                ListRow { digit: "2"; icon: Icons.code; title: "Row"; }
+                ListRow { digit: "3"; icon: Icons.code; title: "Selected, disabled"; selected: true; enabled: false; tool: converter; }
+            }
+            RadioGroup { label: "Mode"; tool: awake; selected: 0; items: [{ text: "Chosen" }, { text: "Other" }]; }
+            RadioGroup { label: "Disabled mode"; tool: awake; selected: 0; enabled: false; items: [{ text: "Chosen, disabled" }]; }
+            NavItem { text: "Selected section"; icon: Icons.pin; tool: pin; selected: true; }
+        }
+        VerticalLayout {
+            width: 500px;
+            alignment: start;
+            spacing: Tokens.space-2;
+            Line {
+                TextField { label: "Text"; placeholder: "Placeholder"; accessible-id: "st-text"; tool: converter; }
+                TextField { label: "Disabled"; text: "Disabled"; enabled: false; }
+            }
+            TextField { label: "Amount"; text: "1 234,5"; height: 48px; font-size: Tokens.font-live; font-weight: Tokens.weight-strong; tool: converter; }
+            Line {
+                Select { label: "Unit"; options: ["Metres", "Feet"]; current: 0; tool: converter; }
+                DropdownButton { text: "Add city"; tool: converter; }
+            }
+            Line {
+                Switch { label: "On"; checked: true; tool: converter; }
+                Switch { label: "Off"; }
+                Switch { label: "Disabled"; checked: true; enabled: false; }
+            }
+            InlineMessage { text: "The clocks change on Sunday."; severity: warning; action-text: "Details"; }
+            InlineMessage { text: "Rates are from yesterday."; action-text: "Refresh"; }
+            InlineMessage { text: "Couldn't read the file."; severity: error; action-text: "Retry"; }
+            Line { NoticeView { text: "Note deleted"; icon: Icons.delete; action-text: "Undo"; } }
+            Line {
+                ShortcutEditor { label: "Empty"; keys: []; }
+                ShortcutEditor { label: "Set"; keys: ["Win", "Alt", "V"]; }
+                ShortcutEditor { label: "Disabled empty"; keys: []; enabled: false; }
+            }
+            ShortcutEditor { label: "Recording"; keys: []; state: recording; tool: pin; }
+            ShortcutEditor { label: "Refused"; keys: ["Win", "T"]; state: error; error-text: "Win+T is in use."; }
+        }
+    }
+    if root.menu-open: ContextMenu {
+        width: parent.width;
+        height: parent.height;
+        at-x: 240px;
+        at-y: 96px;
+        keep-open: true;
+        tool: converter;
+        items: root.menu-items;
+        picked(id) => { root.log += "picked:" + id + " "; }
+        closed => {
+            root.log += "closed ";
+            root.menu-open = false;
+            root.expanded = false;
+        }
+    }
+}
+
+export component StatesFixture inherits Window {
+    in-out property <bool> menu-open <=> page.menu-open;
+    in-out property <bool> expanded <=> page.expanded;
+    in-out property <int> tab <=> page.tab;
+    in-out property <string> log <=> page.log;
+    out property <string> focus-tip: FocusTip.text;
+    out property <length> focus-tip-y: FocusTip.y;
+
+    background: Tokens.surface;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    page := StatesPage { }
+    FocusTipLayer { width: root.width; height: root.height; }
+}

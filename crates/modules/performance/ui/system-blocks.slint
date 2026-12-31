@@ -1,0 +1,133 @@
+// The rows of one device on their card: one column, or two paired ones in a wide window.
+import { Tokens } from "@tt-ui/widgets.slint";
+import { Signal, Size } from "signal.slint";
+import { SysBlock, SysRow } from "system-data.slint";
+
+component Quiet inherits Text {
+    color: Signal.ink2;
+    font-size: Tokens.font-small;
+    wrap: word-wrap;
+    min-width: 0px;
+    accessible-role: none;
+}
+
+component Field inherits Rectangle {
+    in property <SysRow> item;
+    in property <string> id;
+    in property <length> label-width;
+    min-height: cells.min-height;
+    preferred-height: cells.preferred-height;
+    accessible-role: text;
+    accessible-label: root.item.label + ": " + root.item.value;
+    accessible-id: "sys-row-" + root.id;
+    cells := HorizontalLayout {
+        width: parent.width;
+        spacing: Tokens.space-3;
+        padding-top: Size.compact ? 4px : 7px;
+        padding-bottom: self.padding-top;
+        Quiet {
+            width: root.label-width;
+            text: root.item.label;
+            font-size: Tokens.font-body;
+        }
+        VerticalLayout {
+            alignment: start;
+            spacing: Tokens.space-1;
+            horizontal-stretch: 1;
+            Text {
+                text: root.item.value;
+                color: Signal.ink;
+                font-size: Tokens.font-body;
+                wrap: word-wrap;
+                min-width: 0px;
+                accessible-role: none;
+            }
+            // the used share of a volume, in the disk colour
+            if root.item.used >= 0: Rectangle {
+                height: Tokens.space-1;
+                border-radius: self.height / 2;
+                background: Signal.rule;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * clamp(root.item.used, 0, 1);
+                    border-radius: parent.border-radius;
+                    background: Signal.disk;
+                }
+            }
+        }
+    }
+}
+
+/// The rows of one device.
+export component BlockView inherits Rectangle {
+    in property <SysBlock> block;
+    in property <string> id;
+    /// Rows side by side in pairs.
+    in property <bool> paired;
+    property <length> column: self.paired ? (self.width - 2 * Tokens.space-4 - Tokens.space-5) / 2
+        : self.width - 2 * Tokens.space-4;
+    property <length> label-width: self.column * 0.32;
+
+    background: Signal.surface;
+    border-radius: Tokens.radius-block;
+    border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+    border-color: Signal.rule;
+    min-height: content.min-height;
+    preferred-height: content.preferred-height;
+
+    content := VerticalLayout {
+        width: root.width;
+        padding: Size.compact ? Tokens.space-2 : Tokens.space-3;
+        padding-left: Tokens.space-4;
+        padding-right: Tokens.space-4;
+        alignment: start;
+        if root.block.title != "": Text {
+            text: root.block.title;
+            color: Signal.ink;
+            font-weight: Tokens.weight-strong;
+            accessible-role: text;
+            accessible-label: self.text;
+            accessible-id: "sys-row-" + root.id;
+        }
+        if !root.paired: VerticalLayout {
+            for row in root.block.rows: Field { item: row; id: root.id; label-width: root.label-width; }
+        }
+        if root.paired: VerticalLayout {
+            for unused[at] in Math.ceil(root.block.rows.length / 2): HorizontalLayout {
+                spacing: Tokens.space-5;
+                alignment: start;
+                Field { width: root.column; item: root.block.rows[2 * at]; id: root.id; label-width: root.label-width; }
+                if 2 * at + 1 < root.block.rows.length: Field {
+                    width: root.column;
+                    item: root.block.rows[2 * at + 1];
+                    id: root.id;
+                    label-width: root.label-width;
+                }
+            }
+        }
+        if root.block.note != "": Rectangle {
+            min-height: said.preferred-height;
+            accessible-role: text;
+            accessible-label: root.block.note;
+            accessible-id: "sys-row-" + root.id;
+            said := Text {
+                width: parent.width;
+                text: root.block.note;
+                color: Signal.ink;
+                font-size: Tokens.font-small;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+        if root.block.missing != "": Rectangle {
+            min-height: left-out.preferred-height;
+            accessible-role: text;
+            accessible-label: root.block.missing;
+            accessible-id: "sys-missing-" + root.id;
+            left-out := Quiet {
+                width: parent.width;
+                text: root.block.missing;
+            }
+        }
+    }
+}

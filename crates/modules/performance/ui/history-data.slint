@@ -1,0 +1,71 @@
+// What the History view shows and sends back.
+import { Signal } from "signal.slint";
+
+export enum HistView { loading, off, first, records }
+export enum HistKey { left, right, page-up, page-down, home, end, enter, zoom-in, zoom-out }
+
+export struct HistPart { label: string, value: string }
+export struct HistRow { name: string, scale: string, picture: image }
+export struct HistBusy { name: string, cpu: string, memory: string, label: string }
+
+export global HistData {
+    // the colour of the dashed line, besides the window's colours
+    out property <color> ink: Signal.ink;
+
+    /// The History entry is the selected one of the device list.
+    in property <bool> shown;
+    in property <HistView> view;
+    in property <string> cost;
+    in property <bool> off-note;
+    in property <bool> unreadable;
+    in property <bool> save-failed;
+    /// -1 after zooming.
+    in property <int> preset;
+    in property <[HistRow]> rows;
+    in property <image> lane;
+    in property <image> triangle;
+    in property <image> diamond;
+    in property <[string]> axis;
+    in property <bool> empty;
+    in property <bool> cursor;
+    in property <bool> pinned;
+    /// Fraction of the plot width.
+    in property <float> cursor-x;
+    /// By row: fraction of the plot height, negative for none.
+    in property <[float]> dots;
+    /// What the chart area's value reads.
+    in property <string> value;
+
+    in property <string> moment-title;
+    in property <string> moment-range;
+    in property <string> moment-message;
+    in property <[[HistPart]]> lines;
+    in property <[[HistPart]]> narrow-lines;
+    in property <bool> high-cpu;
+    in property <bool> high-memory;
+    in property <[HistBusy]> busy;
+    /// The list of this moment is being read.
+    in property <bool> busy-loading;
+    in property <bool> confirming;
+
+    callback entry-clicked();
+    callback preset-chosen(int);
+    callback previous-clicked();
+    callback next-clicked();
+    callback now-clicked();
+    callback turn-on-clicked();
+    callback clear-clicked();
+    callback clear-confirmed();
+    callback clear-cancelled();
+    /// A plot's size in physical pixels.
+    callback plot-sized(int, int);
+    /// Positions are fractions of the plot width.
+    callback pointed(float);
+    callback pointer-left();
+    callback pressed(float);
+    callback dragged(float);
+    callback released(float);
+    /// Factor below 1 zooms in, around the fraction.
+    callback zoomed(float, float);
+    callback key(HistKey);
+}

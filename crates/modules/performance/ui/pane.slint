@@ -1,0 +1,236 @@
+// The selected device: its name and reading, the main graph on the device's ground, the smaller
+// graphs and the facts, which move to the right of the graphs in a wide window.
+import { Tokens, Tool, Tabs, ScrollArea } from "@tt-ui/widgets.slint";
+import { PerfData } from "data.slint";
+import { Signal, Size } from "signal.slint";
+import { Graph, Figure, TimeAxis } from "graph.slint";
+
+component Title inherits HorizontalLayout {
+    in property <color> mark;
+    spacing: Tokens.space-4;
+    VerticalLayout {
+        alignment: start;
+        horizontal-stretch: Size.compact ? 1 : 0;
+        min-width: 0;
+        Text {
+            text: PerfData.title;
+            color: Signal.ink;
+            font-size: Tokens.font-title;
+            font-weight: Tokens.weight-strong;
+            overflow: elide;
+            accessible-id: "perf-title";
+        }
+        if PerfData.subtitle != "": Text {
+            text: PerfData.subtitle;
+            color: Signal.ink2;
+            font-size: Tokens.font-small;
+            overflow: elide;
+            accessible-id: "perf-subtitle";
+        }
+    }
+    if PerfData.can-split: VerticalLayout {
+        alignment: center;
+        Tabs {
+            label: "CPU graph";
+            tool: Tool.performance;
+            items: [{ text: "Total", id: "perf-total" }, { text: "Per core", id: "perf-per-core" }];
+            current: PerfData.per-core ? 1 : 0;
+            selection-requested(i) => { PerfData.per-core-chosen(i == 1); }
+        }
+    }
+    Rectangle { horizontal-stretch: 1; min-width: 0; }
+    if PerfData.focal != "": Text {
+        text: PerfData.focal + " " + PerfData.focal-unit;
+        color: root.mark;
+        font-size: 38px;
+        font-weight: Tokens.weight-strong;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+component Card inherits Rectangle {
+    background: Signal.surface;
+    border-radius: 10px;
+    border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+    border-color: Signal.rule;
+}
+
+/// The facts: a grid Rust places, or in a wide window one column with a rule under each.
+component Facts inherits Card {
+    property <length> pad: Size.compact ? 8px : Size.wide ? 18px : 12px;
+    property <length> space: Size.compact ? 8px : 12px;
+    min-height: inner.min-height;
+    preferred-height: inner.preferred-height;
+
+    inner := VerticalLayout {
+        width: root.width;
+        padding: root.pad;
+        spacing: root.space;
+        alignment: start;
+        figures := Rectangle {
+            property <length> least: Size.compact ? 76px : 86px;
+            property <int> columns: Size.wide ? 1
+                : max(1, floor((self.width + root.space) / (self.least + root.space)));
+            property <length> cell: (self.width - (self.columns - 1) * root.space) / self.columns;
+            height: Size.wide ? stack.preferred-height : PerfData.tiles-height;
+            changed columns => { PerfData.graph-sized(-2, self.columns, 0); }
+            init => { PerfData.graph-sized(-2, self.columns, 0); }
+            if !Size.wide: Rectangle {
+                for data in PerfData.tiles: Figure {
+                    x: data.column * (figures.cell + root.space);
+                    y: data.top;
+                    width: data.span * figures.cell + (data.span - 1) * root.space;
+                    height: self.preferred-height;
+                    data: data;
+                }
+            }
+            stack := VerticalLayout {
+                width: parent.width;
+                alignment: start;
+                spacing: 18px;
+                if Size.wide: VerticalLayout {
+                    spacing: 18px;
+                    for data[i] in PerfData.tiles: VerticalLayout {
+                        spacing: 18px;
+                        Figure { data: data; large: true; }
+                        Rectangle { height: Tokens.hairline; background: Signal.rule; }
+                    }
+                }
+            }
+        }
+        if PerfData.cores.length > 0 && PerfData.thermal-note != "": Text {
+            text: "Thermal zone: " + PerfData.thermal-note;
+            color: Signal.ink2;
+            font-size: Tokens.font-small;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component Pane inherits Rectangle {
+    property <color> mark: Signal.resource(PerfData.kind);
+    property <bool> split: PerfData.cores.length > 0;
+    property <length> space: Tokens.space-2;
+    property <length> aux: Size.compact ? 32px : Size.wide ? 94px : 55px;
+
+    ScrollArea {
+        VerticalLayout {
+            padding-top: Size.inset;
+            padding-right: Size.inset;
+            padding-bottom: Size.inset;
+            spacing: root.space;
+
+            heading := Title { mark: root.mark; }
+            HorizontalLayout {
+                spacing: Size.gap;
+                column := VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                    spacing: root.space;
+                    // the card takes what the rest leaves
+                    Rectangle {
+                        height: max(inside.min-height, root.height - heading.preferred-height
+                            - under.preferred-height - 2 * Size.inset - 2 * root.space);
+                        border-radius: Tokens.radius-block;
+                        background: Signal.tint(root.mark, 0.06);
+                        border-width: Tokens.hairline;
+                        border-color: Signal.rule;
+                        inside := VerticalLayout {
+                            padding-left: Size.compact ? 8px : 16px;
+                            padding-right: self.padding-left;
+                            padding-top: Size.compact ? 8px : 14px;
+                            padding-bottom: self.padding-top;
+                            spacing: Tokens.space-2;
+                            if PerfData.asleep: Text {
+                                text: "Asleep";
+                                color: Signal.ink;
+                                font-size: Tokens.font-title;
+                                font-weight: Tokens.weight-strong;
+                                accessible-role: none;
+                            }
+                            if PerfData.message != "": Text {
+                                text: PerfData.message;
+                                color: Signal.ink2;
+                                wrap: word-wrap;
+                                accessible-id: "perf-message";
+                            }
+                            for data[i] in PerfData.mains: Graph {
+                                data: data;
+                                slot: i;
+                                mark: root.mark;
+                                vertical-stretch: 1;
+                                plot: PerfData.mains.length > 1
+                                    ? (Size.compact ? 56px : 120px) : (Size.compact ? 96px : 160px);
+                            }
+                            if root.split: HorizontalLayout {
+                                alignment: space-between;
+                                Text { text: "Utilization"; color: Signal.ink2; font-size: Tokens.font-small; accessible-role: none; }
+                                Text { text: "100 %"; color: Signal.ink2; font-size: Tokens.font-small; accessible-role: none; }
+                            }
+                            if root.split: grid := Rectangle {
+                                property <bool> many: PerfData.cores.length > 16;
+                                property <int> columns: !self.many ? 4 : Size.narrow ? 6 : 8;
+                                property <int> rows: ceil(PerfData.cores.length / self.columns);
+                                property <length> gap: Size.compact ? 8px : 10px;
+                                property <length> cell: (self.width - (self.columns - 1) * self.gap) / self.columns;
+                                property <bool> classed: PerfData.cores[0].class-name != "";
+                                property <bool> stacked: self.classed && self.many;
+                                property <length> least: (Size.compact ? 32px : 40px) + (self.stacked ? 2 : 1) * 16px;
+                                property <length> high: max(self.least, (self.height - (self.rows - 1) * self.gap) / self.rows);
+                                vertical-stretch: 1;
+                                min-height: self.rows * (self.least + self.gap) - self.gap;
+                                for data[i] in PerfData.cores: Graph {
+                                    x: mod(i, grid.columns) * (grid.cell + grid.gap);
+                                    y: floor(i / grid.columns) * (grid.high + grid.gap);
+                                    width: grid.cell;
+                                    height: grid.high;
+                                    plot: 0px;
+                                    data: data;
+                                    slot: 100 + i;
+                                    mark: root.mark;
+                                    readable: false;
+                                    axis: false;
+                                    stacked: grid.stacked;
+                                    short-class: Size.narrow;
+                                }
+                            }
+                            if root.split: TimeAxis { }
+                            // the rest of a tall card
+                            if PerfData.mains.length == 0 && !root.split: Rectangle { vertical-stretch: 1; }
+                        }
+                    }
+                    under := VerticalLayout {
+                        spacing: root.space;
+                        if PerfData.seconds.length > 0: HorizontalLayout {
+                            spacing: Tokens.space-2;
+                            for data[i] in PerfData.seconds: Card {
+                                horizontal-stretch: 1;
+                                preferred-width: 100px;
+                                min-width: 0;
+                                min-height: small.min-height;
+                                preferred-height: small.preferred-height;
+                                small := VerticalLayout {
+                                    width: parent.width;
+                                    padding: Size.compact ? 8px : 12px;
+                                    padding-top: 6px;
+                                    padding-bottom: 6px;
+                                    alignment: start;
+                                    Graph {
+                                        data: data;
+                                        slot: 10 + i;
+                                        mark: root.mark;
+                                        plot: root.aux;
+                                        axis: false;
+                                    }
+                                }
+                            }
+                        }
+                        if !Size.wide: Facts { }
+                    }
+                }
+                if Size.wide: Facts { width: 245px; }
+            }
+        }
+    }
+}

@@ -1,0 +1,70 @@
+// The Compare tab: the tinted block, then the Inputs or the Result stage.
+import { Tokens } from "@tt-ui/widgets.slint";
+import { InputPane } from "input-pane.slint";
+import { CompareBlock } from "compare-block.slint";
+import { CompareResult } from "compare-result.slint";
+import { CompareData } from "compare-data.slint";
+
+component Inputs inherits Rectangle {
+    property <length> half: floor((self.width - Tokens.hairline) / 1px / 2) * 1px;
+    InputPane {
+        x: 0;
+        width: root.half;
+        height: parent.height;
+        state: CompareData.left;
+        view: CompareData.left-view;
+        label: "Left";
+        id-input: "cf-left";
+        id-viewer: "cf-left";
+        id-paste: "cf-left-paste";
+        id-open: "cf-left-open";
+        id-clear: "cf-left-clear";
+        text <=> CompareData.left-text;
+        caret <=> CompareData.left-caret;
+        anchor <=> CompareData.left-anchor;
+        focus-done <=> CompareData.left-focus-done;
+        edited => { CompareData.edited(0); }
+        paste => { CompareData.paste(0); }
+        open => { CompareData.open(0); }
+        clear => { CompareData.clear(0); }
+        focused => { CompareData.focused(0); }
+        viewer-event(e) => { CompareData.input-event(0, e) }
+    }
+    Rectangle {
+        x: root.half;
+        width: Tokens.hairline;
+        background: Tokens.line;
+    }
+    InputPane {
+        x: root.half + Tokens.hairline;
+        width: root.width - self.x;
+        height: parent.height;
+        state: CompareData.right;
+        view: CompareData.right-view;
+        label: "Right";
+        id-input: "cf-right";
+        id-viewer: "cf-right";
+        id-paste: "cf-right-paste";
+        id-open: "cf-right-open";
+        id-clear: "cf-right-clear";
+        swappable: true;
+        swap-enabled: CompareData.swap-enabled;
+        swap => { CompareData.swap(); }
+        text <=> CompareData.right-text;
+        caret <=> CompareData.right-caret;
+        anchor <=> CompareData.right-anchor;
+        focus-done <=> CompareData.right-focus-done;
+        edited => { CompareData.edited(1); }
+        paste => { CompareData.paste(1); }
+        open => { CompareData.open(1); }
+        clear => { CompareData.clear(1); }
+        focused => { CompareData.focused(1); }
+        viewer-event(e) => { CompareData.input-event(1, e) }
+    }
+}
+
+export component ComparePage inherits VerticalLayout {
+    CompareBlock { }
+    if CompareData.stage == 0: Inputs { vertical-stretch: 1; }
+    if CompareData.stage == 1: CompareResult { vertical-stretch: 1; }
+}

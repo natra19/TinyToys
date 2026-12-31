@@ -1,0 +1,7 @@
+// Whose viewer this is: the hue of its focus ring, selection and hits. A window of another tool
+// than Compare & Format sets it once.
+import { Tool } from "@tt-ui/widgets.slint";
+
+export global ViewerHue {
+    in-out property <Tool> tool: Tool.compare;
+}

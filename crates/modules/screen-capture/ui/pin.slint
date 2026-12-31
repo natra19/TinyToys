@@ -1,0 +1,167 @@
+// A pinned picture. Rust lays it out; the bar lies over the picture while the pointer or the
+// keyboard is on the window.
+import { Tokens, Tool, Icons, IconButton, FocusTipLayer } from "@tt-ui/widgets.slint";
+
+export component PinWindow inherits Window {
+    in property <image> picture;
+    in property <length> wanted-width: 248px;
+    in property <length> wanted-height: 48px;
+    in property <length> picture-x;
+    in property <length> picture-y;
+    in property <length> picture-width;
+    in property <length> picture-height;
+    /// Over 100 %: pixels stay square.
+    in property <bool> enlarged;
+    in property <string> zoom-text;
+    in property <string> opacity-text;
+    in property <string> status;
+    in property <bool> status-error;
+    in-out property <bool> bar-shown: area.has-hover || keys.has-focus;
+
+    callback copy();
+    callback save();
+    callback unpin();
+    callback zoom-step(int);
+    /// The wheel zooms around the pointer, at these window coordinates.
+    callback zoom-at(int, length, length);
+    callback fade-step(int);
+    /// The pointer dragged the picture by so much.
+    callback drag(length, length);
+    /// An arrow key, with Shift for the big step.
+    callback nudge(int, int, bool);
+    public function grab-focus() { keys.focus(); }
+
+    title: "Pinned picture";
+    no-frame: true;
+    always-on-top: true;
+    width: root.wanted-width;
+    height: root.wanted-height;
+    background: Tokens.raised;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-small;
+    forward-focus: keys;
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.unpin(); return accept; }
+            if (event.modifiers.control && (event.text == "c" || event.text == "C")) { root.copy(); return accept; }
+            if (event.modifiers.control && (event.text == "s" || event.text == "S")) { root.save(); return accept; }
+            if (event.text == "-") { root.zoom-step(-1); return accept; }
+            if (event.text == "+" || event.text == "=") { root.zoom-step(1); return accept; }
+            if (event.text == "[") { root.fade-step(-1); return accept; }
+            if (event.text == "]") { root.fade-step(1); return accept; }
+            if (event.text == Key.LeftArrow) { root.nudge(-1, 0, event.modifiers.shift); return accept; }
+            if (event.text == Key.RightArrow) { root.nudge(1, 0, event.modifiers.shift); return accept; }
+            if (event.text == Key.UpArrow) { root.nudge(0, -1, event.modifiers.shift); return accept; }
+            if (event.text == Key.DownArrow) { root.nudge(0, 1, event.modifiers.shift); return accept; }
+            reject
+        }
+        area := TouchArea {
+            mouse-cursor: move;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) { keys.focus(); }
+            }
+            moved => {
+                if (self.pressed) {
+                    root.drag(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+                }
+            }
+            scroll-event(event) => {
+                if (event.delta-y == 0px) { return reject; }
+                if (event.modifiers.control) {
+                    root.fade-step(event.delta-y > 0px ? 1 : -1);
+                } else {
+                    root.zoom-at(event.delta-y > 0px ? 1 : -1, self.mouse-x, self.mouse-y);
+                }
+                accept
+            }
+            Image {
+                x: root.picture-x;
+                y: root.picture-y;
+                width: root.picture-width;
+                height: root.picture-height;
+                source: root.picture;
+                image-fit: fill;
+                image-rendering: root.enlarged ? ImageRendering.pixelated : ImageRendering.smooth;
+                accessible-role: image;
+                accessible-label: "Pinned picture";
+                accessible-description: root.zoom-text + ". " + root.opacity-text;
+                accessible-id: "cap-pinned";
+            }
+            Rectangle {
+                border-width: 2px;
+                border-color: Tokens.tool(Tool.capture).mid;
+            }
+            if root.bar-shown: Rectangle {
+                x: (root.width - self.width) / 2;
+                y: 4px;
+                width: bar.preferred-width;
+                height: bar.preferred-height;
+                background: Tokens.raised;
+                border-radius: Tokens.radius-control;
+                border-width: Tokens.hairline;
+                border-color: Tokens.control-border;
+                bar := HorizontalLayout {
+                    padding: 4px;
+                    spacing: 2px;
+                    IconButton {
+                        icon: Icons.copy; label: "Copy"; hint: "Copy  Ctrl+C";
+                        tool: Tool.capture; accessible-id: "cap-pin-copy";
+                        clicked => { root.copy(); }
+                    }
+                    IconButton {
+                        icon: Icons.save; label: "Save"; hint: "Save  Ctrl+S";
+                        tool: Tool.capture; accessible-id: "cap-pin-save";
+                        clicked => { root.save(); }
+                    }
+                    IconButton {
+                        icon: Icons.subtract; label: "Smaller"; hint: "Smaller  -";
+                        tool: Tool.capture; accessible-id: "cap-pin-smaller";
+                        clicked => { root.zoom-step(-1); }
+                    }
+                    Text {
+                        width: 40px;
+                        text: root.zoom-text;
+                        color: Tokens.text;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        accessible-id: "cap-pin-zoom";
+                    }
+                    IconButton {
+                        icon: Icons.add; label: "Larger"; hint: "Larger  +";
+                        tool: Tool.capture; accessible-id: "cap-pin-larger";
+                        clicked => { root.zoom-step(1); }
+                    }
+                    IconButton {
+                        icon: Icons.dismiss; label: "Unpin"; hint: "Unpin  Esc";
+                        tool: Tool.capture; accessible-id: "cap-pin-close";
+                        clicked => { root.unpin(); }
+                    }
+                }
+            }
+            if root.status != "": Rectangle {
+                x: (root.width - self.width) / 2;
+                y: root.height - self.height - 4px;
+                width: min(root.width - 8px, note.preferred-width + 2 * Tokens.space-2);
+                height: note.preferred-height + 2 * Tokens.space-1;
+                background: Tokens.raised;
+                border-radius: Tokens.radius-small;
+                border-width: Tokens.hairline;
+                border-color: Tokens.control-border;
+                note := Text {
+                    x: Tokens.space-2;
+                    width: parent.width - 2 * Tokens.space-2;
+                    text: root.status;
+                    color: root.status-error ? Tokens.danger : Tokens.text;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: text;
+                    accessible-label: root.status;
+                    accessible-id: "cap-pin-message";
+                }
+            }
+        }
+    }
+    FocusTipLayer { }
+}

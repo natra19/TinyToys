@@ -1,0 +1,167 @@
+// The Time zones tab: the top row, the clock-change banner, the place list and the footer.
+import { Tokens, Tool, Icons, Icon, Block, Button, TextField, Select, DropdownButton, Pressable, FocusRing } from "@tt-ui/widgets.slint";
+import { TipBox } from "@tt-ui/widgets/base.slint";
+import { ClockBanner } from "parts.slint";
+import { ZonesData } from "zones-data.slint";
+import { ZoneDim } from "zones-dim.slint";
+import { PlaceList } from "zones-list.slint";
+import { Swatch } from "zones-overlays.slint";
+
+export { ZonesData }
+
+component Sentence inherits Text {
+    color: Tokens.text;
+    font-size: ZoneDim.sentence-font;
+    vertical-alignment: center;
+    accessible-role: none;
+}
+
+component Field inherits TextField {
+    tool: Tool.converter;
+    stored: false;
+    changed has-focus => { if (!self.has-focus) { ZonesData.left(); } }
+    accepted => { ZonesData.commit(); }
+}
+
+export component ZonesPanel inherits VerticalLayout {
+    // the window's width, for the narrow layout
+    property <bool> narrow: self.width + 2 * Tokens.space-3 < ZoneDim.narrow-below;
+    property <int> add-wanted: ZonesData.add-focus;
+    changed add-wanted => { add.focus(); }
+
+    function open(text: string) {
+        ZonesData.dropdown-x = add.absolute-position.x;
+        ZonesData.dropdown-y = add.absolute-position.y + add.height + Tokens.space-1;
+        ZonesData.open-dropdown(text);
+    }
+
+    spacing: Tokens.space-2 + Tokens.stroke;
+
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        add := DropdownButton {
+            text: "Add city or time zone";
+            tool: Tool.converter;
+            expanded: ZonesData.dropdown-open;
+            accessible-id: "place-add";
+            open-requested(text) => { root.open(text); }
+        }
+        date := Field {
+            width: ZoneDim.date-width;
+            label: "Date";
+            placeholder: "YYYY-MM-DD";
+            text <=> ZonesData.date;
+            accessible-id: "zone-date";
+            edited => { ZonesData.date-edited(); }
+        }
+        time := Field {
+            width: ZoneDim.time-width;
+            label: "Time";
+            placeholder: "HH:MM";
+            text <=> ZonesData.time;
+            accessible-id: "zone-time";
+            edited => { ZonesData.time-edited(); }
+        }
+        Text {
+            text: "in";
+            color: Tokens.text2;
+            font-size: Tokens.font-small;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        Select {
+            width: ZoneDim.select-width;
+            label: "Time is in";
+            tool: Tool.converter;
+            options: ZonesData.names;
+            current: ZonesData.zone-in;
+            accessible-id: "zone-in";
+            selection-requested(index) => { ZonesData.zone-requested(index); }
+        }
+        Button {
+            text: "Now";
+            hint: "Show the current time (Home or N)";
+            tool: Tool.converter;
+            accessible-id: "zone-now";
+            clicked => { ZonesData.now(); }
+        }
+    }
+    if ZonesData.banner != "": ClockBanner {
+        text: ZonesData.banner;
+        options: ZonesData.choices;
+        id-prefix: "zone-choice-";
+        chosen(index) => { ZonesData.answer(index); }
+    }
+    Block {
+        tool: Tool.converter;
+        vertical-stretch: 1;
+        PlaceList {
+            narrow: root.narrow;
+            add-requested => { root.open(""); }
+        }
+    }
+    HorizontalLayout {
+        height: Tokens.control-height;
+        spacing: Tokens.space-2 + Tokens.stroke;
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: Tokens.space-2;
+            VerticalLayout {
+                alignment: center;
+                Icon { source: Icons.clock; tint: Tokens.tool(Tool.converter).mid; }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                accessible-role: text;
+                accessible-id: "zone-overlap";
+                accessible-label: ZonesData.overlap;
+                accessible-live-region: polite;
+                HorizontalLayout {
+                    alignment: start;
+                    Sentence { text: ZonesData.overlap-lead; }
+                    Sentence { text: ZonesData.overlap-times; font-weight: Tokens.weight-strong; }
+                    Sentence { text: ZonesData.overlap-tail; overflow: elide; min-width: 0px; }
+                }
+            }
+        }
+        if !root.narrow: HorizontalLayout {
+            spacing: Tokens.space-2;
+            horizontal-stretch: 0;
+            Swatch { text: "Working"; fill: Tokens.zone-work; }
+            Swatch { text: "Awake"; fill: Tokens.zone-awake; edge: Tokens.high-contrast ? Tokens.text : transparent; }
+            Swatch { text: "Night"; fill: Tokens.zone-night; edge: Tokens.control-border; }
+        }
+        Button {
+            text: "Copy as text";
+            tool: Tool.converter;
+            accessible-id: "zone-copy";
+            clicked => { ZonesData.copy(); }
+        }
+        help := Pressable {
+            width: Tokens.control-height;
+            height: Tokens.control-height;
+            focus-tip: "Keys and colours";
+            accessible-role: button;
+            accessible-label: "Keys and colours";
+            accessible-description: "Keys and colours";
+            accessible-id: "zone-help";
+            accessible-expandable: true;
+            accessible-expanded: ZonesData.help-open;
+            accessible-action-default => { ZonesData.help-open = !ZonesData.help-open; }
+            activated => { ZonesData.help-open = !ZonesData.help-open; }
+            Rectangle {
+                border-radius: Tokens.radius-control;
+                background: help.hovered ? Tokens.tool(Tool.converter).tint : transparent;
+                Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    source: Icons.question-circle;
+                }
+            }
+            if help.ring: FocusRing { tool: Tool.converter; inset: true; }
+            Tooltip {
+                TipBox { text: "Keys and colours"; }
+            }
+        }
+    }
+}

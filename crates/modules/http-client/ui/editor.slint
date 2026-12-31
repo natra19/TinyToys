@@ -1,0 +1,221 @@
+// The body editor: one colour, line numbers, no wrap. Its typing help and its undo are
+// Rust's, asked for each key; Esc then Tab leaves. Pasting never triggers the help.
+import { Tokens, Tool } from "@tt-ui/widgets.slint";
+import { HttpData, TypingEdit } from "data.slint";
+
+export component Editor inherits Rectangle {
+    // the field: what Rust is told was typed, and pasted into
+    in property <string> key: "body";
+    in property <string> label: "Body";
+    in property <string> id: "http-body";
+    in property <string> source: HttpData.body-text;
+    in property <string> lines: HttpData.body-lines;
+    // off where Tab has to move on, as in a dialog
+    in property <bool> indent: true;
+    // the keyboard went elsewhere
+    callback left();
+    background: Tokens.raised;
+    border-width: input.has-focus ? Tokens.stroke : Tokens.hairline;
+    border-color: input.has-focus ? Tokens.tool(Tool.http).mid : Tokens.control-border;
+    border-radius: Tokens.radius-control;
+    forward-focus: input;
+    property <length> caret-x;
+    property <length> caret-y;
+    property <bool> completing: HttpData.comp-key != "" && HttpData.comp-key == root.key;
+    // tells where the list of variables belongs, then what there is to complete
+    // the history of undo hears of every change that is not its own answer
+    function note(how: string) {
+        if (root.indent) {
+            HttpData.typing(root.key, input.text, input.anchor-position-byte-offset, input.cursor-position-byte-offset, how);
+        }
+    }
+    // false: the key stays with the field
+    function typed-key(name: string) -> bool {
+        if (!root.indent || input.preedit-text != "") { return false; }
+        // a property, so Rust is asked once
+        self.answer = HttpData.typing(root.key, input.text, input.anchor-position-byte-offset, input.cursor-position-byte-offset, name);
+        if (!self.answer.handled) { return false; }
+        input.text = self.answer.text;
+        input.set-selection-offsets(self.answer.anchor, self.answer.caret);
+        HttpData.edited(root.key, input.text);
+        root.complete(true);
+        return true;
+    }
+    property <TypingEdit> answer;
+    function complete(typed: bool) {
+        if (!typed && !self.completing) { return; }
+        HttpData.comp-x = input.absolute-position.x + self.caret-x;
+        HttpData.comp-y = input.absolute-position.y + self.caret-y + 20px;
+        HttpData.comp-field = 20px;
+        HttpData.complete(root.key, input.text, input.cursor-position-byte-offset, typed);
+    }
+
+    property <string> wanted: root.source;
+    function follow() {
+        if (input.text != root.wanted) {
+            input.text = root.wanted;
+        }
+        self.note("set");
+    }
+    init => { self.follow(); }
+    changed wanted => { self.follow(); }
+    property <int> serial: HttpData.paste-serial;
+    changed serial => {
+        if (HttpData.paste-key == root.key) {
+            input.text = HttpData.paste-text;
+            input.set-selection-offsets(HttpData.paste-caret, HttpData.paste-caret);
+            HttpData.edited(root.key, input.text);
+            root.note("set");
+        }
+    }
+
+    flick := Flickable {
+        x: Tokens.stroke;
+        y: Tokens.stroke;
+        width: parent.width - 2 * self.x;
+        height: parent.height - 2 * self.y;
+        mouse-drag-pan-enabled: false;
+        content-height: max(self.height, input.preferred-height + 2 * Tokens.space-2);
+        content-width: max(self.width, input.preferred-width + numbers.width + Tokens.space-5);
+
+        numbers := Text {
+            x: Tokens.space-2;
+            y: Tokens.space-2;
+            width: root.lines == "" ? 0px : max(24px, self.preferred-width);
+            text: root.lines;
+            horizontal-alignment: right;
+            vertical-alignment: top;
+            color: Tokens.text2;
+            font-family: Tokens.mono-font;
+            font-size: 13px;
+            accessible-role: AccessibleRole.none;
+        }
+        one := Text {
+            visible: false;
+            text: "Xg";
+            font-family: Tokens.mono-font;
+            font-size: 13px;
+            accessible-role: AccessibleRole.none;
+        }
+        two := Text {
+            visible: false;
+            text: "Xg\nXg";
+            font-family: Tokens.mono-font;
+            font-size: 13px;
+            accessible-role: AccessibleRole.none;
+        }
+        // behind the input: the same face, so a prefix measures where its variable starts
+        for mark in (root.key == "body" ? HttpData.body-marks : []): Rectangle {
+            property <length> line-height: two.preferred-height - one.preferred-height;
+            before := Text {
+                text: mark.prefix;
+                visible: false;
+                font-family: Tokens.mono-font;
+                font-size: 13px;
+                accessible-role: AccessibleRole.none;
+            }
+            self-text := Text {
+                text: mark.text;
+                visible: false;
+                font-family: Tokens.mono-font;
+                font-size: 13px;
+                accessible-role: AccessibleRole.none;
+            }
+            x: numbers.x + numbers.width + Tokens.space-3 + (mark.prefix == "" ? 0px : before.preferred-width);
+            y: Tokens.space-2 + mark.line * self.line-height;
+            width: self-text.preferred-width;
+            height: self.line-height;
+            border-radius: Tokens.radius-small;
+            background: mark.missing ? Tokens.warning-fill : Tokens.tool(Tool.http).tint;
+            border-width: mark.missing || Tokens.high-contrast ? Tokens.hairline : 0px;
+            border-color: mark.missing ? Tokens.warning : Tokens.text;
+        }
+        input := TextInput {
+            property <bool> leaving;
+            x: numbers.x + numbers.width + (root.lines == "" ? 0px : Tokens.space-3);
+            y: Tokens.space-2;
+            width: max(flick.width - self.x - Tokens.space-2, self.preferred-width);
+            height: max(flick.height - 2 * Tokens.space-2, self.preferred-height);
+            single-line: false;
+            wrap: no-wrap;
+            vertical-alignment: top;
+            color: Tokens.text;
+            font-family: Tokens.mono-font;
+            font-size: 13px;
+            selection-background-color: Tokens.viewer-selection;
+            selection-foreground-color: Tokens.viewer-selection-text;
+            accessible-role: AccessibleRole.none;
+            edited => {
+                HttpData.edited(root.key, self.text);
+                root.note("typed");
+                root.complete(true);
+            }
+            changed has-focus => {
+                if (!self.has-focus) {
+                    if (root.completing) { HttpData.act("comp-close", 0); }
+                    root.left();
+                }
+            }
+            cursor-position-changed(at) => {
+                if (at.y + self.y + flick.content-y < 0px) {
+                    flick.content-y = -(at.y + self.y);
+                } else if (at.y + self.y + flick.content-y > flick.height - 20px) {
+                    flick.content-y = flick.height - 20px - at.y - self.y;
+                }
+                root.caret-x = at.x;
+                root.caret-y = at.y;
+                root.complete(false);
+            }
+            key-pressed(e) => {
+                // the offered variables; never while a word is being composed
+                if (root.completing && HttpData.comp-items.length > 0 && self.preedit-text == ""
+                    && !e.modifiers.control && !e.modifiers.alt && !e.modifiers.shift) {
+                    if (e.text == Key.DownArrow) { HttpData.act("comp-move", 1); return accept; }
+                    if (e.text == Key.UpArrow) { HttpData.act("comp-move", -1); return accept; }
+                    if (e.text == Key.Return || e.text == Key.Tab) { HttpData.act("comp-pick", HttpData.comp-at); return accept; }
+                }
+                if ((e.modifiers.control && !e.modifiers.shift && !e.modifiers.alt && (e.text == "v" || e.text == "V"))
+                    || (e.modifiers.shift && !e.modifiers.control && e.text == Key.Insert)) {
+                    if (!e.repeat) {
+                        HttpData.paste-requested(root.key, self.text, self.anchor-position-byte-offset, self.cursor-position-byte-offset);
+                    }
+                    return accept;
+                }
+                if (e.text == Key.Escape) {
+                    self.leaving = true;
+                    return reject;
+                }
+                if (e.modifiers.control && !e.modifiers.alt && root.indent) {
+                    if ((e.text == "z" || e.text == "Z") && !e.modifiers.shift && root.typed-key("undo")) { return accept; }
+                    if ((((e.text == "y" || e.text == "Y") && !e.modifiers.shift)
+                        || ((e.text == "z" || e.text == "Z") && e.modifiers.shift)) && root.typed-key("redo")) { return accept; }
+                }
+                // Esc, then Tab or Shift+Tab: on to the next control
+                if (self.leaving && (e.text == Key.Tab || e.text == Key.Backtab)) {
+                    self.leaving = false;
+                    return reject;
+                }
+                // AltGr types with Ctrl and Alt both
+                if (e.modifiers.control == e.modifiers.alt) {
+                    if (e.text == Key.Return && !e.modifiers.control && root.typed-key("return")) { return accept; }
+                    if (e.text == Key.Tab && !e.modifiers.control && root.typed-key(e.modifiers.shift ? "backtab" : "tab")) { return accept; }
+                    if (e.text == Key.Backtab && !e.modifiers.control && root.typed-key("backtab")) { return accept; }
+                    if (e.text == Key.Backspace && !e.modifiers.control && root.typed-key("backspace")) { return accept; }
+                    if ((e.text == "{" || e.text == "[" || e.text == "\"" || e.text == "}" || e.text == "]" || e.text == ">" || e.text == "/")
+                        && root.typed-key(e.text)) { return accept; }
+                }
+                self.leaving = false;
+                reject
+            }
+        }
+    }
+    accessible-role: AccessibleRole.text-input;
+    accessible-label: root.label;
+    accessible-id: root.id;
+    accessible-value: input.text;
+    accessible-action-set-value(value) => {
+        input.text = value;
+        HttpData.edited(root.key, value);
+        root.note("set");
+    }
+}

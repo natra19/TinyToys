@@ -1,0 +1,76 @@
+import { Tokens, Tool, SettingGroup, SettingRow, Button, ButtonKind, RowList, ToolHeader, Icons } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { PageBody } from "../components/page.slint";
+import { ShortcutLine } from "../components/shortcut-line.slint";
+
+// Rust owns every value; the UI only displays it and sends intent.
+export global QuickSwitchState {
+    in property <bool> enabled;
+
+    callback set-enabled(bool);
+    callback open();
+}
+
+export component QuickSwitchPage inherits Rectangle {
+    in property <bool> narrow;
+
+    PageBody {
+        ToolHeader {
+            title: "Quick Switch";
+            description: "Switch between open windows with a grouped list and live preview.";
+            icon: Icons.window;
+            tool: Tool.app;
+            on: QuickSwitchState.enabled;
+            status: QuickSwitchState.enabled
+                ? "Hold the shortcut to browse open windows."
+                : "The shortcut is released.";
+            show-art: true;
+            switch-id: "switcher-enabled";
+            toggled(value) => { QuickSwitchState.set-enabled(value); }
+            Button {
+                text: "Open Quick Switch";
+                kind: ButtonKind.primary;
+                tool: Tool.app;
+                enabled: QuickSwitchState.enabled;
+                accessible-id: "open-quick-switch-page";
+                clicked => {
+                    AppState.cancel-recording();
+                    QuickSwitchState.open();
+                }
+            }
+        }
+        SettingGroup {
+            title: "Shortcut";
+            enabled: QuickSwitchState.enabled;
+            RowList {
+                SettingRow {
+                    title: "Open Quick Switch";
+                    description: "Hold the modifier keys and press again to move on.";
+                    enabled: QuickSwitchState.enabled;
+                    ShortcutLine {
+                        data: AppState.shell-rows[1];
+                        tool: Tool.app;
+                        enabled: QuickSwitchState.enabled;
+                    }
+                }
+            }
+        }
+        SettingGroup {
+            title: "How to use";
+            RowList {
+                SettingRow {
+                    title: "Hold, step, release";
+                    description: "Hold the modifier keys and press the shortcut key again to move to the next window. Release to switch.";
+                }
+                SettingRow {
+                    title: "Step backward or stay open";
+                    description: "Add Shift to step backward, or press Ctrl to keep Quick Switch open without holding keys.";
+                }
+                SettingRow {
+                    title: "Type to search";
+                    description: "Start typing to filter open windows by title or app name, press 1–9 to pick a row, or Esc to cancel.";
+                }
+            }
+        }
+    }
+}

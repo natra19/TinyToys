@@ -1,0 +1,564 @@
+// The panel of "Read text or QR code". Rust owns every word and what is shown.
+import { Tokens, Tool, Icons, Icon, Button, ButtonKind, IconButton, Pressable, FocusRing, ScrollArea, FocusTipLayer } from "@tt-ui/widgets.slint";
+
+export enum ReadView { working, text, codes, offer, downloading, message }
+
+// `shown` is `text` with invisible characters spelled out
+export struct ReadCode { text: string, shown: string, link: bool }
+
+export struct LanguageItem {
+    index: int,
+    name: string,
+    detail: string,
+    /// Per-script Windows UI font family (e.g. Microsoft YaHei UI for zh-Hans); empty uses Tokens.font.
+    font: string,
+    installed: bool,
+    selected: bool,
+    /// Non-empty on the first row of a group ("Installed" or "Available to download").
+    section: string,
+}
+
+component Note inherits Text {
+    color: Tokens.text2;
+    font-size: Tokens.font-small;
+    wrap: word-wrap;
+}
+
+component LanguageRow inherits Pressable {
+    in property <LanguageItem> item;
+    callback picked(int);
+
+    height: Tokens.control-height;
+    accessible-role: list-item;
+    accessible-label: self.item.detail == "" ? self.item.name : self.item.name + ", " + self.item.detail;
+    accessible-checkable: true;
+    accessible-checked: self.item.selected;
+    accessible-id: "cap-ocr-lang-" + self.item.index;
+    accessible-action-default => { self.picked(self.item.index); }
+    activated => { self.picked(self.item.index); }
+
+    Rectangle {
+        border-radius: Tokens.radius-control;
+        background: root.item.selected ? Tokens.tool(Tool.capture).tint
+            : root.hovered ? Tokens.hover : transparent;
+    }
+    if root.item.selected: Rectangle {
+        x: 0px;
+        y: 6px;
+        width: 3px;
+        height: parent.height - 12px;
+        border-radius: 2px;
+        background: Tokens.tool(Tool.capture).mid;
+    }
+    HorizontalLayout {
+        padding-left: Tokens.space-2 + 2px;
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-2;
+        Text {
+            text: root.item.name;
+            font-family: root.item.font != "" ? root.item.font : Tokens.font;
+            color: root.item.selected ? Tokens.tool(Tool.capture).text : Tokens.text;
+            font-weight: root.item.selected ? Tokens.weight-strong : Tokens.weight-normal;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+        if root.item.detail != "": HorizontalLayout {
+            spacing: Tokens.space-1;
+            alignment: end;
+            if !root.item.installed: VerticalLayout {
+                alignment: center;
+                Icon {
+                    source: Icons.arrow-download;
+                    size: 13px;
+                    tint: Tokens.text2;
+                }
+            }
+            Text {
+                text: root.item.detail;
+                font-family: root.item.font != "" ? root.item.font : Tokens.font;
+                color: Tokens.text2;
+                font-size: Tokens.font-small;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+        if root.item.selected: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.checkmark;
+                size: 14px;
+                tint: Tokens.tool(Tool.capture).text;
+            }
+        }
+    }
+    if root.ring: FocusRing { tool: Tool.capture; inset: true; }
+}
+
+export component ReadWindow inherits Window {
+    in property <ReadView> view;
+    /// Active language's own name ("Automatic", "Tiếng Việt", "日本語", ...).
+    in property <string> language-label;
+    /// Per-script font family for the closed Language button, offer/installing heading and body.
+    in property <string> language-font;
+    /// Per-script font family for the recognised text box; empty keeps Tokens.mono-font.
+    in property <string> text-font;
+    /// Tooltip naming the engine in use ("Engine: Windows ..."), never a separate control.
+    in property <string> engine-tip;
+    in property <bool> has-languages;
+    in property <[LanguageItem]> language-items;
+    in-out property <bool> picker-open;
+    /// Maximum height of the language picker scroll area (tests can raise it to render all rows).
+    in property <length> picker-max-height: 216px;
+    /// Height of the recognised text box; shrinks only on very short work areas.
+    in property <length> text-height: 160px;
+    in-out property <string> search-query <=> search-input.text;
+    in-out property <string> text <=> input.text;
+    in property <[ReadCode]> codes;
+    /// The line under the text, the progress line or the message.
+    in property <string> note;
+    in property <bool> error;
+    in property <string> heading;
+    /// The offer's words.
+    in property <string> body;
+    in property <float> progress;
+    in property <bool> indeterminate;
+    in property <string> primary-text;
+    in property <string> secondary-text;
+    out property <length> wanted-height: frame.preferred-height;
+    /// Current rendered height of the language picker scroll area when open, else 0.
+    out property <length> picker-list-height: root.choosing && root.picker-open ? picker-scroll.height : 0px;
+
+    callback pick-language(int);
+    callback search-changed(string);
+    callback picker-toggled();
+    callback copy();
+    callback copy-code(int);
+    callback open-code(int);
+    callback primary();
+    callback secondary();
+    callback dismiss();
+    /// The header dragged the panel by so much.
+    callback drag(length, length);
+    /// The header drag finished.
+    callback drag-ended();
+    public function grab-focus() { keys.focus(); }
+
+    changed picker-open => { root.picker-toggled(); }
+
+    // wherever another language could help
+    property <bool> choosing: root.has-languages && root.view != ReadView.codes;
+    // with one code there is room beside its buttons; with more it stays below the list
+    property <bool> beside: root.view == ReadView.codes && root.codes.length == 1 && root.secondary-text != "";
+
+    title: root.view == ReadView.codes ? "QR code" : "Text";
+    no-frame: true;
+    always-on-top: true;
+    width: 440px;
+    height: self.wanted-height;
+    background: Tokens.raised;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+    forward-focus: keys;
+
+    keys := FocusScope {
+        capture-key-pressed(event) => {
+            if (event.modifiers.control && event.text == Key.Return && root.view == ReadView.text) {
+                root.copy();
+                return accept;
+            }
+            reject
+        }
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.picker-open) {
+                    root.picker-open = false;
+                    return accept;
+                }
+                root.dismiss();
+                return accept;
+            }
+            if (event.text == Key.Return && !root.picker-open) {
+                if (root.view == ReadView.text) { root.copy(); return accept; }
+                if (root.view == ReadView.codes && root.codes.length > 0) { root.copy-code(0); return accept; }
+                if (root.primary-text != "") { root.primary(); return accept; }
+            }
+            if ((event.text == "o" || event.text == "O") && root.view == ReadView.codes) {
+                root.open-code(-1);
+                return accept;
+            }
+            reject
+        }
+        Rectangle {
+            border-width: Tokens.hairline;
+            border-color: Tokens.control-border;
+            accessible-role: groupbox;
+            accessible-label: root.title;
+            accessible-id: "cap-ocr";
+        }
+        frame := VerticalLayout {
+            padding: Tokens.space-3;
+            spacing: Tokens.space-2;
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    TouchArea {
+                        mouse-cursor: move;
+                        moved => {
+                            if (self.pressed) {
+                                root.drag(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+                            }
+                        }
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                                root.drag-ended();
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Tokens.space-2;
+                        alignment: start;
+                        VerticalLayout {
+                            alignment: center;
+                            Icon {
+                                source: root.view == ReadView.codes
+                                    ? @image-url("annotate-icons/qr-code.svg")
+                                    : @image-url("annotate-icons/scan-text.svg");
+                                tint: Tokens.text;
+                                size: Tokens.icon-small;
+                            }
+                        }
+                        Text {
+                            text: root.title;
+                            color: Tokens.text;
+                            font-size: Tokens.font-block;
+                            font-weight: Tokens.weight-strong;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                IconButton {
+                    icon: Icons.dismiss; label: "Close"; hint: "Close  Esc";
+                    tool: Tool.capture; accessible-id: "cap-ocr-close";
+                    clicked => { root.dismiss(); }
+                }
+            }
+            if root.choosing: HorizontalLayout {
+                spacing: Tokens.space-2;
+                Note { text: "Language"; width: 64px; vertical-alignment: center; }
+                lang-btn := Pressable {
+                    horizontal-stretch: 1;
+                    height: Tokens.control-height;
+                    accessible-role: button;
+                    accessible-label: "Language: " + root.language-label;
+                    accessible-description: root.engine-tip;
+                    accessible-expandable: true;
+                    accessible-expanded: root.picker-open;
+                    accessible-id: "cap-ocr-language";
+                    accessible-action-default => {
+                        root.picker-open = !root.picker-open;
+                        if (root.picker-open) { search-input.focus(); }
+                    }
+                    activated => {
+                        root.picker-open = !root.picker-open;
+                        if (root.picker-open) { search-input.focus(); }
+                    }
+
+                    Rectangle {
+                        border-radius: Tokens.radius-control;
+                        background: lang-btn.hovered ? Tokens.hover : Tokens.surface;
+                        border-width: lang-btn.ring || root.picker-open ? Tokens.stroke : Tokens.hairline;
+                        border-color: lang-btn.ring || root.picker-open
+                            ? Tokens.tool(Tool.capture).mid : Tokens.control-border;
+                    }
+                    HorizontalLayout {
+                        padding-left: Tokens.space-2;
+                        padding-right: Tokens.space-2;
+                        spacing: Tokens.space-2;
+                        Text {
+                            text: root.language-label;
+                            font-family: root.language-font != "" ? root.language-font : Tokens.font;
+                            color: Tokens.text;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                            accessible-role: none;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Icon {
+                                source: root.picker-open ? Icons.chevron-up : Icons.chevron-down;
+                                size: 14px;
+                                tint: Tokens.text2;
+                            }
+                        }
+                    }
+                    if lang-btn.ring: FocusRing { tool: Tool.capture; inset: true; }
+                }
+            }
+            // Searchable unified language picker (kept in tree so search-input stays bound)
+            Rectangle {
+                visible: root.choosing && root.picker-open;
+                height: self.visible ? picker-box.preferred-height : 0px;
+                clip: true;
+                border-radius: Tokens.radius-control;
+                border-width: self.visible ? Tokens.hairline : 0px;
+                border-color: Tokens.control-border;
+                background: Tokens.surface;
+                picker-box := VerticalLayout {
+                    padding: Tokens.space-2;
+                    spacing: Tokens.space-1;
+                    Rectangle {
+                        height: Tokens.control-height;
+                        border-radius: Tokens.radius-control;
+                        border-width: search-input.has-focus ? Tokens.stroke : Tokens.hairline;
+                        border-color: search-input.has-focus
+                            ? Tokens.tool(Tool.capture).mid : Tokens.control-border;
+                        background: Tokens.raised;
+                        HorizontalLayout {
+                            padding-left: Tokens.space-2;
+                            padding-right: Tokens.space-2;
+                            spacing: Tokens.space-1;
+                            VerticalLayout {
+                                alignment: center;
+                                Icon { source: Icons.search; size: 14px; tint: Tokens.text2; }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                if search-input.text == "": Text {
+                                    text: "Search languages\u{2026}";
+                                    width: parent.width;
+                                    color: Tokens.text2;
+                                    vertical-alignment: center;
+                                    height: parent.height;
+                                    accessible-role: none;
+                                }
+                                search-input := TextInput {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    single-line: true;
+                                    vertical-alignment: center;
+                                    color: Tokens.text;
+                                    enabled: root.choosing && root.picker-open;
+                                    accessible-role: text-input;
+                                    accessible-label: "Search languages";
+                                    accessible-id: "cap-ocr-language-search";
+                                    edited => { root.search-changed(self.text); }
+                                }
+                            }
+                        }
+                    }
+                    picker-scroll := ScrollArea {
+                        height: min(max(lang-list.preferred-height, 36px), root.picker-max-height);
+                        lang-list := VerticalLayout {
+                            // Clear of the scrollbar (Tokens.scrollbar + Tokens.stroke) plus at least 8 px gap.
+                            padding-right: Tokens.scrollbar + Tokens.stroke + Tokens.space-2;
+                            alignment: start;
+                            spacing: 2px;
+                            if root.language-items.length == 0: Note {
+                                text: "No matching language.";
+                                horizontal-alignment: center;
+                            }
+                            for item in root.language-items: VerticalLayout {
+                                spacing: 2px;
+                                if item.section != "": Text {
+                                    text: item.section;
+                                    color: Tokens.text2;
+                                    font-size: Tokens.font-small;
+                                    font-weight: Tokens.weight-strong;
+                                    accessible-role: none;
+                                }
+                                LanguageRow {
+                                    item: item;
+                                    picked(idx) => {
+                                        root.picker-open = false;
+                                        root.pick-language(idx);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // kept while hidden, so that the text stays bound
+            Rectangle {
+                visible: root.view == ReadView.text;
+                height: root.view == ReadView.text ? root.text-height : 0px;
+                border-radius: Tokens.radius-control;
+                border-width: input.has-focus ? Tokens.stroke : Tokens.hairline;
+                border-color: input.has-focus ? Tokens.tool(Tool.capture).mid : Tokens.control-border;
+                flick := Flickable {
+                    x: Tokens.space-2;
+                    y: Tokens.space-2;
+                    width: parent.width - 2 * Tokens.space-2;
+                    height: max(0px, parent.height - 2 * Tokens.space-2);
+                    content-width: self.width;
+                    content-height: max(self.height, input.preferred-height);
+                    input := TextInput {
+                        width: flick.width;
+                        height: flick.content-height;
+                        single-line: false;
+                        wrap: word-wrap;
+                        color: Tokens.text;
+                        font-family: root.text-font != "" ? root.text-font : Tokens.mono-font;
+                        font-size: 13px;
+                        enabled: root.view == ReadView.text;
+                        accessible-role: text-input;
+                        accessible-label: "Text that was read";
+                        accessible-value: self.text;
+                        accessible-id: "cap-ocr-text";
+                        cursor-position-changed(at) => {
+                            if (at.y + flick.content-y < 0px) {
+                                flick.content-y = -at.y;
+                            } else if (at.y + flick.content-y > flick.height - 20px) {
+                                flick.content-y = flick.height - 20px - at.y;
+                            }
+                        }
+                    }
+                }
+            }
+            if root.view == ReadView.codes: ScrollArea {
+                height: min(list.preferred-height, 320px);
+                list := VerticalLayout {
+                    alignment: start;
+                    spacing: Tokens.space-3;
+                    for code[index] in root.codes: VerticalLayout {
+                        spacing: Tokens.space-2;
+                        Rectangle {
+                            border-radius: Tokens.radius-control;
+                            border-width: Tokens.hairline;
+                            border-color: Tokens.control-border;
+                            height: content.preferred-height + 2 * Tokens.space-2;
+                            content := Text {
+                                x: Tokens.space-2;
+                                y: Tokens.space-2;
+                                width: parent.width - 2 * Tokens.space-2;
+                                text: code.shown;
+                                color: Tokens.text;
+                                font-family: Tokens.mono-font;
+                                font-size: 13px;
+                                wrap: char-wrap;
+                                accessible-role: AccessibleRole.text;
+                                accessible-label: code.shown;
+                                accessible-id: "cap-qr-text";
+                            }
+                        }
+                        if code.link: Note { text: "A web address. Check it before you open it."; }
+                        HorizontalLayout {
+                            spacing: Tokens.space-2;
+                            if root.beside: Button {
+                                text: root.secondary-text;
+                                tool: Tool.capture;
+                                on-raised: true;
+                                accessible-id: "cap-ocr-secondary";
+                                clicked => { root.secondary(); }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            if code.link: Button {
+                                text: "Open link";
+                                icon: Icons.open;
+                                tool: Tool.capture;
+                                on-raised: true;
+                                hint: "Open link  O";
+                                accessible-id: "cap-qr-open";
+                                clicked => { root.open-code(index); }
+                            }
+                            Button {
+                                text: "Copy";
+                                icon: Icons.copy;
+                                kind: ButtonKind.primary;
+                                tool: Tool.capture;
+                                hint: "Copy  Enter";
+                                accessible-id: "cap-qr-copy";
+                                clicked => { root.copy-code(index); }
+                            }
+                        }
+                    }
+                }
+            }
+            if root.view == ReadView.offer: Text {
+                text: root.heading;
+                font-family: root.language-font != "" ? root.language-font : Tokens.font;
+                color: Tokens.text;
+                font-weight: Tokens.weight-strong;
+                wrap: word-wrap;
+            }
+            if root.view == ReadView.offer: Note {
+                text: root.body;
+                font-family: root.language-font != "" ? root.language-font : Tokens.font;
+                accessible-id: "cap-ocr-offer";
+            }
+            if root.view == ReadView.downloading: Text {
+                text: root.heading;
+                font-family: root.language-font != "" ? root.language-font : Tokens.font;
+                color: Tokens.text;
+                font-weight: Tokens.weight-strong;
+            }
+            if root.view == ReadView.downloading: Rectangle {
+                height: 6px;
+                border-radius: 3px;
+                background: Tokens.line;
+                accessible-role: progress-indicator;
+                accessible-label: "Download";
+                accessible-value: root.indeterminate ? "Installing" : round(root.progress * 100) + "%";
+                Rectangle {
+                    x: root.indeterminate ? parent.width * 0.25 : 0px;
+                    width: root.indeterminate ? parent.width * 0.5 : parent.width * root.progress;
+                    border-radius: 3px;
+                    background: Tokens.tool(Tool.capture).mid;
+                }
+            }
+            if root.view == ReadView.downloading: Note { text: root.body; }
+            // a message gets the full width: it can be long
+            if root.view == ReadView.message && root.note != "": Note {
+                text: root.note;
+                font-family: root.language-font != "" ? root.language-font : Tokens.font;
+                color: root.error ? Tokens.danger : Tokens.text2;
+                accessible-role: AccessibleRole.text;
+                accessible-label: root.note;
+                accessible-id: "cap-ocr-message";
+            }
+            // no empty row when there is nothing to say or press
+            if (root.view != ReadView.message && root.note != "") || root.primary-text != ""
+                || (root.secondary-text != "" && !root.beside): HorizontalLayout {
+                spacing: Tokens.space-2;
+                if root.view != ReadView.message: Note {
+                    text: root.note;
+                    color: root.error ? Tokens.danger : Tokens.text2;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: root.note;
+                    accessible-id: "cap-ocr-message";
+                }
+                if root.view == ReadView.message: Rectangle { horizontal-stretch: 1; }
+                if root.secondary-text != "" && !root.beside: Button {
+                    text: root.secondary-text;
+                    tool: Tool.capture;
+                    on-raised: true;
+                    accessible-id: "cap-ocr-secondary";
+                    clicked => { root.secondary(); }
+                }
+                if root.primary-text != "": Button {
+                    text: root.primary-text;
+                    kind: ButtonKind.primary;
+                    tool: Tool.capture;
+                    accessible-id: "cap-ocr-primary";
+                    clicked => { root.primary(); }
+                }
+                if root.view == ReadView.text: Button {
+                    text: "Copy";
+                    icon: Icons.copy;
+                    kind: ButtonKind.primary;
+                    tool: Tool.capture;
+                    hint: "Copy  Ctrl+Enter";
+                    accessible-id: "cap-ocr-copy";
+                    clicked => { root.copy(); }
+                }
+            }
+        }
+    }
+    FocusTipLayer { }
+}

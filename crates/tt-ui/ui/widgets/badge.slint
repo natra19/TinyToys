@@ -1,0 +1,32 @@
+// A state word on a tile, row or strip (style v4).
+import { Tokens } from "../tokens.slint";
+
+/// Keeps its own size: centre it in a taller row with a `VerticalLayout { alignment: center; }`.
+export component Badge inherits Rectangle {
+    in property <string> text;
+    in property <bool> warning;
+
+    width: line.preferred-width;
+    height: line.preferred-height;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: Tokens.radius-small;
+    border-width: Tokens.hairline;
+    border-color: self.warning ? Tokens.warning : Tokens.control-border;
+    background: self.warning ? Tokens.warning-fill : Tokens.raised;
+
+    accessible-role: AccessibleRole.text;
+    accessible-label: self.text;
+
+    line := HorizontalLayout {
+        padding-left: Tokens.space-1;
+        padding-right: Tokens.space-1;
+        Text {
+            text: root.text;
+            color: root.warning ? Tokens.warning : Tokens.text;
+            font-size: Tokens.font-small;
+            font-weight: Tokens.weight-strong;
+            accessible-role: none;
+        }
+    }
+}

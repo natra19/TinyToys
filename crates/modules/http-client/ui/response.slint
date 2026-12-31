@@ -1,0 +1,509 @@
+// The response part: one tinted status block, the tabs and the shared viewer.
+import { Tokens, Tool, Icons, Button, ButtonKind, IconButton, Tabs, TabStrip, Block, Icon } from "@tt-ui/widgets.slint";
+import { ListView } from "std-widgets.slint";
+import { TextViewer } from "@tt-ui/viewer.slint";
+import { HttpData } from "data.slint";
+import { Field } from "field.slint";
+import { Hint, Badge } from "common.slint";
+import { ScrollArea } from "@tt-ui/widgets/scroll.slint";
+import { TimelinePage, TimelineData } from "timeline.slint";
+
+component Status inherits Block {
+    tool: Tool.http;
+    height: HttpData.res-state == 3 ? 48px : 52px;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: HttpData.res-title;
+    accessible-id: "http-status";
+    accessible-live-region: polite;
+    HorizontalLayout {
+        padding-left: Tokens.space-4;
+        padding-right: Tokens.space-2;
+        spacing: HttpData.res-state == 3 ? Tokens.space-3 : Tokens.space-4;
+        if HttpData.res-state == 3: VerticalLayout {
+            alignment: center;
+            Icon { source: Icons.error-circle; tint: Tokens.danger; size: Tokens.icon-large; }
+        }
+        Text {
+            text: HttpData.res-title;
+            color: HttpData.res-state == 2 && HttpData.res-kind == 2 ? Tokens.danger : Tokens.text;
+            font-size: Tokens.font-title;
+            font-weight: Tokens.weight-strong;
+            vertical-alignment: center;
+        }
+        if HttpData.res-state == 1: Hint {
+            text: HttpData.res-sentence;
+            color: Tokens.text;
+            font-size: Tokens.font-body;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        if HttpData.res-state == 3: Hint {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: HttpData.res-phase;
+            color: Tokens.text;
+            vertical-alignment: center;
+        }
+        if HttpData.res-state == 3 && TimelineData.available: VerticalLayout {
+            alignment: center;
+            Button {
+                text: "View timeline";
+                tool: Tool.http;
+                on-block: true;
+                accessible-id: "http-view-timeline";
+                clicked => { HttpData.act("res-tab", 4); }
+            }
+        }
+        if HttpData.res-state != 1 && HttpData.res-state != 2 && HttpData.res-state != 3 && HttpData.res-state != 5: Rectangle { horizontal-stretch: 1; }
+        if HttpData.res-state == 5: Text {
+            text: HttpData.res-sentence;
+            color: Tokens.text;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        if HttpData.res-state == 5: VerticalLayout {
+            alignment: center;
+            Button {
+                text: "Stop";
+                tool: Tool.http;
+                on-block: true;
+                accessible-id: "http-stop";
+                clicked => { HttpData.act("stop-stream", 0); }
+            }
+        }
+        if HttpData.res-state == 1: VerticalLayout {
+            alignment: center;
+            Button {
+                text: "Cancel";
+                tool: Tool.http;
+                on-block: true;
+                accessible-id: "http-cancel";
+                clicked => { HttpData.act("send", 0); }
+            }
+        }
+        if HttpData.res-state == 2: VerticalLayout {
+            alignment: center;
+            Button {
+                text: HttpData.res-time;
+                label: "Time " + HttpData.res-time;
+                hint: "Show the timeline";
+                tool: Tool.http;
+                on-block: true;
+                accessible-id: "http-time";
+                clicked => { HttpData.act("timing", 0); }
+            }
+        }
+        if HttpData.res-state == 2: Text { text: HttpData.res-size; color: Tokens.text; vertical-alignment: center; }
+        if HttpData.res-state == 2: Text { text: HttpData.res-protocol; color: Tokens.text; vertical-alignment: center; }
+        if HttpData.res-state == 2 && HttpData.res-redirects != "": VerticalLayout {
+            alignment: center;
+            Button {
+                text: HttpData.res-redirects;
+                tool: Tool.http;
+                on-block: true;
+                clicked => { HttpData.act("chain", 0); }
+            }
+        }
+        if HttpData.res-state == 2 && HttpData.unchecked: VerticalLayout {
+            alignment: center;
+            Badge { text: HttpData.drawer ? "Unchecked" : "Certificate not checked"; }
+        }
+        if HttpData.res-state == 2: Rectangle { horizontal-stretch: 1; }
+        if HttpData.res-state == 2: VerticalLayout {
+            alignment: center;
+            Button {
+                text: HttpData.drawer ? "Copy" : "Copy body";
+                label: "Copy body";
+                icon: Icons.copy;
+                tool: Tool.http;
+                on-block: true;
+                accessible-id: "http-copy-body";
+                clicked => { HttpData.act("copy-body", 0); }
+            }
+        }
+        if HttpData.res-state == 2: VerticalLayout {
+            alignment: center;
+            Button {
+                text: "Save";
+                icon: Icons.save;
+                tool: Tool.http;
+                on-block: true;
+                accessible-id: "http-save-response";
+                clicked => { HttpData.act("save-response", 0); }
+            }
+        }
+    }
+}
+
+component Empty inherits VerticalLayout {
+    alignment: center;
+    spacing: Tokens.space-2;
+    padding: Tokens.space-4;
+    Text {
+        text: HttpData.pristine ? "Send a request" : HttpData.res-sentence;
+        color: Tokens.text;
+        font-size: Tokens.font-block;
+        font-weight: Tokens.weight-strong;
+        horizontal-alignment: center;
+    }
+    Text {
+        text: HttpData.pristine ? "Type a URL above and press Ctrl+Enter." : HttpData.res-detail;
+        color: Tokens.text2;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    if HttpData.pristine: Text {
+        text: "Values that change, like a server address, can be variables: {{base_url}}/users. Set them under Environments.";
+        color: Tokens.text2;
+        font-size: Tokens.font-small;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    if HttpData.pristine: HorizontalLayout {
+        alignment: center;
+        spacing: Tokens.space-3;
+        padding-top: Tokens.space-3;
+        VerticalLayout {
+            Text { text: "Paste a cURL command"; color: Tokens.text; font-weight: Tokens.weight-strong; }
+            Hint { text: "Method, headers and body are filled in."; }
+        }
+        VerticalLayout {
+            alignment: center;
+            Button {
+                text: "Paste cURL";
+                icon: Icons.clipboard-paste;
+                tool: Tool.http;
+                accessible-id: "http-paste-curl";
+                clicked => { HttpData.act("paste-curl", 0); }
+            }
+        }
+    }
+}
+
+// left aligned under the band, which says what happened
+component Failed inherits VerticalLayout {
+    alignment: start;
+    spacing: Tokens.space-3;
+    padding: Tokens.space-2;
+    // with the padding of the pane, 20 px from its edge
+    padding-left: Tokens.space-2;
+    Text {
+        text: HttpData.res-sentence;
+        color: Tokens.text;
+        wrap: word-wrap;
+    }
+    if HttpData.res-code != "": Hint { text: HttpData.res-code; }
+    HorizontalLayout {
+        alignment: start;
+        spacing: Tokens.space-2;
+        for action[index] in HttpData.res-actions: Button {
+            text: action.label;
+            tool: Tool.http;
+            kind: index == 0 && action.label != "Send again" ? ButtonKind.primary : ButtonKind.secondary;
+            accessible-id: action.id;
+            clicked => { HttpData.act("error-action", index); }
+        }
+    }
+}
+
+component CookiePage inherits VerticalLayout {
+    spacing: Tokens.space-1;
+    if HttpData.cookies.length == 0: Hint { text: "No cookies for this request."; }
+    ListView {
+        vertical-stretch: 1;
+        for cookie[index] in HttpData.cookies: Rectangle {
+            height: Tokens.control-height + 4px;
+            accessible-role: AccessibleRole.list-item;
+            accessible-label: cookie.name + ", " + cookie.place + ", " + cookie.expires;
+            Rectangle { y: parent.height - self.height; height: Tokens.hairline; background: Tokens.line; }
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                Text { horizontal-stretch: 2; preferred-width: 0px; text: cookie.name; color: Tokens.text; font-family: Tokens.mono-font; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                Text { horizontal-stretch: 3; preferred-width: 0px; text: cookie.value; color: Tokens.text; font-family: Tokens.mono-font; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                Text { horizontal-stretch: 2; preferred-width: 0px; text: cookie.place; color: Tokens.text2; vertical-alignment: center; overflow: elide; }
+                Text { width: 112px; text: cookie.expires; color: Tokens.text2; font-size: Tokens.font-small; vertical-alignment: center; overflow: elide; }
+                VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        icon: Icons.dismiss;
+                        label: "Delete cookie " + cookie.name;
+                        hint: "Delete cookie";
+                        tool: Tool.http;
+                        clicked => { HttpData.act("cookie-delete", index); }
+                    }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: Tokens.space-3;
+        Button {
+            text: HttpData.cookies-clear;
+            tool: Tool.http;
+            enabled: HttpData.cookies.length > 0;
+            accessible-id: "http-cookies-clear";
+            clicked => { HttpData.act("cookies-clear", 0); }
+        }
+        Hint { text: "Cookies are kept per environment, on this PC."; vertical-alignment: center; horizontal-stretch: 1; }
+    }
+}
+
+component PicturePage inherits VerticalLayout {
+    spacing: Tokens.space-1;
+    area := Rectangle {
+        vertical-stretch: 1;
+        clip: true;
+        // the picture's own size must not reach the layout
+        preferred-width: 0px;
+        preferred-height: 0px;
+        min-height: 0px;
+        // set by handlers: a binding on the area's size would loop through the layout
+        property <float> scale: 1;
+        property <int> source-width: HttpData.picture-width;
+        function fit() {
+            self.scale = HttpData.picture-width <= 0 ? 1
+                : min(1, self.width / (HttpData.picture-width * 1px), self.height / (HttpData.picture-height * 1px));
+        }
+        init => { self.fit(); }
+        changed width => { self.fit(); }
+        changed height => { self.fit(); }
+        changed source-width => { self.fit(); }
+        Image {
+            width: HttpData.picture-width * 1px * area.scale;
+            height: HttpData.picture-height * 1px * area.scale;
+            source: HttpData.picture;
+            image-fit: fill;
+            accessible-role: AccessibleRole.image;
+            accessible-label: "Response picture";
+        }
+        if HttpData.picture-note != "": Hint { text: HttpData.picture-note; horizontal-alignment: center; }
+    }
+    if HttpData.picture-width > 0: Hint {
+        text: HttpData.picture-kind + " · " + HttpData.picture-width + " × " + HttpData.picture-height
+            + " · shown at " + round(area.scale * 100) + "%";
+    }
+}
+
+export component ResponsePane inherits Rectangle {
+    // a draft that was not sent: one line in place of the status and the empty view
+    in property <bool> idle;
+    property <bool> focus-viewer-now;
+    public function focus-viewer() {
+        if (HttpData.res-state == 2) { self.focus-viewer-now = !self.focus-viewer-now; }
+    }
+    background: Tokens.surface;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Response";
+    property <bool> timeline: HttpData.res-tab == 4 && TimelineData.available && HttpData.res-state != 5;
+    // the search row has room to say how to leave it
+    property <bool> esc-fits: self.width >= (HttpData.preview-available ? 920px : 840px);
+    property <bool> previewing: HttpData.res-state == 2 && HttpData.res-tab == 0 && HttpData.view-mode == 2 && HttpData.preview-available;
+    if root.idle: HorizontalLayout {
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-3;
+        spacing: Tokens.space-4;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "Not sent";
+        accessible-id: "http-status";
+        Text { text: "Not sent"; color: Tokens.text; font-weight: Tokens.weight-strong; vertical-alignment: center; }
+        Hint { horizontal-stretch: 1; text: "Press Ctrl+Enter to send."; font-size: Tokens.font-body; vertical-alignment: center; }
+    }
+    if !root.idle: VerticalLayout {
+        padding: Tokens.space-2;
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-3;
+        spacing: Tokens.space-2;
+        if !(HttpData.res-state == 0 && HttpData.pristine): Status { }
+        // without a response the timeline is what there is beside the message
+        if (HttpData.res-state == 3 || HttpData.res-state == 4) && TimelineData.available: HorizontalLayout {
+            height: Tokens.control-height;
+            alignment: start;
+            TabStrip {
+                label: "Response";
+                tool: Tool.http;
+                show-icons: false;
+                items: [{ text: "Result", id: "http-res-result" }, { text: "Timeline", id: "http-res-timeline" }];
+                current: HttpData.res-tab == 4 ? 1 : 0;
+                selection-requested(i) => { HttpData.act("res-tab", i == 1 ? 4 : 0); }
+            }
+        }
+        if HttpData.res-state == 0 || (HttpData.res-state == 4 && !root.timeline): ScrollArea {
+            vertical-stretch: 1;
+            preferred-height: 0px;
+            min-height: 0px;
+            drag-scroll: false;
+            Empty { min-height: parent.height; }
+        }
+        if HttpData.res-state == 1: Text {
+            text: HttpData.res-detail;
+            color: Tokens.text2;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            vertical-stretch: 1;
+        }
+        if HttpData.res-state == 3 && !root.timeline: ScrollArea {
+            vertical-stretch: 1;
+            preferred-height: 0px;
+            min-height: 0px;
+            drag-scroll: false;
+            Failed { min-height: parent.height; }
+        }
+        if (HttpData.res-state == 3 || HttpData.res-state == 4) && root.timeline: TimelinePage {
+            vertical-stretch: 1;
+            preferred-height: 0px;
+            min-height: 0px;
+        }
+        if HttpData.res-state == 2 && HttpData.res-notes != "": Rectangle {
+            height: notes.preferred-height + 2 * Tokens.space-2;
+            background: Tokens.warning-fill;
+            border-radius: Tokens.radius-small;
+            accessible-role: AccessibleRole.text;
+            accessible-label: HttpData.res-notes;
+            notes := Text {
+                x: Tokens.space-2;
+                width: parent.width - 2 * self.x;
+                height: parent.height;
+                text: HttpData.res-notes;
+                color: Tokens.text;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+        if HttpData.res-state == 2: HorizontalLayout {
+            height: Tokens.control-height;
+            spacing: Tokens.space-2;
+            TabStrip {
+                label: "Response";
+                tool: Tool.http;
+                show-icons: false;
+                items: [
+                    { text: "Body", id: "http-res-body" },
+                    { text: HttpData.res-headers-label, id: "http-res-headers" },
+                    { text: HttpData.cookies-label, id: "http-res-cookies" },
+                    { text: "Sent", id: "http-res-sent" },
+                    { text: "Timeline", id: "http-res-timeline" },
+                ];
+                current: HttpData.res-tab;
+                selection-requested(i) => { HttpData.act("res-tab", i); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if HttpData.res-tab == 1 && (!HttpData.find-open || root.width >= 920px): Button {
+                text: "Copy all";
+                tool: Tool.http;
+                clicked => { HttpData.act("copy-headers", 0); }
+            }
+            if HttpData.find-open: find := Field {
+                width: 180px;
+                key: "find";
+                id: "http-find";
+                label: "Find in response";
+                placeholder: "Find in response";
+                value: HttpData.find-text;
+                property <int> serial: HttpData.find-serial;
+                init => { self.focus-all(); }
+                changed serial => { self.focus-all(); }
+                key-event(e) => {
+                    if (e.text == Key.Return) {
+                        HttpData.act(e.modifiers.shift ? "find-previous" : "find-next", 0);
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            if HttpData.find-open: Text {
+                text: HttpData.find-count;
+                color: Tokens.text2;
+                vertical-alignment: center;
+            }
+            if HttpData.find-open && root.esc-fits: Hint { text: "Esc to close"; vertical-alignment: center; }
+            if HttpData.find-open && !root.esc-fits: IconButton {
+                icon: Icons.dismiss;
+                label: "Close find";
+                hint: "Close find (Esc)";
+                tool: Tool.http;
+                clicked => { HttpData.act("escape", 0); }
+            }
+            // Esc leaves the search on the match, where Ctrl+U takes it
+            if !HttpData.find-open && HttpData.res-tab == 0 && HttpData.view-mode == 0 && HttpData.json-shown: Button {
+                text: "Save as variable…";
+                hint: "Save as variable (Ctrl+U)";
+                tool: Tool.http;
+                accessible-id: "http-use-value";
+                clicked => { HttpData.act("use-value", 0); }
+            }
+            if !HttpData.find-open && HttpData.res-tab != 2 && HttpData.res-tab != 4 && !root.previewing: Button {
+                text: "Find";
+                label: "Find";
+                icon: Icons.search;
+                hint: "Find in response (Ctrl+F)";
+                tool: Tool.http;
+                accessible-id: "http-find-open";
+                clicked => { HttpData.act("find", 0); }
+            }
+            if HttpData.res-tab == 0 && (HttpData.pretty-available || HttpData.preview-available): Tabs {
+                label: "View";
+                tool: Tool.http;
+                items: HttpData.preview-available ? [{ text: "Pretty" }, { text: "Raw" }, { text: "Preview" }]
+                    : [{ text: "Pretty" }, { text: "Raw" }];
+                current: HttpData.view-mode;
+                selection-requested(i) => { HttpData.act("view-mode", i); }
+            }
+        }
+        // one part takes the rest of the height, with the pages on top of each other in it
+        if HttpData.res-state == 2 || HttpData.res-state == 5: Rectangle {
+            vertical-stretch: 1;
+            preferred-height: 0px;
+            min-height: 0px;
+            property <bool> focus-it: root.focus-viewer-now;
+            property <bool> previewing: root.previewing;
+            property <bool> cookies: HttpData.res-state == 2 && HttpData.res-tab == 2;
+            viewer := TextViewer {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+                visible: !parent.cookies && !parent.previewing && !root.timeline;
+                view: HttpData.view;
+                id: "http-response";
+                event(e) => { HttpData.viewer-event(e) }
+            }
+            if self.cookies: CookiePage {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+            }
+            if HttpData.res-state == 2 && root.timeline: TimelinePage {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+            }
+            if self.previewing: PicturePage {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+            }
+            if HttpData.res-state == 5 && HttpData.stream-behind: Rectangle {
+                x: parent.width - self.width - Tokens.space-4;
+                y: parent.height - self.height - Tokens.space-2;
+                width: newest.preferred-width;
+                height: Tokens.control-height;
+                background: Tokens.surface;
+                border-radius: Tokens.radius-control;
+                newest := Button {
+                    text: "Newest";
+                    hint: "Follow the stream again";
+                    tool: Tool.http;
+                    accessible-id: "http-stream-newest";
+                    clicked => { HttpData.act("stream-newest", 0); }
+                }
+            }
+            changed focus-it => { viewer.take-focus(); }
+        }
+        if HttpData.res-state == 2 && !root.timeline && HttpData.view-note != "": Hint { text: HttpData.view-note; }
+    }
+}

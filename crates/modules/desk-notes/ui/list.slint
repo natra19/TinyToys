@@ -1,0 +1,334 @@
+// All notes: search, the Notes and Trash tabs, one row per note.
+import { ListView, Palette } from "std-widgets.slint";
+import { Tokens, Tool, Icons, Icon, IconButton, Button, ButtonKind, NoteColor, TabStrip, Block, TextField, FocusRing, FocusTipLayer } from "@tt-ui/widgets.slint";
+
+export enum ListTab { notes, trash }
+
+export struct ListRowData {
+    id: string,
+    color: NoteColor,
+    title: string,
+    second: string,
+    // "2/5 · Today 14:05"
+    meta: string,
+    // "Open", "Pinned"
+    state: string,
+    unreadable: bool,
+}
+
+component Row inherits FocusScope {
+    in property <ListRowData> data;
+    in property <bool> trash;
+    in property <bool> confirming;
+    in property <bool> current;
+    callback open();
+    callback delete();
+    callback restore();
+    callback ask();
+    callback confirm();
+    callback cancel();
+    callback focused();
+    callback key(KeyEvent) -> bool;
+
+    // 58 px, as drawn: rows are told apart by space, not by lines
+    height: 58px;
+    focus-on-click: false;
+    changed has-focus => { if (self.has-focus) { self.focused(); } }
+    key-pressed(event) => { root.key(event) ? EventResult.accept : EventResult.reject }
+
+    accessible-role: list-item;
+    accessible-id: "notes-row-" + self.data.id;
+    accessible-label: self.data.title + (self.data.second == "" ? "" : ", " + self.data.second);
+    accessible-description: self.data.meta + (self.data.state == "" ? "" : " " + self.data.state);
+    accessible-item-selectable: true;
+    accessible-item-selected: self.current;
+    accessible-action-default => { self.open(); }
+
+    property <int> weight: self.current ? Tokens.weight-strong : Tokens.weight-normal;
+
+    plate := Rectangle {
+        x: Tokens.space-2;
+        width: root.width - 2 * self.x;
+        border-radius: Tokens.radius-item;
+        background: root.current ? Tokens.notes.tint : touch.has-hover ? Tokens.hover : transparent;
+        animate background { duration: Tokens.move; }
+        if root.current: Rectangle {
+            x: 0;
+            y: Tokens.space-1 + Tokens.stroke;
+            width: Tokens.nav-bar;
+            height: parent.height - 2 * self.y;
+            border-radius: Tokens.radius-small;
+            background: Tokens.notes.mid;
+        }
+    }
+    touch := TouchArea {
+        clicked => {
+            root.focus();
+            root.open();
+        }
+    }
+    HorizontalLayout {
+        padding-left: Tokens.space-4;
+        padding-right: Tokens.space-3;
+        spacing: Tokens.space-3;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 30px;
+                height: 36px;
+                border-radius: Tokens.radius-small;
+                border-width: Tokens.hairline;
+                border-color: Tokens.line;
+                background: Tokens.note(root.data.color).paper;
+                clip: true;
+                Rectangle { y: 0; height: Tokens.space-2; background: Tokens.note(root.data.color).strip; }
+                if root.data.unreadable: Icon { x: 7px; y: 13px; source: Icons.warning; size: Tokens.icon-small; tint: Tokens.danger; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: root.data.title;
+                color: Tokens.text;
+                font-weight: Tokens.weight-strong;
+                overflow: elide;
+                accessible-role: none;
+            }
+            if root.data.second != "": Text {
+                text: root.data.second;
+                color: Tokens.text2;
+                font-size: Tokens.font-small;
+                font-weight: root.weight;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+        if !root.confirming: VerticalLayout {
+            alignment: center;
+            Text {
+                text: root.data.meta;
+                color: Tokens.text2;
+                font-size: Tokens.font-small;
+                font-weight: root.weight;
+                horizontal-alignment: right;
+                accessible-role: none;
+            }
+            if root.data.state != "": Text {
+                text: root.data.state;
+                color: Tokens.notes.text;
+                font-size: Tokens.font-small;
+                font-weight: Tokens.weight-strong;
+                horizontal-alignment: right;
+                accessible-role: none;
+            }
+        }
+        if !root.confirming && !root.trash: VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.delete;
+                label: "Delete";
+                tool: Tool.notes;
+                accessible-id: "notes-delete-" + root.data.id;
+                clicked => { root.delete(); }
+            }
+        }
+        if !root.confirming && root.trash: HorizontalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            spacing: Tokens.space-1;
+            VerticalLayout { alignment: center; IconButton {
+                icon: Icons.arrow-counterclockwise;
+                label: "Restore";
+                tool: Tool.notes;
+                accessible-id: "notes-restore-" + root.data.id;
+                clicked => { root.restore(); }
+            } }
+            VerticalLayout { alignment: center; IconButton {
+                icon: Icons.delete;
+                label: "Delete permanently";
+                tool: Tool.notes;
+                accessible-id: "notes-forever-" + root.data.id;
+                clicked => { root.ask(); }
+            } }
+        }
+        if root.confirming: HorizontalLayout {
+            spacing: Tokens.space-2;
+            VerticalLayout { alignment: center; Text { text: "Delete permanently?"; color: Tokens.text; } }
+            VerticalLayout { alignment: center; Button {
+                text: "Delete";
+                kind: ButtonKind.danger;
+                tool: Tool.notes;
+                accessible-id: "notes-confirm-" + root.data.id;
+                clicked => { root.confirm(); }
+            } }
+            VerticalLayout { alignment: center; Button {
+                text: "Cancel";
+                tool: Tool.notes;
+                accessible-id: "notes-cancel-" + root.data.id;
+                init => { self.focus(); }
+                clicked => { root.cancel(); }
+            } }
+        }
+    }
+    if root.has-focus: Rectangle {
+        x: plate.x;
+        width: plate.width;
+        FocusRing { tool: Tool.notes; inset: true; radius: Tokens.radius-item; }
+    }
+}
+
+export component NotesWindowUi inherits Window {
+    in property <[ListRowData]> rows;
+    in property <ListTab> tab;
+    in property <string> empty-text;
+    in property <string> info;
+    in property <string> confirming;
+    in-out property <int> current: -1;
+    in-out property <string> query <=> search.text;
+
+    callback query-edited();
+    callback tab-requested(ListTab);
+    callback new-note();
+    callback open(string);
+    callback delete(string);
+    callback restore(string);
+    callback ask(string);
+    callback confirm(string);
+    callback cancel();
+    callback open-first();
+    callback escape();
+
+    public function focus-search() { search.focus(); }
+
+    property <bool> is-dark: Tokens.dark;
+    changed is-dark => { Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light; }
+    init => { Palette.color-scheme = self.is-dark ? ColorScheme.dark : ColorScheme.light; }
+
+    title: "All notes - Desk Notes";
+    background: Tokens.surface;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+    preferred-width: 720px;
+    preferred-height: 520px;
+    min-width: 420px;
+    min-height: 320px;
+    forward-focus: search;
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.escape(); return accept; }
+            reject
+        }
+        VerticalLayout {
+            // the window's one tinted block: search, and the only primary button
+            HorizontalLayout {
+                padding: Tokens.space-3;
+                padding-bottom: Tokens.space-2;
+                Block {
+                    tool: Tool.notes;
+                    HorizontalLayout {
+                        padding: Tokens.space-3;
+                        spacing: Tokens.space-2;
+                        search := TextField {
+                            horizontal-stretch: 1;
+                            label: "Search notes";
+                            placeholder: "Search notes";
+                            icon: Icons.search;
+                            tool: Tool.notes;
+                            accessible-id: "notes-search";
+                            edited => { root.query-edited(); }
+                            accepted => { root.open-first(); }
+                            key(event) => {
+                                if (event.text == Key.DownArrow && root.rows.length > 0) {
+                                    root.current = 0;
+                                    return accept;
+                                }
+                                reject
+                            }
+                        }
+                        Button {
+                            text: "New note";
+                            kind: ButtonKind.primary;
+                            tool: Tool.notes;
+                            icon: Icons.add;
+                            accessible-id: "notes-new";
+                            clicked => { root.new-note(); }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                padding-left: Tokens.space-3;
+                padding-right: Tokens.space-3;
+                padding-bottom: Tokens.space-1;
+                alignment: start;
+                TabStrip {
+                    items: [{ id: "notes-tab-notes", text: "Notes" }, { id: "notes-tab-trash", text: "Trash" }];
+                    icons: [Icons.note, Icons.delete];
+                    current: root.tab == ListTab.notes ? 0 : 1;
+                    label: "Notes or Trash";
+                    tool: Tool.notes;
+                    selection-requested(at) => { root.tab-requested(at == 0 ? ListTab.notes : ListTab.trash); }
+                }
+            }
+            if root.info != "": HorizontalLayout {
+                padding-left: Tokens.space-5 - Tokens.space-1;
+                padding-right: Tokens.space-5 - Tokens.space-1;
+                padding-bottom: Tokens.space-1;
+                Text { text: root.info; color: Tokens.text2; font-size: Tokens.font-small; }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                view := ListView {
+                    accessible-role: list;
+                    accessible-id: "notes-list";
+                    accessible-label: root.tab == ListTab.notes ? "Notes" : "Trash";
+                    for data[at] in root.rows: Row {
+                        width: view.visible-width;
+                        data: data;
+                        trash: root.tab == ListTab.trash;
+                        confirming: root.confirming == data.id;
+                        current: root.current == at;
+                        // Down from the search field moves here
+                        property <bool> wanted: root.current == at;
+                        changed wanted => { if (self.wanted) { self.focus(); } }
+                        focused => { root.current = at; }
+                        open => { root.open(data.id); }
+                        delete => { root.delete(data.id); }
+                        restore => { root.restore(data.id); }
+                        ask => { root.ask(data.id); }
+                        confirm => { root.confirm(data.id); }
+                        cancel => { root.cancel(); }
+                        key(event) => {
+                            if (event.text == Key.Return) { root.open(data.id); return true; }
+                            if (event.text == Key.DownArrow) { root.current = min(root.rows.length - 1, at + 1); return true; }
+                            if (event.text == Key.UpArrow) {
+                                if (at == 0) { root.current = -1; search.focus(); } else { root.current = at - 1; }
+                                return true;
+                            }
+                            if (event.text == Key.Delete) {
+                                if (root.tab == ListTab.trash) { root.ask(data.id); } else { root.delete(data.id); }
+                                return true;
+                            }
+                            false
+                        }
+                    }
+                }
+                if root.rows.length == 0: Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.empty-text;
+                    color: Tokens.text2;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    accessible-role: text;
+                    accessible-id: "notes-empty";
+                    accessible-label: self.text;
+                }
+            }
+        }
+    }
+    FocusTipLayer {}
+}

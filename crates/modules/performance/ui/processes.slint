@@ -1,0 +1,157 @@
+// The Processes tab: toolbar, totals block, list with details beside or over it.
+import { Tokens, Tool, Button, ButtonKind, IconButton, Tabs, Switch, TextField, Badge, Icon, Icons } from "@tt-ui/widgets.slint";
+import { ProcData, DetailsData, FileData, PerfData, ListKey, FindState } from "data.slint";
+import { FindButton } from "find-button.slint";
+import { StateBadge } from "badges.slint";
+import { FileUsersPanel } from "file-users.slint";
+import { Metrics } from "metrics.slint";
+import { Signal, Size } from "signal.slint";
+import { Totals } from "totals.slint";
+import { ProcessList } from "list.slint";
+import { DetailsPanel } from "details.slint";
+
+component Toolbar inherits HorizontalLayout {
+    in property <length> window-width;
+    spacing: root.window-width < Metrics.narrower ? Metrics.toolbar-gap-narrow : Tokens.space-2;
+    property <bool> narrow: root.window-width < Metrics.narrow;
+    property <bool> counting: ProcData.find-state == FindState.counting;
+
+    search := TextField {
+        // gives way before the buttons are pushed out
+        horizontal-stretch: 1;
+        min-width: root.counting && root.window-width < Metrics.narrower ? Metrics.search-counting : Metrics.search-narrow;
+        preferred-width: self.min-width;
+        max-width: max(self.min-width, root.narrow ? Metrics.search-narrow : Metrics.search);
+        label: "Filter processes";
+        placeholder: "Name or PID";
+        tool: Tool.performance;
+        accessible-id: "proc-search";
+        text <=> ProcData.filter;
+        edited(value) => { ProcData.filter-edited(value); }
+        key(e) => {
+            if (e.text == Key.DownArrow) { ProcData.key(ListKey.down); return accept; }
+            reject
+        }
+        property <int> serial: ProcData.search-serial;
+        changed serial => { self.focus(); self.select-all(); }
+    }
+    Tabs {
+        label: "Show";
+        tool: Tool.performance;
+        accessible-id: "proc-filter";
+        items: [
+            { text: "All", id: "proc-filter-all" },
+            { text: "Apps", id: "proc-filter-apps" },
+            { text: "Background", id: "proc-filter-background" },
+        ];
+        current: ProcData.scope;
+        selection-requested(i) => { ProcData.scope-chosen(i); }
+    }
+    Text {
+        text: root.narrow ? "Group" : "Group by app";
+        color: Signal.ink;
+        font-size: Tokens.font-small;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    VerticalLayout {
+        alignment: center;
+        Switch {
+            label: "Group by app";
+            show-state: false;
+            tool: Tool.performance;
+            accessible-id: "proc-group";
+            checked: ProcData.grouped;
+            toggled(on) => { ProcData.group-toggled(on); }
+        }
+    }
+    // at the narrowest its spacing alone would push the last button out
+    if root.window-width >= Metrics.narrower: Rectangle { horizontal-stretch: 100; min-width: 0; }
+    if !root.narrow: Button {
+        text: "File users…";
+        tool: Tool.performance;
+        accessible-id: "proc-file-users";
+        hint: "Who is using a file (Ctrl+O)";
+        clicked => { ProcData.file-users-clicked(); }
+    }
+    if root.narrow: Rectangle {
+        width: Tokens.control-height;
+        height: Tokens.control-height;
+        border-radius: Tokens.radius-control;
+        background: Tokens.quiet;
+        IconButton {
+            label: "File users…";
+            hint: "Who is using a file (Ctrl+O)";
+            icon: @image-url("icons/filesearch.svg");
+            tool: Tool.performance;
+            accessible-id: "proc-file-users";
+            clicked => { ProcData.file-users-clicked(); }
+        }
+    }
+    FindButton { icon-only: root.narrow; }
+    if !root.counting: Button {
+        text: "Details";
+        tool: Tool.performance;
+        accessible-id: "proc-details-button";
+        enabled: ProcData.has-selection;
+        clicked => { ProcData.details-clicked(); }
+    }
+    if !root.counting: Button {
+        text: "End task";
+        tool: Tool.performance;
+        kind: ButtonKind.danger;
+        accessible-id: "proc-end";
+        enabled: ProcData.has-selection && ProcData.can-end;
+        hint: ProcData.end-hint;
+        clicked => { ProcData.end-clicked(); }
+    }
+}
+
+export component ProcessesPage inherits Rectangle {
+    in property <length> window-width;
+    property <bool> narrow: self.window-width < Metrics.narrow;
+    property <bool> panel-open: DetailsData.open || FileData.open;
+    property <length> panel: self.panel-open && !root.narrow ? Size.details + Size.list-gap : 0px;
+
+    VerticalLayout {
+        padding-left: Size.list-side;
+        padding-right: Size.list-side;
+        padding-top: Size.list-top;
+        padding-bottom: Size.list-side;
+        spacing: Size.list-gap;
+        Toolbar { window-width: root.window-width; }
+        Totals { }
+        body := Rectangle {
+            vertical-stretch: 1;
+            card := Rectangle {
+                x: 0;
+                width: parent.width - root.panel;
+                height: parent.height;
+                background: Signal.surface;
+                border-radius: Tokens.radius-block;
+                border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+                border-color: Signal.rule;
+                ProcessList {
+                    x: 0;
+                    width: parent.width;
+                    height: parent.height - Tokens.space-1;
+                    show-pid: !root.narrow && (root.panel == 0px || card.width >= 800px);
+                    show-io: !root.narrow;
+                    beside: root.panel > 0px;
+                }
+            }
+            if FileData.open: FileUsersPanel {
+                x: parent.width - self.width;
+                width: Size.details;
+                height: parent.height;
+                overlay: root.narrow;
+            }
+            if DetailsData.open: DetailsPanel {
+                x: parent.width - self.width;
+                width: Size.details;
+                height: parent.height;
+                overlay: root.narrow;
+            }
+        }
+    }
+}

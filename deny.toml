@@ -1,0 +1,54 @@
+# cargo-deny 0.21.
+
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+all-features = true
+
+[advisories]
+version = 2
+# Both are unmaintained notices (no vulnerability) for dependencies of Slint 1.19.1 that we
+# cannot replace. Recheck when Slint is upgraded.
+ignore = [
+    { id = "RUSTSEC-2026-0441", reason = "pin-utils, through Slint's build-time spin_on" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono, through i-slint-core" },
+]
+
+[licenses]
+version = 2
+include-dev = true
+# our own crates (publish = false) are GPL-3.0-only
+private = { ignore = true }
+unused-allowed-license = "allow"
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "BSL-1.0",
+    "MPL-2.0",
+]
+# Slint is used under the GPL, for these crates only.
+exceptions = [
+    { allow = ["GPL-3.0-only"], crate = "slint" },
+    { allow = ["GPL-3.0-only"], crate = "slint-build" },
+    { allow = ["GPL-3.0-only"], crate = "slint-macros" },
+    { allow = ["GPL-3.0-only"], crate = "i-slint-backend-selector" },
+    { allow = ["GPL-3.0-only"], crate = "i-slint-backend-testing" },
+    { allow = ["GPL-3.0-only"], crate = "i-slint-backend-winit" },
+    { allow = ["GPL-3.0-only"], crate = "i-slint-common" },
+    { allow = ["GPL-3.0-only"], crate = "i-slint-compiler" },
+    { allow = ["GPL-3.0-only"], crate = "i-slint-core" },
+    { allow = ["GPL-3.0-only"], crate = "i-slint-core-macros" },
+    { allow = ["GPL-3.0-only"], crate = "i-slint-renderer-software" },
+]
+
+[bans]
+multiple-versions = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

@@ -1,0 +1,108 @@
+import { Tokens, Tool, Button } from "@tt-ui/widgets.slint";
+
+component FormatRow inherits Rectangle {
+    in property <string> name;
+    in property <string> code;
+    in property <string> copy-id;
+    callback copy();
+    public function focus-copy() { button.focus(); }
+
+    height: Tokens.list-row-tall;
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        Text {
+            width: Tokens.format-name-width;
+            text: root.name;
+            color: Tokens.text2;
+            font-size: Tokens.font-small;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        Text {
+            text: root.code;
+            color: Tokens.text;
+            font-family: Tokens.mono-font;
+            font-size: Tokens.font-small;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+            accessible-label: root.name + " " + root.code;
+        }
+        VerticalLayout {
+            alignment: center;
+            button := Button {
+                text: "Copy";
+                label: "Copy " + root.name;
+                tool: Tool.color;
+                accessible-id: root.copy-id;
+                clicked => { root.copy(); }
+            }
+        }
+    }
+}
+
+export component DetailsWindow inherits Window {
+    in property <color> swatch;
+    in property <string> hex;
+    in property <string> rgb;
+    in property <string> hsl;
+    in property <string> oklch;
+    // 0 HEX, 1 RGB, 2 HSL, 3 OKLCH
+    callback copy(int);
+    callback dismiss();
+    public function grab-focus() { first.focus-copy(); }
+
+    title: "Color details";
+    width: Tokens.details-width;
+    height: Tokens.details-height;
+    background: Tokens.surface;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.dismiss(); return accept; }
+            reject
+        }
+        VerticalLayout {
+            padding: Tokens.space-3;
+            padding-bottom: Tokens.space-2;
+            alignment: start;
+            Rectangle {
+                height: Tokens.swatch-large;
+                border-radius: Tokens.radius-block;
+                border-width: Tokens.hairline;
+                border-color: Tokens.line;
+                background: root.swatch;
+                accessible-role: image;
+                accessible-label: "Picked color " + root.hex;
+            }
+            // space below the swatch; the rows are told apart by space, not by lines
+            Rectangle { height: Tokens.space-1; }
+            first := FormatRow {
+                name: "HEX";
+                code: root.hex;
+                copy-id: "copy-hex";
+                copy => { root.copy(0); }
+            }
+            FormatRow {
+                name: "RGB";
+                code: root.rgb;
+                copy-id: "copy-rgb";
+                copy => { root.copy(1); }
+            }
+            FormatRow {
+                name: "HSL";
+                code: root.hsl;
+                copy-id: "copy-hsl";
+                copy => { root.copy(2); }
+            }
+            FormatRow {
+                name: "OKLCH";
+                code: root.oklch;
+                copy-id: "copy-oklch";
+                copy => { root.copy(3); }
+            }
+        }
+    }
+}

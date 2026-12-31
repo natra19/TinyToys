@@ -1,0 +1,106 @@
+import { Tokens } from "../tokens.slint";
+import { FocusReveal } from "base.slint";
+
+/// Vertical scrolling with a thin bar; follows keyboard focus.
+export component ScrollArea inherits Rectangle {
+    in-out property <length> content-y <=> flick.content-y;
+    property <length> overflow: max(0px, flick.content-height - flick.height);
+    property <int> serial: FocusReveal.serial;
+    /// Off where there is no room for a bar; the wheel still scrolls.
+    in property <bool> bar: true;
+    /// Off where dragging the content with the mouse means something else.
+    in property <bool> drag-scroll: true;
+    /// Solid 2 px `text2` lines at the viewport edges when clipped content extends past them.
+    in property <bool> edge-lines: false;
+    /// Space reserved outside the content's right edge (caller-owned, independent of overflow).
+    in property <length> gutter: 0px;
+
+    /// Off where the focusable controls sit outside the area.
+    in property <bool> follow-focus: true;
+    /// The height of the content, for a parent that sizes itself to it.
+    out property <length> natural-height: content.preferred-height;
+
+    /// Reveals `[item-top, item-bottom]` (in content coordinates) with a 4 px margin,
+    /// aligning the start of an oversized item.
+    public function reveal-range(item-top: length, item-bottom: length) {
+        if (self.overflow <= 0px) {
+            flick.content-y = 0px;
+            return;
+        }
+        if (item-bottom - item-top + 2 * Tokens.space-1 > flick.height) {
+            flick.content-y = -clamp(item-top, 0px, self.overflow);
+        } else {
+            flick.content-y = -clamp(
+                clamp(-flick.content-y, item-bottom + Tokens.space-1 - flick.height, item-top - Tokens.space-1),
+                0px,
+                self.overflow
+            );
+        }
+    }
+
+    function reveal() {
+        if (!self.follow-focus) {
+            return;
+        }
+        if (FocusReveal.x < self.absolute-position.x || FocusReveal.x > self.absolute-position.x + self.width) {
+            return;
+        }
+        if (FocusReveal.y < self.absolute-position.y) {
+            flick.content-y += self.absolute-position.y - FocusReveal.y + Tokens.space-1;
+        } else if (FocusReveal.y + FocusReveal.height > self.absolute-position.y + self.height) {
+            flick.content-y -= FocusReveal.y + FocusReveal.height - self.absolute-position.y - self.height + Tokens.space-1;
+        }
+        flick.content-y = clamp(flick.content-y, -self.overflow, 0px);
+    }
+    changed serial => { self.reveal(); }
+
+    flick := Flickable {
+        width: parent.width;
+        height: parent.height;
+        mouse-drag-pan-enabled: root.drag-scroll;
+        content-height: max(self.height, content.preferred-height);
+        content := VerticalLayout {
+            x: 0px;
+            width: max(0px, flick.width - root.gutter);
+            alignment: start;
+            @children
+        }
+    }
+    if root.edge-lines && root.overflow > 0.5px && -flick.content-y > 0.5px: Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: Tokens.stroke;
+        background: Tokens.text2;
+        accessible-role: none;
+    }
+    if root.edge-lines && root.overflow > 0.5px && -flick.content-y < root.overflow - 0.5px: Rectangle {
+        x: 0;
+        y: parent.height - self.height;
+        width: parent.width;
+        height: Tokens.stroke;
+        background: Tokens.text2;
+        accessible-role: none;
+    }
+    if root.bar && root.overflow > 0px: Rectangle {
+        x: parent.width - self.width - Tokens.stroke;
+        width: Tokens.scrollbar;
+        height: max(Tokens.scrollbar-min, parent.height * (flick.height / flick.content-height));
+        y: (parent.height - self.height) * (-flick.content-y / root.overflow);
+        border-radius: self.width / 2;
+        background: thumb.pressed || thumb.has-hover ? Tokens.control-border : Tokens.off-art;
+        thumb := TouchArea {
+            property <length> start;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) { self.start = flick.content-y; }
+            }
+            moved => {
+                if (self.pressed) {
+                    flick.content-y = clamp(
+                        self.start - (self.mouse-y - self.pressed-y) * (flick.content-height / flick.height),
+                        -root.overflow, 0px);
+                }
+            }
+        }
+    }
+}

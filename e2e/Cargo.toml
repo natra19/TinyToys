@@ -1,0 +1,26 @@
+[package]
+name = "e2e"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tempfile.workspace = true
+toml.workspace = true
+tt-win = { workspace = true, features = ["test-support"] }
+uiautomation.workspace = true
+winsafe.workspace = true
+
+
+[dev-dependencies]
+serde_json.workspace = true
+png.workspace = true
+qrcode.workspace = true
+# the self-signed server of HC-09
+rcgen.workspace = true
+rustls.workspace = true

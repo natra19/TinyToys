@@ -1,0 +1,15 @@
+// The only file `build.rs` compiles. Everything Rust instantiates in this crate is exported from
+// here; each window adds its own line.
+export { Tokens, Tool, ChoiceItem } from "@tt-ui/widgets.slint";
+export { CardWindow } from "card.slint";
+export { PinWindow } from "pin.slint";
+export { ReadWindow, ReadView, ReadCode } from "read.slint";
+export { PreviewWindow, PreviewMark, PreviewPoint, PreviewFrame, PreviewText } from "preview.slint";
+export { Tips, StripWindow, DelayWindow, PanelWindow, CountdownWindow, TipWindow } from "overlay.slint";
+export { SelectionWindow } from "toolbar.slint";
+export { RecordSetupWindow, RecordBarWindow, RecordEdgeWindow, RecordCardWindow } from "record.slint";
+export { ScrollPanelWindow, ScrollEdgeWindow, ScrollChipWindow } from "scroll.slint";
+export { AnnotateWindow, AnnotatePopupWindow, TextWindow, DiscardWindow, BarState } from "annotate.slint";
+export { MakingWindow } from "making.slint";
+export { TrimWindow } from "trim.slint";
+export { ScreenPickerWindow, ScreenTileItem, WindowPickerWindow, WindowPickItem } from "picker.slint";

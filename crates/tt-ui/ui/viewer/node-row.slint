@@ -1,0 +1,67 @@
+// One node of the tree.
+import { Tokens, Tool, Icons, Icon } from "@tt-ui/widgets.slint";
+import { SelectionBar } from "@tt-ui/widgets/base.slint";
+import { ViewRow } from "types.slint";
+import { ViewerHue } from "hue.slint";
+import { MonoText } from "mono-text.slint";
+
+export component NodeView inherits Rectangle {
+    in property <ViewRow> data;
+    property <color> ink: Tokens.text;
+    property <color> value-ink: root.data.value-ink == 2 ? Tokens.syntax-string
+        : root.data.value-ink == 3 ? Tokens.syntax-number
+        : root.data.value-ink == 4 ? Tokens.syntax-literal
+        : root.data.value-ink == 6 ? Tokens.text2
+        : root.ink;
+    background: root.data.selected || root.data.hit ? Tokens.tool(ViewerHue.tool).tint : transparent;
+
+    // one guide per level, for the first eight
+    for level in min(root.data.depth, 8): Rectangle {
+        x: 4px + 16px * level + 8px;
+        width: Tokens.hairline;
+        height: parent.height;
+        background: Tokens.line;
+    }
+    if root.data.selected: SelectionBar {
+        tool: ViewerHue.tool;
+    }
+    HorizontalLayout {
+        padding-left: 4px + 16px * min(root.data.depth, 30);
+        alignment: start;
+        Rectangle {
+            width: 16px;
+            if root.data.open >= 0: Icon {
+                x: 0;
+                y: 2px;
+                size: 16px;
+                source: root.data.open == 1 ? Icons.chevron-down : Icons.chevron-right;
+                tint: Tokens.text2;
+            }
+        }
+        MonoText { text: root.data.name; color: Tokens.syntax-key; }
+        MonoText { text: ": "; color: Tokens.text2; }
+        MonoText { text: root.data.value; color: root.value-ink; }
+        if root.data.duplicate: HorizontalLayout {
+            padding-left: 8px;
+            Rectangle {
+                y: 2px;
+                height: 16px;
+                border-radius: Tokens.radius-small;
+                border-width: Tokens.hairline;
+                border-color: Tokens.warning;
+                background: Tokens.warning-fill;
+                HorizontalLayout {
+                    padding-left: 4px;
+                    padding-right: 4px;
+                    Text {
+                        text: "duplicate";
+                        font-size: Tokens.font-small;
+                        color: Tokens.warning;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+            }
+        }
+    }
+}

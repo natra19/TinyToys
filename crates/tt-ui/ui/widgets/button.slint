@@ -1,0 +1,148 @@
+import { Tokens, Tool } from "../tokens.slint";
+import { Pressable, FocusRing, Icon, TipBox } from "base.slint";
+
+/// `quiet` looks exactly like `secondary`; `danger` is the neutral fill with danger-coloured text.
+export enum ButtonKind { primary, secondary, quiet, danger }
+
+export component Button inherits Pressable {
+    in property <string> text;
+    in property <ButtonKind> kind: ButtonKind.secondary;
+    in property <Tool> tool;
+    in property <image> icon;
+    /// Spoken name when the visible text is not enough.
+    in property <string> label: self.text;
+    /// Why the button is disabled, or what it does: tooltip and accessible description.
+    in property <string> hint;
+    /// On a tinted block: the raised surface.
+    in property <bool> on-block;
+    /// On a raised panel, where the neutral fill would not show in dark mode.
+    in property <bool> on-raised;
+    /// A dot in the tool's colour at the top right, such as "something changed in here".
+    in property <bool> marked;
+    /// The button opens a menu; `expanded` while that menu is showing. No visual change.
+    in property <bool> expandable;
+    in property <bool> expanded;
+    callback clicked();
+
+    property <bool> solid: self.kind == ButtonKind.primary;
+    property <color> ink: !self.enabled ? Tokens.disabled
+        : self.solid ? Tokens.tool(self.tool).on-mid
+        : self.kind == ButtonKind.danger ? Tokens.danger
+        : Tokens.text;
+    property <color> fill: self.solid && self.enabled ? Tokens.tool(self.tool).mid
+        : self.on-block ? (self.hovered ? Tokens.hover : Tokens.raised)
+        : self.on-raised ? (self.hovered ? Tokens.tool(self.tool).tint : Tokens.hover)
+        : self.hovered ? Tokens.hover : Tokens.quiet;
+
+    focus-tip: self.hint;
+    min-width: max(Tokens.control-height, content.preferred-width);
+    min-height: Tokens.control-height;
+    max-height: Tokens.control-height;
+    preferred-width: self.min-width;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+
+    accessible-role: button;
+    accessible-label: self.label;
+    accessible-enabled: self.enabled;
+    accessible-description: self.hint;
+    accessible-expandable: self.expandable;
+    accessible-expanded: self.expanded;
+    accessible-action-default => { if (self.enabled) { self.clicked(); } }
+    accessible-action-expand => { if (self.enabled && self.expandable && !self.expanded) { self.clicked(); } }
+    activated => { self.clicked(); }
+
+    Rectangle {
+        y: root.down ? Tokens.hairline : 0px;
+        border-radius: Tokens.radius-control;
+        // high contrast has no fills, so it keeps an outline
+        border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+        border-color: !root.enabled ? Tokens.disabled : root.hovered ? Tokens.tool(root.tool).mid : Tokens.text;
+        background: root.fill;
+        animate background { duration: Tokens.move; }
+
+        content := HorizontalLayout {
+            padding-left: Tokens.space-3;
+            padding-right: Tokens.space-3;
+            spacing: Tokens.space-2;
+            alignment: center;
+            if root.icon.width > 0: VerticalLayout {
+                alignment: center;
+                Icon { source: root.icon; tint: root.ink; size: Tokens.icon-small; }
+            }
+            VerticalLayout {
+                alignment: center;
+                label := Text {
+                    text: root.text;
+                    color: root.ink;
+                    font-weight: root.solid ? Tokens.weight-strong : Tokens.weight-normal;
+                    accessible-role: none;
+                }
+            }
+        }
+        if root.marked: Rectangle {
+            x: parent.width - self.width - Tokens.stroke;
+            y: Tokens.stroke;
+            width: Tokens.mark-size;
+            height: Tokens.mark-size;
+            border-radius: self.width / 2;
+            background: !root.enabled ? Tokens.disabled
+                : root.solid ? Tokens.tool(root.tool).on-mid : Tokens.tool(root.tool).mid;
+        }
+    }
+    if root.ring: FocusRing { tool: root.tool; }
+    if root.hint != "": Tooltip {
+        TipBox { text: root.hint; }
+    }
+}
+
+/// Icon only; `label` is both the accessible name and the tooltip.
+export component IconButton inherits Pressable {
+    in property <image> icon;
+    in property <string> label;
+    in property <Tool> tool;
+    in property <bool> checkable;
+    in property <bool> checked;
+    /// Why the button is disabled: tooltip and accessible description.
+    in property <string> hint;
+    /// On a tinted block: the fill is the raised surface.
+    in property <bool> on-block;
+    /// On a raised panel: the fills of `Button.on-raised`.
+    in property <bool> on-raised;
+    callback clicked();
+
+    focus-tip: self.hint != "" ? self.hint : self.label;
+    width: Tokens.control-height;
+    height: Tokens.control-height;
+
+    accessible-role: button;
+    accessible-label: self.label;
+    accessible-enabled: self.enabled;
+    accessible-description: self.hint;
+    accessible-checkable: self.checkable;
+    accessible-checked: self.checked;
+    accessible-action-default => { if (self.enabled) { self.clicked(); } }
+    activated => { self.clicked(); }
+
+    Rectangle {
+        border-radius: Tokens.radius-control;
+        background: root.checked ? Tokens.tool(root.tool).tint
+            : !root.hovered && !root.ring ? transparent
+            : root.on-block ? Tokens.raised
+            : root.on-raised ? (root.hovered ? Tokens.tool(root.tool).tint : Tokens.hover)
+            : Tokens.quiet;
+        border-width: Tokens.high-contrast && root.hovered ? Tokens.hairline : 0px;
+        border-color: Tokens.tool(root.tool).mid;
+        Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            tint: !root.enabled ? Tokens.disabled : root.checked ? Tokens.tool(root.tool).text : Tokens.text2;
+        }
+    }
+    if root.ring: FocusRing { tool: root.tool; inset: true; }
+
+    Tooltip {
+        TipBox { text: root.hint != "" ? root.hint : root.label; }
+    }
+}

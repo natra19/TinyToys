@@ -1,0 +1,439 @@
+import { Tokens, Icons, NavItem, ScrollArea, FocusTip } from "@tt-ui/widgets.slint";
+import { AppState } from "state.slint";
+import { ToolIcons } from "components/icons.slint";
+
+// Non-interactive group band: a centred 1 px rule below 620 px high, replaced in place
+// by a 12/16 semibold heading from 620 px up while keeping the computed band height.
+component GroupBand inherits Rectangle {
+    in property <string> text;
+    in property <bool> show-heading;
+    in property <bool> compact;
+    accessible-role: none;
+
+    if root.show-heading && !root.compact: Text {
+        x: Tokens.space-2;
+        y: parent.height - self.height - Tokens.stroke;
+        text: root.text;
+        color: Tokens.text2;
+        font-size: Tokens.font-small;
+        font-weight: Tokens.weight-strong;
+        accessible-role: none;
+    }
+    if !root.show-heading || root.compact: Rectangle {
+        x: root.compact ? Tokens.space-1 : Tokens.space-2;
+        width: max(0px, parent.width - 2 * self.x);
+        y: floor((parent.height - Tokens.hairline) / 2px) * 1px;
+        height: Tokens.hairline;
+        background: Tokens.line;
+        accessible-role: none;
+    }
+}
+
+// Sidebar NavItem that reports its actual rendered vertical bounds [t, b] whenever it is
+// the selected or keyboard-focused entry and the sidebar asks to reveal it.
+component SidebarRow inherits NavItem {
+    in property <bool> reveal-target;
+    in property <int> reveal-serial;
+    callback request-reveal(length, length);
+
+    icon-size: Tokens.icon-small;
+    wrap-label: true;
+    focus-on-tab-navigation: false;
+
+    changed reveal-serial => {
+        if (self.reveal-target) {
+            self.request-reveal(self.absolute-position.y, self.height);
+        }
+    }
+    changed height => {
+        if (self.reveal-target) {
+            self.request-reveal(self.absolute-position.y, self.height);
+        }
+    }
+}
+
+/// One vertical sequence of all destinations inside a single ScrollArea.
+/// Spends spare height on group labels and spacing (476..700 px); extra height above 700 px
+/// stays only before App. Falls back to minimum spacing and full-list scrolling on overflow.
+export component Sidebar inherits Rectangle {
+    /// 0 Overview, then the tools in order, then Quick Access, Quick Switch, Shortcuts,
+    /// General and About.
+    in property <int> page;
+    /// Client width of the window, used for smooth sidebar sizing and shortcut visibility.
+    in property <length> window-width: 960px;
+    /// Device scale factor for one-time cumulative boundary rounding.
+    in property <float> scale-factor: 1.0;
+    callback choose(int);
+
+    property <int> tool-count: AppState.tools.length;
+    property <int> row-count: self.tool-count + 6;
+    property <int> band-count: (self.tool-count > 0 ? AppState.tools[self.tool-count - 1].headings : 0) + 1;
+
+    // 52 px icon rail only under exceptional work-area constraints (< 192 + 440 + 32 = 664 px).
+    out property <bool> rail: self.window-width < 664px;
+    out property <bool> show-shortcuts: !self.rail && self.window-width >= 880px;
+
+    pure function snap(v: length) -> length {
+        return round((v / 1px) * max(0.5, root.scale-factor)) / max(0.5, root.scale-factor) * 1px;
+    }
+
+    // 192 + clamp(W - 800, 0, 168) / 3 -> 192 through 800, 245.33 at 960, 248 from 968.
+    width: self.rail
+        ? Tokens.sidebar-compact
+        : self.snap(192px + clamp(self.window-width - 800px, 0px, 168px) / 3);
+
+    property <length> min-total: 2 * Tokens.space-1 + self.row-count * 28px + self.band-count * 4px;
+    property <bool> short-overflow: self.min-total > self.height + 0.5px;
+
+    // Linear interpolation between anchors 476, 528, 620 and 700.
+    property <float> seg-a: clamp((self.height - 476px) / 52px, 0, 1);
+    property <float> seg-b: clamp((self.height - 528px) / 92px, 0, 1);
+    property <float> seg-c: clamp((self.height - 620px) / 80px, 0, 1);
+
+    property <length> row-h: self.short-overflow ? 28px : (28px + 2px * self.seg-a + 2px * self.seg-b);
+    property <length> band-h: self.short-overflow ? 4px : (4px + 4px * self.seg-a + 12px * self.seg-b + 8px * self.seg-c);
+    property <length> item-gap: self.short-overflow ? 0px : 2px * self.seg-c;
+    property <bool> show-headings: !self.short-overflow && self.height >= 620px;
+    property <length> body-without-spacer: 2 * Tokens.space-1
+        + self.row-count * self.row-h
+        + self.band-count * self.band-h
+        + max(0, self.row-count + self.band-count - 1) * self.item-gap;
+    property <length> app-spacer: self.short-overflow ? 0px : max(0px, self.height - self.body-without-spacer);
+
+    // Cumulative boundary helpers: round cumulative logical edges once at device scale.
+    pure function pos-of(rows: int, bands: int, gaps: int) -> length {
+        return Tokens.space-1 + rows * root.row-h + bands * root.band-h + gaps * root.item-gap;
+    }
+    pure function snapped-span(rows: int, bands: int, gaps: int, size: length) -> length {
+        return max(0px, root.snap(root.pos-of(rows, bands, gaps) + size) - root.snap(root.pos-of(rows, bands, gaps)));
+    }
+    pure function snapped-gap(rows: int, bands: int, gaps: int) -> length {
+        return gaps <= 0 ? 0px
+            : max(0px, root.snap(root.pos-of(rows, bands, gaps)) - root.snap(root.pos-of(rows, bands, gaps - 1)));
+    }
+
+    // Slot index 0..(row-count - 1) in top-to-bottom visual order.
+    pure function page-to-slot(p: int) -> int {
+        return p == 0 ? 0
+            : p == root.tool-count + 1 ? 1
+            : p == root.tool-count + 2 ? 2
+            : (p >= 1 && p <= root.tool-count) ? p + 2
+            : clamp(p, 0, max(0, root.row-count - 1));
+    }
+    pure function slot-to-page(s: int) -> int {
+        return s == 0 ? 0
+            : s == 1 ? root.tool-count + 1
+            : s == 2 ? root.tool-count + 2
+            : (s >= 3 && s < root.tool-count + 3) ? s - 2
+            : s;
+    }
+
+    pure function format-desc(group: string, shortcut: string) -> string {
+        return group != "" && shortcut != "" ? group + ", " + shortcut
+            : group != "" ? group : shortcut;
+    }
+    pure function format-tip(name: string, shortcut: string, off: bool, failed: bool) -> string {
+        return failed ? name + ", Error"
+            : off ? name + ", Off"
+            : shortcut != "" ? name + " · " + shortcut
+            : root.rail ? name : "";
+    }
+
+    property <int> focused-slot: 0;
+    property <bool> keyboard-focus: false;
+    property <int> reveal-target-slot: self.keyboard-focus ? self.focused-slot : self.page-to-slot(self.page);
+    property <int> reveal-serial: 0;
+
+    function trigger-reveal() {
+        self.reveal-serial += 1;
+    }
+    function reveal-actual(abs-y: length, row-height: length) {
+        nav-scroll.reveal-range(
+            abs-y - nav-scroll.absolute-position.y - nav-scroll.content-y,
+            abs-y - nav-scroll.absolute-position.y - nav-scroll.content-y + row-height
+        );
+    }
+
+    changed page => {
+        self.focused-slot = self.page-to-slot(self.page);
+        self.trigger-reveal();
+    }
+    changed height => { self.trigger-reveal(); }
+    changed width => { self.trigger-reveal(); }
+    changed scale-factor => { self.trigger-reveal(); }
+    changed tool-count => {
+        self.focused-slot = self.page-to-slot(self.page);
+        self.trigger-reveal();
+    }
+    init => {
+        self.focused-slot = self.page-to-slot(self.page);
+        self.trigger-reveal();
+    }
+
+    nav-scroll := ScrollArea {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        bar: true;
+        edge-lines: true;
+        gutter: root.short-overflow ? 12px : 0px;
+        follow-focus: false;
+
+        keys := FocusScope {
+            width: parent.width;
+            accessible-role: list;
+            accessible-label: "TinyToys";
+            focus-on-click: false;
+            focus-changed-event(reason) => {
+                if (self.has-focus && reason != FocusReason.window-activation) {
+                    root.keyboard-focus = reason != FocusReason.pointer-click;
+                    if (reason == FocusReason.tab-navigation) {
+                        root.focused-slot = root.page-to-slot(root.page);
+                        root.trigger-reveal();
+                    }
+                } else if (!self.has-focus) {
+                    root.keyboard-focus = false;
+                }
+            }
+            key-pressed(event) => {
+                if (event.modifiers.control || event.modifiers.alt) { return reject; }
+                if (event.text == Key.UpArrow) {
+                    root.keyboard-focus = true;
+                    root.focused-slot = max(0, root.focused-slot - 1);
+                    root.trigger-reveal();
+                    return accept;
+                }
+                if (event.text == Key.DownArrow) {
+                    root.keyboard-focus = true;
+                    root.focused-slot = min(max(0, root.row-count - 1), root.focused-slot + 1);
+                    root.trigger-reveal();
+                    return accept;
+                }
+                if (event.text == Key.Home) {
+                    root.keyboard-focus = true;
+                    root.focused-slot = 0;
+                    root.trigger-reveal();
+                    return accept;
+                }
+                if (event.text == Key.End) {
+                    root.keyboard-focus = true;
+                    root.focused-slot = max(0, root.row-count - 1);
+                    root.trigger-reveal();
+                    return accept;
+                }
+                if (event.text == Key.Return || event.text == " ") {
+                    if (!event.repeat) {
+                        FocusTip.text = "";
+                        root.choose(root.slot-to-page(root.focused-slot));
+                    }
+                    return accept;
+                }
+                if (event.text == Key.Escape) {
+                    FocusTip.text = "";
+                    return accept;
+                }
+                reject
+            }
+
+            VerticalLayout {
+                width: parent.width;
+                padding-top: Tokens.space-1;
+                padding-bottom: Tokens.space-1;
+                padding-left: root.rail ? Tokens.space-1 + Tokens.stroke : Tokens.space-2;
+                // When overflowing, ScrollArea reserves the 12 px right gutter outside hit rectangles.
+                padding-right: root.short-overflow ? 0px
+                    : (root.rail ? Tokens.space-1 + Tokens.stroke : Tokens.space-2);
+                spacing: 0px;
+
+                // Slot 0: Overview
+                SidebarRow {
+                    height: max(root.snapped-span(0, 0, 0, root.row-h), self.content-height);
+                    text: "Overview";
+                    icon: Icons.home;
+                    compact: root.rail;
+                    tip: root.rail ? "Overview" : "";
+                    selected: root.page == 0;
+                    ringed: keys.has-focus && root.keyboard-focus && root.focused-slot == 0;
+                    reveal-target: root.reveal-target-slot == 0;
+                    reveal-serial: root.reveal-serial;
+                    request-reveal(y, h) => { root.reveal-actual(y, h); }
+                    accessible-id: "nav-overview";
+                    clicked => { root.focused-slot = 0; root.choose(0); }
+                }
+
+                Rectangle { height: root.snapped-gap(1, 0, 1); accessible-role: none; }
+
+                // Slot 1: Quick Access
+                SidebarRow {
+                    property <bool> is-off: AppState.shell-features.length > 0 && !AppState.shell-features[0].on;
+                    property <string> key-text: AppState.shell-features.length > 0 ? AppState.shell-features[0].shortcut : "";
+                    height: max(root.snapped-span(1, 0, 1, root.row-h), self.content-height);
+                    text: "Quick Access";
+                    icon: Icons.apps-list;
+                    compact: root.rail;
+                    off: self.is-off;
+                    shortcut: self.key-text;
+                    show-shortcut: root.show-shortcuts;
+                    tip: root.format-tip("Quick Access", self.key-text, self.is-off, false);
+                    accessible-desc: root.format-desc("Open & switch", self.key-text);
+                    selected: root.page == root.tool-count + 1;
+                    ringed: keys.has-focus && root.keyboard-focus && root.focused-slot == 1;
+                    reveal-target: root.reveal-target-slot == 1;
+                    reveal-serial: root.reveal-serial;
+                    request-reveal(y, h) => { root.reveal-actual(y, h); }
+                    accessible-id: "nav-quick-access";
+                    clicked => { root.focused-slot = 1; root.choose(root.tool-count + 1); }
+                }
+
+                Rectangle { height: root.snapped-gap(2, 0, 2); accessible-role: none; }
+
+                // Slot 2: Quick Switch
+                SidebarRow {
+                    property <bool> is-off: AppState.shell-features.length > 1 && !AppState.shell-features[1].on;
+                    property <string> key-text: AppState.shell-features.length > 1 ? AppState.shell-features[1].shortcut : "";
+                    height: max(root.snapped-span(2, 0, 2, root.row-h), self.content-height);
+                    text: "Quick Switch";
+                    icon: Icons.window;
+                    compact: root.rail;
+                    off: self.is-off;
+                    shortcut: self.key-text;
+                    show-shortcut: root.show-shortcuts;
+                    tip: root.format-tip("Quick Switch", self.key-text, self.is-off, false);
+                    accessible-desc: root.format-desc("Open & switch", self.key-text);
+                    selected: root.page == root.tool-count + 2;
+                    ringed: keys.has-focus && root.keyboard-focus && root.focused-slot == 2;
+                    reveal-target: root.reveal-target-slot == 2;
+                    reveal-serial: root.reveal-serial;
+                    request-reveal(y, h) => { root.reveal-actual(y, h); }
+                    accessible-id: "nav-quick-switch";
+                    clicked => { root.focused-slot = 2; root.choose(root.tool-count + 2); }
+                }
+
+                // Slots 3..(tool-count + 2): grouped tools
+                for tool[index] in AppState.tools: item := VerticalLayout {
+                    spacing: 0px;
+                    property <int> slot: index + 3;
+                    property <int> bands-before-band: tool.group != "" ? max(0, tool.headings - 1) : tool.headings;
+
+                    if tool.group != "": Rectangle {
+                        height: root.snapped-gap(item.slot, item.bands-before-band, item.slot + item.bands-before-band);
+                        accessible-role: none;
+                    }
+                    if tool.group != "": GroupBand {
+                        height: root.snapped-span(item.slot, item.bands-before-band, item.slot + item.bands-before-band, root.band-h);
+                        text: tool.group;
+                        show-heading: root.show-headings;
+                        compact: root.rail;
+                    }
+
+                    Rectangle {
+                        height: root.snapped-gap(item.slot, tool.headings, item.slot + tool.headings);
+                        accessible-role: none;
+                    }
+                    SidebarRow {
+                        height: max(root.snapped-span(item.slot, tool.headings, item.slot + tool.headings, root.row-h), self.content-height);
+                        text: tool.name;
+                        icon: ToolIcons.small(tool.hue);
+                        tool: tool.hue;
+                        compact: root.rail;
+                        off: !tool.on;
+                        state-text: tool.failed ? "Error" : "";
+                        shortcut: tool.shortcut;
+                        show-shortcut: root.show-shortcuts;
+                        tip: root.format-tip(tool.name, tool.shortcut, !tool.on, tool.failed);
+                        accessible-desc: root.format-desc(tool.group-name, tool.shortcut);
+                        selected: root.page == index + 1;
+                        ringed: keys.has-focus && root.keyboard-focus && root.focused-slot == item.slot;
+                        reveal-target: root.reveal-target-slot == item.slot;
+                        reveal-serial: root.reveal-serial;
+                        request-reveal(y, h) => { root.reveal-actual(y, h); }
+                        accessible-id: "nav-" + tool.slug;
+                        clicked => { root.focused-slot = item.slot; root.choose(index + 1); }
+                    }
+                }
+
+                // Extra height above 700 px is reserved ONLY before App, collapsing to 0 on overflow.
+                Rectangle {
+                    height: root.snap(root.app-spacer);
+                    accessible-role: none;
+                }
+
+                // App band
+                Rectangle {
+                    height: root.snapped-gap(root.tool-count + 3, max(0, root.band-count - 1), root.tool-count + 3 + max(0, root.band-count - 1));
+                    accessible-role: none;
+                }
+                GroupBand {
+                    height: root.snapped-span(root.tool-count + 3, max(0, root.band-count - 1), root.tool-count + 3 + max(0, root.band-count - 1), root.band-h);
+                    text: "App";
+                    show-heading: root.show-headings;
+                    compact: root.rail;
+                }
+
+                // Slot tool-count + 3: Shortcuts
+                Rectangle {
+                    height: root.snapped-gap(root.tool-count + 3, root.band-count, root.tool-count + 3 + root.band-count);
+                    accessible-role: none;
+                }
+                SidebarRow {
+                    height: max(root.snapped-span(root.tool-count + 3, root.band-count, root.tool-count + 3 + root.band-count, root.row-h), self.content-height);
+                    text: "Shortcuts";
+                    icon: Icons.keyboard;
+                    compact: root.rail;
+                    tip: root.rail ? "Shortcuts" : "";
+                    accessible-desc: "App";
+                    selected: root.page == root.tool-count + 3;
+                    ringed: keys.has-focus && root.keyboard-focus && root.focused-slot == root.tool-count + 3;
+                    reveal-target: root.reveal-target-slot == root.tool-count + 3;
+                    reveal-serial: root.reveal-serial;
+                    request-reveal(y, h) => { root.reveal-actual(y, h); }
+                    accessible-id: "nav-shortcuts";
+                    clicked => { root.focused-slot = root.tool-count + 3; root.choose(root.tool-count + 3); }
+                }
+
+                // Slot tool-count + 4: General
+                Rectangle {
+                    height: root.snapped-gap(root.tool-count + 4, root.band-count, root.tool-count + 4 + root.band-count);
+                    accessible-role: none;
+                }
+                SidebarRow {
+                    height: max(root.snapped-span(root.tool-count + 4, root.band-count, root.tool-count + 4 + root.band-count, root.row-h), self.content-height);
+                    text: "General";
+                    icon: Icons.settings;
+                    compact: root.rail;
+                    tip: root.rail ? "General" : "";
+                    accessible-desc: "App";
+                    selected: root.page == root.tool-count + 4;
+                    ringed: keys.has-focus && root.keyboard-focus && root.focused-slot == root.tool-count + 4;
+                    reveal-target: root.reveal-target-slot == root.tool-count + 4;
+                    reveal-serial: root.reveal-serial;
+                    request-reveal(y, h) => { root.reveal-actual(y, h); }
+                    accessible-id: "nav-general";
+                    clicked => { root.focused-slot = root.tool-count + 4; root.choose(root.tool-count + 4); }
+                }
+
+                // Slot tool-count + 5: About
+                Rectangle {
+                    height: root.snapped-gap(root.tool-count + 5, root.band-count, root.tool-count + 5 + root.band-count);
+                    accessible-role: none;
+                }
+                SidebarRow {
+                    height: max(root.snapped-span(root.tool-count + 5, root.band-count, root.tool-count + 5 + root.band-count, root.row-h), self.content-height);
+                    text: "About";
+                    icon: Icons.info;
+                    compact: root.rail;
+                    tip: root.rail ? "About" : "";
+                    accessible-desc: "App";
+                    selected: root.page == root.tool-count + 5;
+                    ringed: keys.has-focus && root.keyboard-focus && root.focused-slot == root.tool-count + 5;
+                    reveal-target: root.reveal-target-slot == root.tool-count + 5;
+                    reveal-serial: root.reveal-serial;
+                    request-reveal(y, h) => { root.reveal-actual(y, h); }
+                    accessible-id: "nav-about";
+                    clicked => { root.focused-slot = root.tool-count + 5; root.choose(root.tool-count + 5); }
+                }
+            }
+        }
+    }
+}

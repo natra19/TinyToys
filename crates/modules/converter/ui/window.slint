@@ -1,0 +1,129 @@
+// The Converter window: the tab strip, the three tabs and the toast.
+import { Tokens, Tool, Icons, TabStrip, Toast, FocusTipLayer } from "@tt-ui/widgets.slint";
+import { Dim } from "parts.slint";
+import { UnitsPanel, UnitsData } from "units.slint";
+import { TimePanel, TimeData } from "time.slint";
+import { ZonesPanel } from "zones.slint";
+import { ZonesOverlays } from "zones-overlays.slint";
+import { ZoneDim } from "zones-dim.slint";
+
+export component ConverterWindow inherits Window {
+    // 0 Units, 1 Time, 2 Time zones
+    in property <int> tab;
+    in property <string> toast;
+    in property <string> toast-action;
+    in property <int> toast-serial;
+    // true: the keyboard is on the tab strip and stays there
+    callback tab-requested(int, bool);
+    callback dismiss();
+    callback toast-used();
+    callback toast-expired();
+    // the minute timer fired
+    callback minute();
+
+    // Keys reach the window only while something in it has the keyboard: take it before the
+    // focused element goes away; the new tab's input takes it over when it is made.
+    public function hold-keyboard() { keys.focus(); }
+
+    title: "Converter";
+    min-width: Dim.window-min-width;
+    min-height: Dim.window-min-height;
+    preferred-width: Dim.window-width;
+    preferred-height: Dim.window-height;
+    background: Tokens.surface;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    keys := FocusScope {
+        accessible-role: groupbox;
+        accessible-label: "Converter";
+        accessible-id: "converter-window";
+
+        capture-key-pressed(event) => {
+            if (!event.modifiers.control || event.modifiers.alt) { return reject; }
+            if (event.text == "1") { root.tab-requested(0, false); return accept; }
+            if (event.text == "2") { root.tab-requested(1, false); return accept; }
+            if (event.text == "3") { root.tab-requested(2, false); return accept; }
+            if (event.text == Key.Tab || event.text == Key.Backtab) {
+                root.tab-requested(mod(root.tab + (event.modifiers.shift || event.text == Key.Backtab ? 2 : 1), 3), false);
+                return accept;
+            }
+            if (root.tab == 0 && event.modifiers.shift && (event.text == "s" || event.text == "S")) {
+                UnitsData.swap();
+                return accept;
+            }
+            reject
+        }
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.dismiss(); return accept; }
+            reject
+        }
+
+        VerticalLayout {
+            // not part of the window's own size, so the tabs may follow its width
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            Rectangle {
+                height: Dim.strip-height;
+                background: Tokens.bg;
+                HorizontalLayout {
+                    padding-left: Tokens.space-3;
+                    alignment: start;
+                    VerticalLayout {
+                        alignment: center;
+                        tabs := TabStrip {
+                            label: "Converter tabs";
+                            tool: Tool.converter;
+                            items: [
+                                { text: "Units", id: "tab-units" },
+                                { text: "Time", id: "tab-time" },
+                                { text: "Time zones", id: "tab-zones" },
+                            ];
+                            icons: [Icons.ruler, Icons.clock, Icons.globe];
+                            tips: ["Ctrl+1", "Ctrl+2", "Ctrl+3"];
+                            current: root.tab;
+                            selection-requested(index) => { root.tab-requested(index, tabs.has-focus); }
+                        }
+                    }
+                }
+            }
+            // only the shown tab exists, for Tab and for UI Automation
+            if root.tab == 0: UnitsPanel {
+                vertical-stretch: 1;
+                compact: root.width < Dim.narrow-below;
+            }
+            if root.tab == 1: VerticalLayout {
+                padding: Tokens.space-3;
+                padding-top: Tokens.space-2;
+                vertical-stretch: 1;
+                TimePanel { narrow: root.width < Dim.narrow-below; }
+            }
+            if root.tab == 2: VerticalLayout {
+                padding: Tokens.space-3;
+                padding-top: Tokens.space-2;
+                padding-bottom: ZoneDim.footer-bottom;
+                vertical-stretch: 1;
+                ZonesPanel { }
+            }
+        }
+    
+        if root.tab == 2: ZonesOverlays {
+            width: parent.width;
+            height: parent.height;
+        }
+        Toast {
+            x: parent.width - self.width - Tokens.space-3;
+            y: parent.height - self.height - (root.tab == 2 ? Dim.toast-above-footer : Tokens.space-3);
+            width: min(self.preferred-width, parent.width - 2 * Tokens.space-3);
+            text: root.toast;
+            action-text: root.toast-action;
+            serial: root.toast-serial;
+            tool: Tool.converter;
+            action => { root.toast-used(); }
+            expired => { root.toast-expired(); }
+        }
+        FocusTipLayer { width: parent.width; height: parent.height; }
+    }
+}

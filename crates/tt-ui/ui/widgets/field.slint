@@ -1,0 +1,184 @@
+import { Tokens, Tool } from "../tokens.slint";
+import { FocusReveal, Icon } from "base.slint";
+
+export component TextField inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> label;
+    in property <string> placeholder;
+    in property <bool> enabled: true;
+    in property <bool> monospace;
+    /// Of the text and the placeholder; the caller sets a larger `height` with a larger size.
+    in property <length> font-size: Tokens.font-body;
+    in property <int> font-weight: Tokens.weight-normal;
+    in property <image> icon;
+    in property <Tool> tool;
+    in property <InputType> input-type: InputType.text;
+    out property <bool> has-focus: input.has-focus;
+    /// The value ends up in a file, so pasting is switched off.
+    in property <bool> stored;
+    callback edited(string);
+    callback accepted(string);
+    /// Keys the input does not use itself, such as Up, Down and Escape.
+    callback key(KeyEvent) -> EventResult;
+
+    public function select-all() { input.select-all(); }
+
+    height: Tokens.control-height;
+    min-width: Tokens.number-width;
+    preferred-width: Tokens.field-width;
+    forward-focus: input;
+    border-radius: Tokens.radius-control;
+    // focus is the border itself; a border takes no layout space, so nothing moves
+    border-width: input.has-focus ? Tokens.stroke : Tokens.hairline;
+    border-color: input.has-focus ? Tokens.tool(self.tool).mid
+        : self.enabled ? Tokens.control-border : Tokens.disabled;
+    background: Tokens.raised;
+
+    accessible-role: text-input;
+    accessible-label: self.label;
+    accessible-value <=> input.text;
+    accessible-placeholder-text: self.placeholder;
+    accessible-enabled: self.enabled;
+    accessible-action-set-value(value) => {
+        if (self.enabled) {
+            input.text = value;
+            self.edited(value);
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: Tokens.space-2;
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-2;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; size: Tokens.icon-small; }
+        }
+        Rectangle {
+            clip: true;
+            horizontal-stretch: 1;
+            // a long value scrolls inside the field instead of widening it
+            min-width: 0px;
+            property <length> caret;
+            if input.text == "": Text {
+                width: parent.width;
+                height: parent.height;
+                text: root.placeholder;
+                color: root.enabled ? Tokens.text2 : Tokens.disabled;
+                vertical-alignment: center;
+                overflow: elide;
+                font-size: root.font-size;
+                font-weight: root.font-weight;
+                accessible-role: none;
+            }
+            input := TextInput {
+                x: min(0px, parent.width - parent.caret - 2px);
+                width: max(parent.width, self.preferred-width);
+                height: parent.height;
+                cursor-position-changed(position) => { parent.caret = position.x; }
+                vertical-alignment: center;
+                single-line: true;
+                enabled: root.enabled;
+                input-type: root.input-type;
+                color: root.enabled ? Tokens.text : Tokens.disabled;
+                font-family: root.monospace ? Tokens.mono-font : Tokens.font;
+                font-size: root.font-size;
+                font-weight: root.font-weight;
+                selection-background-color: Tokens.tool(root.tool).mid;
+                selection-foreground-color: Tokens.tool(root.tool).on-mid;
+                accessible-role: none;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(self.text); }
+                key-pressed(event) => {
+                    // a value that is stored never takes Slint's own paste, which reads the
+                    // clipboard without the privacy checks. Its rule: Ctrl without Shift.
+                    if (root.stored && event.modifiers.control && !event.modifiers.shift
+                        && (event.text == "v" || event.text == "V")) {
+                        return accept;
+                    }
+                    root.key(event)
+                }
+                changed has-focus => {
+                    if (self.has-focus) {
+                        FocusReveal.reveal(root.absolute-position.x, root.absolute-position.y, root.height);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Commits on Enter or focus loss; Up and Down step. The owner of `value` applies `value-requested`.
+export component NumberField inherits Rectangle {
+    in property <int> value;
+    in property <int> minimum: 0;
+    in property <int> maximum: 1000000;
+    in property <int> step: 1;
+    in property <string> unit;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <Tool> tool;
+    callback value-requested(int);
+
+    function request(next: int) {
+        field.text = clamp(next, self.minimum, self.maximum);
+        if (clamp(next, self.minimum, self.maximum) != self.value) {
+            self.value-requested(clamp(next, self.minimum, self.maximum));
+        }
+    }
+    function commit() {
+        if (field.text.is-float()) { self.request(round(field.text.to-float())); }
+        else { field.text = self.value; }
+    }
+
+    horizontal-stretch: 0;
+    forward-focus: field;
+    changed value => { field.text = self.value; }
+    init => { field.text = self.value; }
+
+    accessible-role: spinbox;
+    accessible-label: self.label;
+    accessible-value: field.text;
+    accessible-value-minimum: self.minimum;
+    accessible-value-maximum: self.maximum;
+    accessible-value-step: self.step;
+    accessible-enabled: self.enabled;
+    accessible-action-increment => { if (self.enabled) { self.request(self.value + self.step); } }
+    accessible-action-decrement => { if (self.enabled) { self.request(self.value - self.step); } }
+    accessible-action-set-value(text) => {
+        if (self.enabled) {
+            field.text = text;
+            self.commit();
+        }
+    }
+
+    HorizontalLayout {
+        spacing: Tokens.space-3;
+        field := TextField {
+            width: Tokens.number-width;
+            label: root.label;
+            enabled: root.enabled;
+            tool: root.tool;
+            monospace: true;
+            stored: true;
+            input-type: InputType.number;
+            // the spinbox around it carries the accessible node
+            accessible-role: none;
+            accepted => { root.commit(); }
+            changed has-focus => { if (!self.has-focus) { root.commit(); } }
+            key(event) => {
+                if (event.text == Key.UpArrow) { root.request(root.value + root.step); return accept; }
+                if (event.text == Key.DownArrow) { root.request(root.value - root.step); return accept; }
+                reject
+            }
+        }
+        if root.unit != "": Text {
+            text: root.unit;
+            color: root.enabled ? Tokens.text2 : Tokens.disabled;
+            font-size: Tokens.font-small;
+            // units of one page line up
+            min-width: Tokens.space-5 + Tokens.space-1;
+            vertical-alignment: center;
+        }
+    }
+}

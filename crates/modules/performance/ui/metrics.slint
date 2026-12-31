@@ -1,0 +1,15 @@
+// The sizes of this window that are not tokens and do not change with its size class
+// (those are in `Size`, signal.slint).
+export global Metrics {
+    out property <length> caption: 16px;
+    /// Between the tools of Processes at the least width, where they would not fit otherwise.
+    out property <length> toolbar-gap-narrow: 6px;
+    out property <length> search: 210px;
+    /// Below 860 px, and while Find window counts down there.
+    out property <length> search-narrow: 145px;
+    out property <length> search-counting: 128px;
+    out property <length> conn-search: 264px;
+    out property <length> conn-search-narrow: 232px;
+    out property <length> narrow: 860px;
+    out property <length> narrower: 760px;
+}

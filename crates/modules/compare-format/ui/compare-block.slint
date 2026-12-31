@@ -1,0 +1,249 @@
+// The tinted block of Compare: what came out, the way through the changes, and the choices.
+// It takes a second row when the window is narrow.
+import { Tokens, Tool, Icons, Icon, Block, Tabs, Button, ButtonKind, IconButton } from "@tt-ui/widgets.slint";
+import { CompareData } from "compare-data.slint";
+
+component Middle inherits VerticalLayout {
+    alignment: center;
+    horizontal-stretch: 0;
+}
+
+// The verdict in words or in numbers: one live region that reads the whole of it.
+component Summary inherits Rectangle {
+    out property <bool> counts: !CompareData.working && CompareData.status-kind == 0 && CompareData.count != "";
+    property <bool> equal: !CompareData.working && CompareData.status-kind == 1;
+
+    accessible-role: AccessibleRole.text;
+    accessible-label: CompareData.status;
+    accessible-id: "cf-status";
+    accessible-live-region: polite;
+
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        if root.equal || CompareData.status-kind == 2: Middle {
+            Icon {
+                size: 28px;
+                source: root.equal ? Icons.checkmark-circle : Icons.error-circle;
+                tint: root.equal ? Tokens.text : Tokens.danger;
+            }
+        }
+        if root.counts: Text {
+            text: CompareData.count;
+            color: Tokens.text;
+            font-size: Tokens.font-focal;
+            font-weight: Tokens.weight-strong;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if root.counts: VerticalLayout {
+            alignment: end;
+            padding-bottom: Tokens.space-2 + Tokens.stroke;
+            Text {
+                text: CompareData.count-word;
+                color: Tokens.text;
+                font-size: Tokens.font-block;
+                font-weight: Tokens.weight-strong;
+                accessible-role: none;
+            }
+        }
+        if root.counts: Middle {
+            Text {
+                text: CompareData.added;
+                color: Tokens.text;
+                font-size: Tokens.font-small;
+                font-weight: Tokens.weight-strong;
+                accessible-role: none;
+            }
+            Text {
+                text: CompareData.removed;
+                color: Tokens.text;
+                font-size: Tokens.font-small;
+                accessible-role: none;
+            }
+        }
+        if CompareData.working || root.equal: Middle {
+            horizontal-stretch: 1;
+            Text {
+                text: CompareData.working ? "Working…" : "Identical";
+                color: Tokens.text;
+                font-size: Tokens.font-live;
+                font-weight: Tokens.weight-strong;
+                accessible-role: none;
+            }
+            if root.equal: Text {
+                text: CompareData.status;
+                color: Tokens.text2;
+                font-size: Tokens.font-small;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+        if !CompareData.working && !root.equal && !root.counts: Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: CompareData.status;
+            color: CompareData.status-kind == 2 ? Tokens.danger : Tokens.text;
+            font-weight: CompareData.status-kind == 2 ? Tokens.weight-strong : Tokens.weight-normal;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+}
+
+export component CompareBlock inherits Rectangle {
+    // a button that goes away with the keyboard hands it back
+    property <bool> can-go: CompareData.can-go-to-error;
+    property <bool> working: CompareData.working;
+    changed can-go => {
+        if (!self.can-go && CompareData.status-focus == 1) {
+            CompareData.status-focus = 0;
+            CompareData.keyboard-lost();
+        }
+    }
+    changed working => {
+        if (!self.working && CompareData.status-focus == 2) {
+            CompareData.status-focus = 0;
+            CompareData.keyboard-lost();
+        }
+    }
+
+    property <length> block-width: self.width - 2 * Tokens.space-3;
+    property <bool> wrapped: Tokens.space-4 + (summary.counts ? lead.preferred-width : 220px)
+        + tools.preferred-width + Tokens.space-4 + Tokens.space-3 > self.block-width;
+    property <length> lead-height: max(Tokens.row-height, lead.preferred-height);
+
+    height: block.height + Tokens.space-3 + Tokens.space-2;
+    block := Block {
+        tool: Tool.compare;
+        x: Tokens.space-3;
+        y: Tokens.space-3;
+        width: root.block-width;
+        height: root.lead-height + 2 * Tokens.space-2
+            + (root.wrapped ? Tokens.control-height + Tokens.space-2 : 0px);
+
+        lead := HorizontalLayout {
+            x: Tokens.space-4;
+            y: Tokens.space-2;
+            width: parent.width - Tokens.space-4 - Tokens.space-3
+                - (root.wrapped ? 0px : tools.preferred-width + Tokens.space-4);
+            height: root.lead-height;
+            spacing: Tokens.space-3;
+            alignment: summary.counts ? LayoutAlignment.start : LayoutAlignment.stretch;
+            summary := Summary {
+                horizontal-stretch: self.counts ? 0 : 1;
+                min-width: self.counts ? self.preferred-width : 0px;
+            }
+            if CompareData.change != "": HorizontalLayout {
+                spacing: Tokens.space-1;
+                Middle {
+                    IconButton {
+                        icon: Icons.arrow-up;
+                        label: "Previous change";
+                        hint: "Previous change (Shift+F8)";
+                        tool: Tool.compare;
+                        on-block: true;
+                        enabled: CompareData.can-step;
+                        accessible-id: "cf-prev-change";
+                        clicked => { CompareData.step(-1); }
+                    }
+                }
+                Text {
+                    min-width: 80px;
+                    text: CompareData.change;
+                    color: Tokens.text;
+                    font-size: Tokens.font-small;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: self.text;
+                    accessible-live-region: polite;
+                }
+                Middle {
+                    IconButton {
+                        icon: Icons.arrow-down;
+                        label: "Next change";
+                        hint: "Next change (F8)";
+                        tool: Tool.compare;
+                        on-block: true;
+                        enabled: CompareData.can-step;
+                        accessible-id: "cf-next-change";
+                        clicked => { CompareData.step(1); }
+                    }
+                }
+            }
+            if CompareData.can-go-to-error: Middle {
+                Button {
+                    text: "Go to error (F4)";
+                    hint: "Go to error (F4)";
+                    tool: Tool.compare;
+                    on-block: true;
+                    accessible-id: "cf-go-to-error";
+                    changed has-focus => { CompareData.status-focus = self.has-focus ? 1 : 0; }
+                    clicked => { CompareData.go-to-error(); }
+                }
+            }
+            if CompareData.working: Middle {
+                Button {
+                    text: "Cancel";
+                    hint: "Cancel (Esc)";
+                    tool: Tool.compare;
+                    on-block: true;
+                    accessible-id: "cf-cancel";
+                    changed has-focus => { CompareData.status-focus = self.has-focus ? 2 : 0; }
+                    clicked => { CompareData.cancel(); }
+                }
+            }
+        }
+
+        tools := HorizontalLayout {
+            x: parent.width - self.width - Tokens.space-3;
+            y: root.wrapped ? root.lead-height + Tokens.space-4 : (parent.height - self.height) / 2;
+            width: self.preferred-width;
+            height: Tokens.control-height;
+            spacing: Tokens.space-2;
+            Tabs {
+                changed has-focus => { CompareData.stage-tabs-focused = self.has-focus; }
+                label: "Inputs or result";
+                tool: Tool.compare;
+                items: [{ text: "Inputs", id: "cf-stage-inputs" }, { text: "Result", id: "cf-stage-result" }];
+                current: CompareData.stage;
+                selection-requested(i) => { CompareData.stage-requested(i); }
+            }
+            Tabs {
+                label: "Side by side or unified";
+                tool: Tool.compare;
+                items: [{ text: "Side by side", id: "cf-diff-side" }, { text: "Unified", id: "cf-diff-unified" }];
+                current: CompareData.view;
+                selection-requested(i) => { CompareData.view-requested(i); }
+            }
+            Button {
+                text: "Options";
+                icon: Icons.options;
+                tool: Tool.compare;
+                on-block: true;
+                marked: CompareData.options-changed != "";
+                hint: CompareData.options-changed;
+                expandable: true;
+                expanded: CompareData.menu-open;
+                accessible-id: "cf-options";
+                clicked => {
+                    CompareData.menu-x = max(0px, self.absolute-position.x + self.width - Tokens.menu-width);
+                    CompareData.menu-y = self.absolute-position.y + self.height + Tokens.space-1;
+                    CompareData.menu-open = true;
+                }
+                property <int> serial: CompareData.options-focus-serial;
+                changed serial => { self.focus(); }
+            }
+            Button {
+                text: "Compare";
+                hint: "Compare (Ctrl+Enter)";
+                kind: ButtonKind.primary;
+                tool: Tool.compare;
+                enabled: CompareData.compare-enabled;
+                accessible-id: "cf-compare";
+                clicked => { CompareData.compare(); }
+            }
+        }
+    }
+}

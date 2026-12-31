@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<order id="007" xmlns:x="urn:example">
+  <!-- comment -->
+  <item sku="A1">Bút bi</item>
+  <item sku="B2"><![CDATA[1 < 2]]></item>
+  <x:note priority="high">Giao <b>sớm</b> nhé</x:note>
+  <empty/>
+</order>

@@ -1,0 +1,560 @@
+// The Screen picker (mini-map in Windows' arrangement + All screens) and Window picker
+// (z-order list with icons, filter, and live DWM preview pane).
+import { Tokens, Tool, Icons, Icon, IconButton, ScrollArea } from "@tt-ui/widgets.slint";
+import { ChromeWindow, KeyScope, Floating } from "overlay.slint";
+
+export struct ScreenTileItem {
+    number: int,
+    size-text: string,
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    preview: image,
+    active: bool,
+}
+
+export component ScreenPickerWindow inherits ChromeWindow {
+    in property <[ScreenTileItem]> tiles;
+    in property <length> map-width: 420px;
+    in property <length> map-height: 164px;
+    in property <image> all-preview;
+    in property <string> all-size;
+    in property <bool> all-active;
+
+    callback pick-screen(int);
+    callback pick-all();
+    callback hover-screen(int);
+    callback hover-all();
+    callback hover-none();
+    callback key(string, bool, bool);
+    callback drag(length, length);
+
+    out property <length> natural-width: root.map-width + 188px;
+    out property <length> natural-height: column.preferred-height;
+    width: self.natural-width;
+    height: self.natural-height;
+
+    public function focus-panel() { scope.focus(); }
+
+    scope := KeyScope {
+        key(text, shift, control) => { root.key(text, shift, control); }
+        Floating {
+            accessible-role: groupbox;
+            accessible-label: "Choose a screen";
+            accessible-id: "cap-screen-picker";
+            column := VerticalLayout {
+                padding: Tokens.space-3;
+                spacing: Tokens.space-2;
+                // Draggable header
+                Rectangle {
+                    height: 22px;
+                    TouchArea {
+                        mouse-cursor: move;
+                        moved => {
+                            if (self.pressed) {
+                                root.drag(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Tokens.space-2;
+                        VerticalLayout {
+                            alignment: center;
+                            Icon { source: Icons.desktop; tint: Tokens.text; size: Tokens.icon-small; }
+                        }
+                        Text {
+                            text: "Choose a screen";
+                            color: Tokens.text;
+                            font-weight: Tokens.weight-strong;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: "Arrows move \u{b7} Enter takes \u{b7} A all";
+                            color: Tokens.text2;
+                            font-size: Tokens.font-small;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: Tokens.space-3;
+                    // Scaled virtual desktop map
+                    Rectangle {
+                        width: root.map-width;
+                        height: root.map-height;
+                        border-radius: Tokens.radius-control;
+                        border-width: Tokens.hairline;
+                        border-color: Tokens.line;
+                        background: Tokens.bg;
+                        clip: true;
+                        for tile[idx] in root.tiles: Rectangle {
+                            x: tile.x;
+                            y: tile.y;
+                            width: tile.width;
+                            height: tile.height;
+                            border-radius: Tokens.radius-small;
+                            border-width: tile.active ? Tokens.stroke : Tokens.hairline;
+                            border-color: tile.active ? Tokens.tool(Tool.capture).mid : Tokens.control-border;
+                            background: Tokens.surface;
+                            clip: true;
+                            accessible-role: button;
+                            accessible-label: "Screen " + tile.number + ", " + tile.size-text;
+                            accessible-id: "cap-pick-screen-" + tile.number;
+                            accessible-action-default => { root.pick-screen(idx); }
+
+                            Image {
+                                width: 100%;
+                                height: 100%;
+                                source: tile.preview;
+                                image-fit: cover;
+                            }
+                            // Top-left display number badge (opaque surface for WCAG contrast over any picture)
+                            Rectangle {
+                                x: 5px;
+                                y: 5px;
+                                width: max(22px, badge-text.preferred-width + 8px);
+                                height: 20px;
+                                border-radius: Tokens.radius-small;
+                                background: tile.active ? Tokens.tool(Tool.capture).mid : Tokens.raised;
+                                border-width: Tokens.hairline;
+                                border-color: tile.active ? Tokens.tool(Tool.capture).mid : Tokens.control-border;
+                                badge-text := Text {
+                                    text: tile.number;
+                                    color: tile.active ? Tokens.tool(Tool.capture).on-mid : Tokens.text;
+                                    font-size: Tokens.font-small;
+                                    font-weight: Tokens.weight-strong;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    accessible-role: none;
+                                }
+                            }
+                            // Bottom resolution pill
+                            if tile.height >= 44px: Rectangle {
+                                x: max(4px, (parent.width - self.width) / 2);
+                                y: parent.height - self.height - 4px;
+                                width: min(parent.width - 8px, size-label.preferred-width + 10px);
+                                height: 18px;
+                                border-radius: Tokens.radius-small;
+                                background: Tokens.raised;
+                                border-width: Tokens.hairline;
+                                border-color: Tokens.line;
+                                size-label := Text {
+                                    x: 5px;
+                                    width: parent.width - 10px;
+                                    text: tile.size-text;
+                                    color: Tokens.text;
+                                    font-size: 11px;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    accessible-role: none;
+                                }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                changed has-hover => {
+                                    if (self.has-hover) {
+                                        root.hover-screen(idx);
+                                    } else {
+                                        root.hover-none();
+                                    }
+                                }
+                                clicked => { root.pick-screen(idx); }
+                            }
+                        }
+                    }
+                    // All screens option
+                    Rectangle {
+                        width: 152px;
+                        height: root.map-height;
+                        border-radius: Tokens.radius-control;
+                        border-width: root.all-active ? Tokens.stroke : Tokens.hairline;
+                        border-color: root.all-active ? Tokens.tool(Tool.capture).mid : Tokens.control-border;
+                        background: root.all-active ? Tokens.tool(Tool.capture).tint : Tokens.surface;
+                        accessible-role: button;
+                        accessible-label: "All screens, " + root.all-size;
+                        accessible-id: "cap-pick-all";
+                        accessible-action-default => { root.pick-all(); }
+
+                        VerticalLayout {
+                            padding: Tokens.space-2;
+                            spacing: Tokens.space-1;
+                            Rectangle {
+                                vertical-stretch: 1;
+                                border-radius: Tokens.radius-small;
+                                border-width: Tokens.hairline;
+                                border-color: Tokens.line;
+                                background: Tokens.bg;
+                                clip: true;
+                                Image {
+                                    width: 100%;
+                                    height: 100%;
+                                    source: root.all-preview;
+                                    image-fit: contain;
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: Tokens.space-1;
+                                Text {
+                                    text: "All screens";
+                                    color: root.all-active ? Tokens.tool(Tool.capture).text : Tokens.text;
+                                    font-weight: Tokens.weight-strong;
+                                    horizontal-stretch: 1;
+                                    vertical-alignment: center;
+                                    accessible-role: none;
+                                }
+                                Text {
+                                    text: "A";
+                                    color: Tokens.text2;
+                                    font-size: Tokens.font-small;
+                                    vertical-alignment: center;
+                                    accessible-role: none;
+                                }
+                            }
+                            Text {
+                                text: root.all-size;
+                                color: Tokens.text2;
+                                font-size: Tokens.font-small;
+                                overflow: elide;
+                                accessible-role: none;
+                            }
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            changed has-hover => {
+                                if (self.has-hover) {
+                                    root.hover-all();
+                                } else {
+                                    root.hover-none();
+                                }
+                            }
+                            clicked => { root.pick-all(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export struct WindowPickItem {
+    title: string,
+    subtitle: string,
+    icon: image,
+    has-icon: bool,
+    minimized: bool,
+    blocked: bool,
+    active: bool,
+}
+
+export component WindowPickerWindow inherits ChromeWindow {
+    in property <[WindowPickItem]> items;
+    in-out property <string> query;
+    in property <string> count-text;
+    in property <string> empty-text: "No windows to capture.";
+    /// Live DWM thumbnail is drawn over the preview well by Windows.
+    in property <bool> preview-live;
+    /// Fallback / render-test preview picture when no live DWM thumbnail is registered.
+    in property <image> preview-image;
+    in property <string> preview-title;
+    in property <string> preview-subtitle;
+    in property <bool> preview-minimized;
+    in property <bool> preview-blocked;
+
+    out property <length> preview-x: preview-slot.absolute-position.x;
+    out property <length> preview-y: preview-slot.absolute-position.y;
+    out property <length> preview-width: preview-slot.width;
+    out property <length> preview-height: preview-slot.height;
+    out property <length> natural-width: 680px;
+    out property <length> natural-height: 336px;
+
+    callback pick-window(int);
+    callback hover-window(int);
+    callback step-window(int);
+    callback pick-active();
+    callback filter-changed(string);
+    callback key(string, bool, bool);
+    callback drag(length, length);
+    callback icons-ready();
+
+    width: self.natural-width;
+    height: self.natural-height;
+
+    public function focus-filter() { filter-input.focus(); }
+
+    FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.query != "") {
+                    root.query = "";
+                    root.filter-changed("");
+                } else {
+                    root.key(event.text, event.modifiers.shift, event.modifiers.control);
+                }
+                return accept;
+            }
+            if (event.text == Key.UpArrow) { root.step-window(-1); return accept; }
+            if (event.text == Key.DownArrow) { root.step-window(1); return accept; }
+            if (event.text == Key.Return) { root.pick-active(); return accept; }
+            reject
+        }
+        Floating {
+            accessible-role: groupbox;
+            accessible-label: "Choose a window";
+            accessible-id: "cap-window-picker";
+            VerticalLayout {
+                padding: Tokens.space-3;
+                spacing: Tokens.space-2;
+                // Draggable header
+                Rectangle {
+                    height: 22px;
+                    TouchArea {
+                        mouse-cursor: move;
+                        moved => {
+                            if (self.pressed) {
+                                root.drag(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Tokens.space-2;
+                        VerticalLayout {
+                            alignment: center;
+                            Icon { source: Icons.window; tint: Tokens.text; size: Tokens.icon-small; }
+                        }
+                        Text {
+                            text: "Choose a window";
+                            color: Tokens.text;
+                            font-weight: Tokens.weight-strong;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: root.count-text;
+                            color: Tokens.text2;
+                            font-size: Tokens.font-small;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: "Click any window or choose below";
+                            color: Tokens.text2;
+                            font-size: Tokens.font-small;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    vertical-stretch: 1;
+                    spacing: Tokens.space-3;
+                    // Left column: filter + scrollable window list
+                    VerticalLayout {
+                        width: 344px;
+                        spacing: Tokens.space-2;
+                        Rectangle {
+                            height: Tokens.control-height;
+                            border-radius: Tokens.radius-control;
+                            border-width: filter-input.has-focus ? Tokens.stroke : Tokens.hairline;
+                            border-color: filter-input.has-focus ? Tokens.tool(Tool.capture).mid : Tokens.control-border;
+                            background: Tokens.surface;
+                            HorizontalLayout {
+                                padding-left: Tokens.space-2;
+                                padding-right: Tokens.space-1;
+                                spacing: Tokens.space-1;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Icon { source: Icons.search; tint: Tokens.text2; size: Tokens.icon-small; }
+                                }
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    if root.query == "": Text {
+                                        width: 100%;
+                                        height: 100%;
+                                        text: "Filter windows\u{2026}";
+                                        color: Tokens.text2;
+                                        vertical-alignment: center;
+                                        accessible-role: none;
+                                    }
+                                    filter-input := TextInput {
+                                        width: 100%;
+                                        height: 100%;
+                                        text <=> root.query;
+                                        color: Tokens.text;
+                                        vertical-alignment: center;
+                                        single-line: true;
+                                        accessible-role: text-input;
+                                        accessible-label: "Filter windows";
+                                        accessible-id: "cap-pick-filter";
+                                        edited => { root.filter-changed(self.text); }
+                                    }
+                                }
+                                if root.query != "": IconButton {
+                                    icon: Icons.dismiss;
+                                    label: "Clear filter";
+                                    tool: Tool.capture;
+                                    clicked => {
+                                        root.query = "";
+                                        root.filter-changed("");
+                                    }
+                                }
+                            }
+                        }
+                        if root.items.length == 0: Rectangle {
+                            vertical-stretch: 1;
+                            Text {
+                                text: root.empty-text;
+                                color: Tokens.text2;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                            }
+                        }
+                        if root.items.length > 0: ScrollArea {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                alignment: start;
+                                spacing: 2px;
+                                for item[idx] in root.items: Rectangle {
+                                    height: 38px;
+                                    border-radius: Tokens.radius-small;
+                                    background: item.minimized ? transparent
+                                        : item.active ? Tokens.tool(Tool.capture).tint
+                                        : row-area.has-hover ? Tokens.hover : transparent;
+                                    border-width: Tokens.high-contrast && (item.active || row-area.has-hover) && !item.minimized ? Tokens.hairline : 0px;
+                                    border-color: Tokens.tool(Tool.capture).mid;
+                                    accessible-role: button;
+                                    accessible-label: item.minimized ? item.title + ", Minimised" : item.title + ", " + item.subtitle;
+                                    accessible-enabled: !item.minimized;
+                                    accessible-id: "cap-pick-window-" + idx;
+                                    accessible-action-default => { if (!item.minimized) { root.pick-window(idx); } }
+
+                                    if item.active && !item.minimized: Rectangle {
+                                        x: 0px;
+                                        y: 6px;
+                                        width: Tokens.nav-bar;
+                                        height: parent.height - 12px;
+                                        border-radius: 1.5px;
+                                        background: Tokens.tool(Tool.capture).mid;
+                                    }
+                                    HorizontalLayout {
+                                        padding-left: Tokens.space-2 + Tokens.nav-bar;
+                                        padding-right: Tokens.space-2 + Tokens.scrollbar + Tokens.space-1;
+                                        spacing: Tokens.space-2;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            if item.has-icon: Image {
+                                                width: Tokens.icon-size;
+                                                height: Tokens.icon-size;
+                                                source: item.icon;
+                                                image-fit: contain;
+                                            }
+                                            if !item.has-icon: Icon {
+                                                source: Icons.window;
+                                                tint: item.minimized ? Tokens.disabled : Tokens.text2;
+                                                size: Tokens.icon-size;
+                                            }
+                                        }
+                                        Text {
+                                            text: item.title;
+                                            color: item.minimized ? Tokens.disabled
+                                                : item.active ? Tokens.tool(Tool.capture).text : Tokens.text;
+                                            font-weight: item.active && !item.minimized ? Tokens.weight-strong : Tokens.weight-normal;
+                                            vertical-alignment: center;
+                                            horizontal-stretch: 1;
+                                            overflow: elide;
+                                            accessible-role: none;
+                                        }
+                                        Text {
+                                            text: item.subtitle;
+                                            color: item.minimized ? Tokens.disabled : Tokens.text2;
+                                            font-size: Tokens.font-small;
+                                            vertical-alignment: center;
+                                            accessible-role: none;
+                                        }
+                                    }
+                                    row-area := TouchArea {
+                                        mouse-cursor: item.minimized ? default : pointer;
+                                        changed has-hover => {
+                                            if (self.has-hover) { root.hover-window(idx); }
+                                        }
+                                        clicked => {
+                                            if (!item.minimized) { root.pick-window(idx); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // Right column: live DWM thumbnail preview pane
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: Tokens.space-2;
+                        preview-slot := Rectangle {
+                            vertical-stretch: 1;
+                            border-radius: Tokens.radius-control;
+                            border-width: Tokens.hairline;
+                            border-color: Tokens.line;
+                            background: Tokens.bg;
+                            clip: true;
+
+                            if !root.preview-live && root.preview-image.width > 0: Image {
+                                x: Tokens.space-2;
+                                y: Tokens.space-2;
+                                width: parent.width - 2 * Tokens.space-2;
+                                height: parent.height - 2 * Tokens.space-2;
+                                source: root.preview-image;
+                                image-fit: contain;
+                            }
+                            if !root.preview-live && root.preview-image.width == 0: VerticalLayout {
+                                padding: Tokens.space-4;
+                                alignment: center;
+                                spacing: Tokens.space-1;
+                                HorizontalLayout {
+                                    alignment: center;
+                                    Icon {
+                                        source: Icons.window;
+                                        tint: Tokens.disabled;
+                                        size: Tokens.icon-large;
+                                    }
+                                }
+                                Text {
+                                    text: root.preview-minimized ? "Minimised"
+                                        : root.preview-blocked ? "Protected window"
+                                        : "Preview";
+                                    color: Tokens.text;
+                                    font-weight: Tokens.weight-strong;
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: root.preview-minimized ? "Minimised windows have no picture and are not restored."
+                                        : root.preview-blocked ? "This window blocks capture and appears black."
+                                        : "Point at a window to preview it.";
+                                    color: Tokens.text2;
+                                    font-size: Tokens.font-small;
+                                    horizontal-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 2px;
+                            Text {
+                                text: root.preview-title;
+                                color: root.preview-minimized ? Tokens.disabled : Tokens.text;
+                                font-weight: Tokens.weight-strong;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: root.preview-subtitle;
+                                color: Tokens.text2;
+                                font-size: Tokens.font-small;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

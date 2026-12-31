@@ -1,0 +1,145 @@
+// The side panel about the selected process or group.
+import { Tokens, Tool, Button, ButtonKind, IconButton, ScrollArea, Icons } from "@tt-ui/widgets.slint";
+import { DetailsData, DetailField } from "data.slint";
+import { Signal } from "signal.slint";
+
+component Action inherits Button {
+    tool: Tool.performance;
+}
+
+export component DetailsPanel inherits Rectangle {
+    /// Over the list, on a narrow window.
+    in property <bool> overlay;
+    background: Signal.surface;
+    border-radius: Tokens.radius-block;
+    border-width: root.overlay || Tokens.high-contrast ? Tokens.hairline : 0px;
+    border-color: root.overlay ? Signal.edge : Signal.rule;
+    accessible-role: groupbox;
+    accessible-label: "Details";
+    accessible-id: "proc-details";
+    // a click must not reach the rows behind
+    TouchArea { scroll-event(e) => { accept } }
+
+    VerticalLayout {
+        padding-left: 14px;
+        padding-top: Tokens.space-2;
+        padding-bottom: Tokens.space-1;
+        HorizontalLayout {
+            padding-right: Tokens.space-2;
+            spacing: Tokens.space-2;
+            Text {
+                text: DetailsData.title;
+                color: Signal.ink;
+                font-size: Tokens.font-block;
+                font-weight: Tokens.weight-strong;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                min-width: 0;
+                wrap: word-wrap;
+            }
+            VerticalLayout {
+                alignment: start;
+                IconButton {
+                    icon: Icons.dismiss;
+                    label: "Close details";
+                    tool: Tool.performance;
+                    accessible-id: "proc-details-close";
+                    clicked => { DetailsData.close-clicked(); }
+                }
+            }
+        }
+        ScrollArea {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-top: Tokens.space-1;
+                padding-right: Tokens.space-3;
+                padding-bottom: Tokens.space-3;
+                spacing: 10px;
+                for field in DetailsData.fields: HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    Text {
+                        width: root.width * 0.4 - 14px;
+                        text: field.label;
+                        color: Signal.ink2;
+                        font-size: Tokens.font-small;
+                        wrap: word-wrap;
+                        vertical-alignment: top;
+                        accessible-role: none;
+                    }
+                    Text {
+                        text: field.value;
+                        color: field.warning ? Signal.warning : Signal.ink;
+                        font-weight: field.warning ? Tokens.weight-strong : Tokens.weight-normal;
+                        font-size: Tokens.font-small;
+                        wrap: char-wrap;
+                        vertical-alignment: top;
+                        horizontal-stretch: 1;
+                        min-width: 0;
+                        accessible-label: field.label + ": " + field.value;
+                        accessible-role: text;
+                    }
+                    if field.copy-id != "": VerticalLayout {
+                        alignment: start;
+                        IconButton {
+                            icon: Icons.copy;
+                            label: "Copy " + field.label;
+                            tool: Tool.performance;
+                            accessible-id: field.copy-id;
+                            clicked => { DetailsData.copy-clicked(field.copy-id); }
+                        }
+                    }
+                }
+                if DetailsData.note != "": Text {
+                    text: DetailsData.note;
+                    color: Signal.ink2;
+                    font-size: Tokens.font-small;
+                    wrap: word-wrap;
+                }
+                Rectangle { height: Tokens.space-1; }
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    alignment: start;
+                    Action {
+                        on-raised: root.overlay;
+                        text: "End task";
+                        kind: ButtonKind.danger;
+                        accessible-id: "proc-details-end";
+                        enabled: DetailsData.can-end;
+                        hint: DetailsData.end-hint;
+                        clicked => { DetailsData.end-clicked(); }
+                    }
+                    Action {
+                        on-raised: root.overlay;
+                        text: "End process tree";
+                        kind: ButtonKind.danger;
+                        accessible-id: "proc-details-tree";
+                        enabled: DetailsData.can-tree;
+                        hint: DetailsData.tree-hint;
+                        clicked => { DetailsData.tree-clicked(); }
+                    }
+                }
+                Rectangle { height: Tokens.space-1; }
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    alignment: start;
+                    Action {
+                        on-raised: root.overlay;
+                        text: "Open file location";
+                        accessible-id: "proc-details-open";
+                        enabled: DetailsData.can-open;
+                        hint: DetailsData.open-hint;
+                        clicked => { DetailsData.open-clicked(); }
+                    }
+                    more := Action {
+                        on-raised: root.overlay;
+                        text: "More actions";
+                        accessible-id: "proc-details-more";
+                        clicked => {
+                            DetailsData.more-clicked(more.absolute-position.x, more.absolute-position.y + more.height);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

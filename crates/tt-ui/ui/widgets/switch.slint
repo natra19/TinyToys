@@ -1,0 +1,64 @@
+import { Tokens, Tool } from "../tokens.slint";
+import { Pressable, FocusRing } from "base.slint";
+
+/// The owner of `checked` applies `toggled(requested)`; the widget never writes it.
+export component Switch inherits Pressable {
+    in property <bool> checked;
+    in property <string> label;
+    in property <Tool> tool;
+    in property <bool> show-state: true;
+    callback toggled(bool);
+
+    min-width: row.preferred-width;
+    preferred-width: self.min-width;
+    height: Tokens.control-height;
+    horizontal-stretch: 0;
+
+    accessible-role: switch;
+    accessible-label: self.label;
+    accessible-enabled: self.enabled;
+    accessible-checkable: true;
+    accessible-checked: self.checked;
+    accessible-action-default => { if (self.enabled) { self.toggled(!self.checked); } }
+    activated => { self.toggled(!self.checked); }
+
+    row := HorizontalLayout {
+        spacing: Tokens.space-2;
+        if root.show-state: Text {
+            text: root.checked ? "On" : "Off";
+            color: root.enabled ? Tokens.text : Tokens.disabled;
+            font-size: Tokens.font-small;
+            font-weight: Tokens.weight-strong;
+            min-width: Tokens.space-5;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        VerticalLayout {
+            alignment: center;
+            track := Rectangle {
+                width: Tokens.switch-width;
+                height: Tokens.switch-height;
+                border-radius: self.height / 2;
+                border-width: Tokens.hairline;
+                border-color: !root.enabled ? Tokens.disabled
+                    : root.checked ? Tokens.tool(root.tool).mid : Tokens.control-border;
+                background: !root.enabled ? Tokens.disabled-bg
+                    : root.checked ? Tokens.tool(root.tool).mid : Tokens.raised;
+                animate background, border-color { duration: Tokens.fade; }
+                Rectangle {
+                    property <length> gap: (parent.height - self.height) / 2;
+                    x: root.checked ? parent.width - self.width - self.gap : self.gap;
+                    y: self.gap;
+                    width: Tokens.switch-knob;
+                    height: Tokens.switch-knob;
+                    border-radius: self.width / 2;
+                    background: !root.enabled ? Tokens.disabled
+                        : root.checked ? Tokens.tool(root.tool).on-mid : Tokens.control-border;
+                    animate x { duration: Tokens.fade; easing: ease-out; }
+                }
+                if root.ring: FocusRing { tool: root.tool; radius: track.border-radius; }
+            }
+        }
+    }
+}

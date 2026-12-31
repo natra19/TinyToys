@@ -1,0 +1,146 @@
+import { Tool, SettingGroup, RowList, SettingRow, Switch, NumberField, Tabs, TextField, Button } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { ToolPage } from "../components/tool-page.slint";
+
+// Rust owns every value; the UI only displays it and sends intent.
+export global AdvancedCopyState {
+    in property <bool> restore;
+    in property <int> restore-delay;
+    in property <int> copy-timeout;
+    // 0 New line, 1 Blank line, 2 Space, 3 Custom
+    in property <int> separator;
+    // the user picked "Custom", whatever the separator is
+    in-out property <bool> custom-chosen;
+    in property <string> custom-separator;
+    in property <int> collected;
+
+    callback set-restore(bool);
+    callback set-restore-delay(int);
+    callback set-copy-timeout(int);
+    callback choose-separator(int);
+    callback set-custom-separator(string);
+    callback clear-collection();
+}
+
+export component AdvancedCopyPage inherits ToolPage {
+    index: 2;
+    description: "Paste in the format you need and collect what you copy.";
+    property <bool> on: AppState.tools[2].on;
+
+    SettingGroup {
+        title: "Clipboard";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Restore previous clipboard after pasting";
+                enabled: root.on;
+                Switch {
+                    label: "Restore previous clipboard after pasting";
+                    tool: Tool.copy;
+                    enabled: root.on;
+                    checked: AdvancedCopyState.restore;
+                    accessible-id: "switch-restore-clipboard";
+                    toggled(value) => { AdvancedCopyState.set-restore(value); }
+                }
+            }
+            if AdvancedCopyState.restore: SettingRow {
+                title: "Restore delay";
+                description: "Raise it if an app pastes the old content.";
+                enabled: root.on;
+                NumberField {
+                    label: "Restore delay in milliseconds";
+                    tool: Tool.copy;
+                    enabled: root.on;
+                    value: AdvancedCopyState.restore-delay;
+                    minimum: 100;
+                    maximum: 5000;
+                    step: 100;
+                    unit: "ms";
+                    accessible-id: "restore-delay";
+                    value-requested(value) => { AdvancedCopyState.set-restore-delay(value); }
+                }
+            }
+        }
+    }
+    SettingGroup {
+        title: "Append copy";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Separator";
+                description: "Put between collected items.";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    Tabs {
+                        label: "Separator";
+                        tool: Tool.copy;
+                        enabled: root.on;
+                        items: [
+                            { text: "New line", id: "separator-new-line" },
+                            { text: "Blank line", id: "separator-blank-line" },
+                            { text: "Space", id: "separator-space" },
+                            { text: "Custom", id: "separator-custom" },
+                        ];
+                        current: AdvancedCopyState.separator;
+                        accessible-id: "separator";
+                        selection-requested(choice) => { AdvancedCopyState.choose-separator(choice); }
+                    }
+                }
+            }
+            if AdvancedCopyState.separator == 3: SettingRow {
+                title: "Custom separator";
+                enabled: root.on;
+                TextField {
+                    label: "Custom separator";
+                    stored: true;
+                    tool: Tool.copy;
+                    enabled: root.on;
+                    text: AdvancedCopyState.custom-separator;
+                    accessible-id: "custom-separator";
+                    edited(text) => { AdvancedCopyState.set-custom-separator(text); }
+                }
+            }
+            SettingRow {
+                title: AdvancedCopyState.collected == 1 ? "1 item collected"
+                    : AdvancedCopyState.collected + " items collected";
+                title-id: "collected-count";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Clear";
+                        label: "Clear collection";
+                        tool: Tool.copy;
+                        enabled: root.on && AdvancedCopyState.collected > 0;
+                        accessible-id: "clear-collection";
+                        clicked => { AdvancedCopyState.clear-collection(); }
+                    }
+                }
+            }
+        }
+    }
+    SettingGroup {
+        title: "Advanced";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Copy timeout";
+                description: "How long to wait for the selected text.";
+                enabled: root.on;
+                NumberField {
+                    label: "Copy timeout in milliseconds";
+                    tool: Tool.copy;
+                    enabled: root.on;
+                    value: AdvancedCopyState.copy-timeout;
+                    minimum: 100;
+                    maximum: 5000;
+                    step: 100;
+                    unit: "ms";
+                    accessible-id: "copy-timeout";
+                    value-requested(value) => { AdvancedCopyState.set-copy-timeout(value); }
+                }
+            }
+        }
+    }
+}

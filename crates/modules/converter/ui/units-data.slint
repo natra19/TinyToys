@@ -1,0 +1,46 @@
+// What Rust shows on the Units tab, and what the tab asks of it.
+
+export struct UnitTile {
+    // `1,600.2 mm`, or `Not available`
+    value: string,
+    // the unit's name, with the reason when there is no value
+    name: string,
+    // spoken: the name and the value
+    label: string,
+    id: string,
+}
+
+export global UnitsData {
+    // the one input: natural text, or a number in the From unit
+    in-out property <string> query;
+    // the editable result
+    in-out property <string> to-text;
+    in property <string> read-as;
+    in property <bool> read-as-error;
+    in property <string> note;
+    in property <[string]> alternatives;
+    in property <[string]> categories;
+    in property <int> category;
+    // the From list starts with `ft + in` while several units are typed
+    in property <[string]> from-units;
+    in property <[string]> units;
+    in property <int> from-unit;
+    in property <int> to-unit;
+    in property <bool> can-copy;
+    in property <bool> show-common;
+    in property <[UnitTile]> common;
+    in-out property <int> common-current;
+
+    callback query-edited(string);
+    // the input took the keyboard: it is the source again
+    callback input-focused();
+    callback to-edited(string);
+    callback category-requested(int);
+    callback from-unit-requested(int);
+    callback to-unit-requested(int);
+    callback use-alternative(int);
+    callback swap();
+    // true: with the unit
+    callback copy(bool);
+    callback copy-common(int);
+}

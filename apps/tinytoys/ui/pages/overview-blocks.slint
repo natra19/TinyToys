@@ -1,0 +1,146 @@
+// Compact cards on the Overview, shared by shell features and tools.
+import { Tokens, Tool, Icon, Icons, KeyCaps, Switch, Pressable, FocusRing } from "@tt-ui/widgets.slint";
+import { AppState, ShellFeatureState, ToolState } from "../state.slint";
+import { ToolIcons } from "../components/icons.slint";
+
+component CardName inherits Pressable {
+    in property <string> slug;
+    in property <string> name;
+    in property <Tool> hue;
+
+    height: Tokens.control-height;
+    accessible-role: button;
+    accessible-id: "open-" + self.slug;
+    accessible-label: "Open " + self.name;
+    accessible-action-default => { self.activated(); }
+    Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.name;
+        color: Tokens.text;
+        font-size: Tokens.font-body;
+        font-weight: Tokens.weight-strong;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    if root.ring: FocusRing { tool: root.hue; }
+}
+
+component Keys inherits HorizontalLayout {
+    in property <[string]> keys;
+    in property <string> note;
+    in property <bool> on;
+    alignment: start;
+    if root.keys.length > 0: KeyCaps {
+        keys: root.keys;
+        enabled: root.on;
+        size: Tokens.digit-size;
+    }
+    if root.keys.length == 0: Text {
+        text: root.note;
+        color: Tokens.text2;
+        font-size: Tokens.font-small;
+        height: Tokens.digit-size;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+component CardFrame inherits Rectangle {
+    in property <string> slug;
+    in property <string> name;
+    in property <image> icon;
+    in property <Tool> hue;
+    in property <bool> on;
+    in property <string> status;
+    in property <[string]> main-keys;
+    in property <string> main-note;
+    callback open();
+    callback toggled(bool);
+
+    border-radius: Tokens.radius-block;
+    background: self.on ? Tokens.tool(self.hue).tint : Tokens.off;
+    border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+    border-color: Tokens.text;
+    animate background { duration: Tokens.fade; }
+
+    TouchArea { clicked => { root.open(); } }
+    VerticalLayout {
+        padding: Tokens.space-2;
+        padding-top: Tokens.space-1;
+        spacing: Tokens.stroke;
+        alignment: space-between;
+        HorizontalLayout {
+            spacing: Tokens.space-1 + Tokens.stroke;
+            VerticalLayout {
+                alignment: center;
+                Icon {
+                    source: root.icon;
+                    size: Tokens.icon-size;
+                    tint: root.on ? Tokens.tool(root.hue).mid : Tokens.text2;
+                }
+            }
+            CardName {
+                horizontal-stretch: 1;
+                slug: root.slug;
+                name: root.name;
+                hue: root.hue;
+                activated => { root.open(); }
+            }
+            Switch {
+                checked: root.on;
+                label: root.name;
+                tool: root.hue;
+                show-state: false;
+                accessible-id: "switch-" + root.slug;
+                toggled(value) => { root.toggled(value); }
+            }
+        }
+        VerticalLayout {
+            alignment: end;
+            spacing: Tokens.stroke;
+            Text {
+                text: root.status;
+                color: Tokens.text2;
+                font-size: Tokens.font-small;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                accessible-id: "status-" + root.slug;
+            }
+            Keys { keys: root.main-keys; note: root.main-note; on: root.on; }
+        }
+    }
+}
+
+/// One tool card: icon, full name, switch (state stays in accessible properties), status and shortcut.
+export component ToolCard inherits CardFrame {
+    in property <int> index;
+    property <ToolState> tool: AppState.tools[self.index];
+
+    slug: self.tool.slug;
+    name: self.tool.name;
+    icon: ToolIcons.large(self.tool.hue);
+    hue: self.tool.hue;
+    on: self.tool.on;
+    status: self.tool.status;
+    main-keys: self.tool.main-keys;
+    main-note: self.tool.main-note;
+    toggled(value) => { AppState.toggle-tool(root.index, value); }
+}
+
+/// Quick Access or Quick Switch card in the first Overview group.
+export component ShellCard inherits CardFrame {
+    in property <int> index;
+    property <ShellFeatureState> feature: AppState.shell-features[self.index];
+
+    slug: self.feature.slug;
+    name: self.feature.name;
+    icon: self.index == 0 ? Icons.apps-list : Icons.window;
+    hue: Tool.app;
+    on: self.feature.on;
+    status: self.feature.status;
+    main-keys: self.feature.main-keys;
+    main-note: self.feature.main-note;
+    toggled(value) => { AppState.toggle-shell(root.index, value); }
+}

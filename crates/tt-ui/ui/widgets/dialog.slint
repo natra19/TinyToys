@@ -1,0 +1,140 @@
+// A modal dialog drawn as the last layer of its window. The owner places it over the whole
+// window while it is open, and gives the focus back when it closes:
+//
+//     if root.dialog-open: Dialog {
+//         width: parent.width; height: parent.height;
+//         title: ..; body: ..; confirm-text: "End task";
+//         cancelled => { root.dialog-open = false; list.focus(); }
+//         confirmed => { .. }
+//     }
+import { Tokens, Tool } from "../tokens.slint";
+import { Button, ButtonKind } from "button.slint";
+import { ScrollArea } from "scroll.slint";
+
+/// Focus starts on Cancel and cannot leave the dialog; Esc cancels; Enter and Space act on the
+/// focused button only, and never on auto-repeat of a key held since before it opened.
+/// The second button is `primary-text` if set, else `confirm-text` (danger), else absent.
+export component Dialog inherits FocusScope {
+    in property <string> title;
+    in property <string> body;
+    in property <[string]> lines;
+    in property <string> confirm-text;
+    in property <string> primary-text;
+    in property <string> cancel-text: "Cancel";
+    in property <Tool> tool;
+    in property <string> title-id: "dlg-title";
+    in property <string> body-id: "dlg-body";
+    in property <string> cancel-id: "dlg-cancel";
+    in property <string> confirm-id: "dlg-confirm";
+    in property <string> primary-id: "dlg-taskmgr";
+    callback confirmed();
+    callback primary();
+    callback cancelled();
+
+    property <bool> primary-kind: self.primary-text != "";
+    property <bool> two: self.primary-kind || self.confirm-text != "";
+
+    init => { cancel.focus(); }
+
+    function other() {
+        if (cancel.has-focus && self.two) { action.focus(); } else { cancel.focus(); }
+    }
+    function scroll(delta: length) {
+        area.content-y = clamp(area.content-y + delta, min(0px, area.height - area.natural-height), 0px);
+    }
+
+    capture-key-pressed(event) => {
+        if (event.text == Key.Escape) {
+            if (!event.repeat) { self.cancelled(); }
+            return accept;
+        }
+        if (event.text == Key.Tab || event.text == Key.Backtab
+            || event.text == Key.LeftArrow || event.text == Key.RightArrow) {
+            self.other();
+            return accept;
+        }
+        if (event.text == Key.UpArrow) { self.scroll(Tokens.menu-row-height); return accept; }
+        if (event.text == Key.DownArrow) { self.scroll(-Tokens.menu-row-height); return accept; }
+        reject
+    }
+    // what the focused button did not use goes no further
+    key-pressed(event) => { accept }
+
+    Rectangle { background: Tokens.backdrop; }
+    TouchArea { scroll-event(event) => { accept } }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(Tokens.dialog-width, root.width - 2 * Tokens.space-4);
+        height: content.preferred-height;
+        background: Tokens.raised;
+        border-width: Tokens.hairline;
+        border-color: Tokens.control-border;
+        border-radius: Tokens.radius-block;
+        accessible-role: groupbox;
+        accessible-live-region: polite;
+        accessible-label: root.title;
+        TouchArea { }
+
+        content := VerticalLayout {
+            padding: Tokens.space-5;
+            spacing: Tokens.space-3;
+            Text {
+                text: root.title;
+                color: Tokens.text;
+                font-size: Tokens.font-block;
+                font-weight: Tokens.weight-strong;
+                wrap: word-wrap;
+                accessible-id: root.title-id;
+            }
+            area := ScrollArea {
+                follow-focus: false;
+                height: min(self.natural-height, max(Tokens.menu-row-height, root.height - Tokens.dialog-chrome));
+                VerticalLayout {
+                    spacing: Tokens.space-1;
+                    // room for the scroll bar
+                    padding-right: Tokens.space-3;
+                    Text {
+                        text: root.body;
+                        color: Tokens.text;
+                        wrap: word-wrap;
+                        accessible-id: root.body-id;
+                    }
+                    for line in root.lines: Text {
+                        text: line;
+                        color: Tokens.text2;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            buttons := Rectangle {
+                height: Tokens.control-height;
+                cancel := Button {
+                    x: parent.width - self.width - (root.two ? action.width + Tokens.space-2 : 0px);
+                    width: self.min-width;
+                    text: root.cancel-text;
+                    tool: root.tool;
+                    on-raised: true;
+                    accessible-id: root.cancel-id;
+                    clicked => { root.cancelled(); }
+                }
+                action := Button {
+                    x: parent.width - self.width;
+                    width: self.min-width;
+                    visible: root.two;
+                    enabled: root.two;
+                    text: root.primary-kind ? root.primary-text : root.confirm-text;
+                    // solid also for the destructive action
+                    kind: ButtonKind.primary;
+                    tool: root.tool;
+                    on-raised: true;
+                    accessible-id: root.primary-kind ? root.primary-id : root.confirm-id;
+                    clicked => {
+                        if (root.primary-kind) { root.primary(); } else { root.confirmed(); }
+                    }
+                }
+            }
+        }
+    }
+}

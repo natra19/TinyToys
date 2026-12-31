@@ -1,0 +1,84 @@
+// One row and the box of the context menu (menu.slint).
+import { Tokens, Tool } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Icon, FocusRing } from "base.slint";
+
+export component MenuRow inherits Rectangle {
+    in property <string> label;
+    in property <string> shortcut;
+    in property <image> icon;
+    in property <bool> checkable;
+    in property <bool> checked;
+    in property <bool> usable;
+    in property <string> reason;
+    in property <bool> has-children;
+    in property <bool> highlighted;
+    in property <bool> ringed;
+    in property <Tool> tool;
+    callback chosen();
+    callback entered();
+
+    property <color> ink: self.usable ? Tokens.text : Tokens.disabled;
+
+    height: Tokens.menu-row-height;
+    border-radius: Tokens.radius-control;
+    background: !self.highlighted ? transparent : self.usable ? Tokens.tool(self.tool).tint : Tokens.hover;
+
+    accessible-role: list-item;
+    accessible-label: self.label;
+    accessible-description: self.usable ? "" : self.reason;
+    accessible-enabled: self.usable;
+    accessible-checkable: self.checkable;
+    accessible-checked: self.checked;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.highlighted;
+    accessible-action-default => { self.chosen(); }
+
+    touch := TouchArea {
+        clicked => { root.chosen(); }
+        changed has-hover => { if (self.has-hover) { root.entered(); } }
+    }
+    HorizontalLayout {
+        padding-left: Tokens.space-2;
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-2;
+        Rectangle {
+            width: Tokens.icon-small;
+            if root.checked || root.icon.width > 0: Icon {
+                y: (parent.height - self.height) / 2;
+                size: Tokens.icon-small;
+                source: root.checked ? Icons.checkmark : root.icon;
+                tint: root.usable ? Tokens.text2 : Tokens.disabled;
+            }
+        }
+        Text {
+            text: root.label;
+            color: root.ink;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+            accessible-role: none;
+        }
+        if root.shortcut != "": Text {
+            text: root.shortcut;
+            color: root.usable ? Tokens.text2 : Tokens.disabled;
+            font-size: Tokens.font-small;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if root.has-children: VerticalLayout {
+            alignment: center;
+            Icon { source: Icons.chevron-right; size: Tokens.icon-small; tint: root.usable ? Tokens.text2 : Tokens.disabled; }
+        }
+    }
+    if root.ringed: FocusRing { tool: root.tool; inset: true; }
+}
+
+export component MenuPanel inherits Rectangle {
+    background: Tokens.raised;
+    border-width: Tokens.hairline;
+    border-color: Tokens.control-border;
+    border-radius: Tokens.radius-item;
+    // a click between the rows must not reach the layer behind, which closes the menu
+    TouchArea { }
+}

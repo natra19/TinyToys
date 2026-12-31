@@ -1,0 +1,72 @@
+// The toolbar beside a selection.
+import { Tokens, Icons } from "@tt-ui/widgets.slint";
+import { ChromeWindow, KeyScope, Floating, BarButton, BarSeparator } from "overlay.slint";
+
+export component SelectionWindow inherits ChromeWindow {
+    in property <bool> show-scrolling;
+    callback act(string);
+    callback key(string, bool, bool);
+    out property <length> natural-width: row.preferred-width;
+    out property <length> natural-height: row.preferred-height;
+    width: self.natural-width;
+    height: self.natural-height;
+
+    public function focus-bar() { scope.focus(); first.focus(); }
+
+    scope := KeyScope {
+        key(text, shift, control) => { root.key(text, shift, control); }
+        Floating {
+            row := HorizontalLayout {
+                padding: 6px;
+                spacing: Tokens.stroke;
+                first := BarButton {
+                    text: "Copy"; icon: Icons.copy; tip: "Copy  Enter"; primary: true;
+                    accessible-id: "cap-copy";
+                    clicked => { root.act("copy"); }
+                }
+                BarButton {
+                    icon: Icons.save; label: "Save"; tip: "Save  Ctrl+S";
+                    accessible-id: "cap-save";
+                    clicked => { root.act("save"); }
+                }
+                VerticalLayout { alignment: center; BarSeparator { } }
+                BarButton {
+                    text: "Annotate"; icon: @image-url("annotate-icons/pen.svg"); tip: "Annotate  A";
+                    accessible-id: "cap-annotate";
+                    clicked => { root.act("annotate"); }
+                }
+                if root.show-scrolling: BarButton {
+                    icon: Icons.arrow-down; label: "Scrolling capture"; tip: "Scrolling capture  S";
+                    accessible-id: "cap-scrolling";
+                    clicked => { root.act("scrolling"); }
+                }
+                BarButton {
+                    icon: Icons.pin; label: "Pin to screen"; tip: "Pin to screen  P";
+                    accessible-id: "cap-pin";
+                    clicked => { root.act("pin"); }
+                }
+                BarButton {
+                    icon: @image-url("annotate-icons/scan-text.svg"); label: "Read text or QR code"; tip: "Read text or QR code  T";
+                    accessible-id: "cap-ocr";
+                    clicked => { root.act("read"); }
+                }
+                BarButton {
+                    icon: @image-url("record-icons/record.svg"); label: "Record this area"; tip: "Record this area  R";
+                    accessible-id: "cap-record";
+                    clicked => { root.act("record"); }
+                }
+                BarButton {
+                    text: "Edit"; icon: @image-url("annotate-icons/edit.svg"); tip: "Edit in a window  E";
+                    accessible-id: "cap-edit";
+                    clicked => { root.act("edit"); }
+                }
+                VerticalLayout { alignment: center; BarSeparator { } }
+                BarButton {
+                    icon: Icons.dismiss; label: "Cancel"; tip: "Cancel  Esc goes back";
+                    accessible-id: "cap-cancel";
+                    clicked => { root.act("cancel"); }
+                }
+            }
+        }
+    }
+}

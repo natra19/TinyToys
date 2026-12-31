@@ -1,0 +1,21 @@
+{
+  "order": {
+    "@id": "007",
+    "item": [
+      {
+        "@sku": "A1",
+        "#text": "Bút bi"
+      },
+      {
+        "@sku": "B2",
+        "#text": "1 < 2"
+      }
+    ],
+    "x:note": {
+      "@priority": "high",
+      "#text": "Giao  nhé",
+      "b": "sớm"
+    },
+    "empty": ""
+  }
+}

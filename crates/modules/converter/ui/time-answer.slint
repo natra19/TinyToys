@@ -1,0 +1,72 @@
+// The focal answer of the Time tab, with the empty and error states in its place, and the line
+// about how the input was read.
+import { Tokens, Tool } from "@tt-ui/widgets.slint";
+import { Dim } from "parts.slint";
+import { TimeData } from "time-data.slint";
+
+// small text set on the baseline of the large one beside it
+component Beside inherits VerticalLayout {
+    in property <string> text;
+    in property <color> ink: Tokens.text;
+    alignment: end;
+    padding-bottom: Tokens.space-2;
+    horizontal-stretch: 0;
+    Text {
+        text: root.text;
+        color: root.ink;
+        font-size: Tokens.font-block;
+        font-weight: Tokens.weight-strong;
+    }
+}
+
+component Big inherits Text {
+    color: Tokens.text;
+    font-weight: Tokens.weight-strong;
+    vertical-alignment: bottom;
+    overflow: elide;
+}
+
+export component TimeAnswer inherits VerticalLayout {
+    spacing: Tokens.space-1;
+
+    HorizontalLayout {
+        height: Dim.hero-height;
+        spacing: Tokens.space-4;
+        if TimeData.day != "": Beside { text: TimeData.day; }
+        if TimeData.day != "": Big { text: TimeData.clock; font-size: Tokens.font-focal; }
+        if TimeData.day != "": Rectangle { horizontal-stretch: 1; }
+        if TimeData.day != "": Beside {
+            text: TimeData.relative;
+            ink: Tokens.tool(Tool.converter).text;
+        }
+        if TimeData.words != "": Big {
+            text: TimeData.words;
+            font-size: TimeData.mode == 1 ? Tokens.font-focal : Tokens.font-live;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        // nothing to answer yet, a question, or why there is no answer
+        if TimeData.day == "" && TimeData.words == "": Text {
+            text: TimeData.empty-text;
+            color: TimeData.line-error ? Tokens.danger : Tokens.text2;
+            font-size: Tokens.font-block;
+            font-weight: TimeData.line-error ? Tokens.weight-strong : Tokens.weight-normal;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+    }
+    Text {
+        height: self.font-size + Tokens.space-1;
+        text: TimeData.shown-line;
+        color: TimeData.line-error ? Tokens.danger : Tokens.text2;
+        font-size: Tokens.font-small;
+        font-weight: TimeData.line-error ? Tokens.weight-strong : Tokens.weight-normal;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-id: "time-readas";
+        accessible-role: text;
+        accessible-label: self.text;
+        accessible-live-region: polite;
+    }
+}

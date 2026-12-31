@@ -1,0 +1,785 @@
+// The preview of a long picture, or of a still one to look at closely. Rust paints the visible part.
+import { Tokens, Tool, Icons, Icon, Button, ButtonKind, IconButton, InlineMessage, Severity, Block, Dialog, ScrollArea, FocusTipLayer, TextField, Checkbox } from "@tt-ui/widgets.slint";
+import { AnnotateBar, AnnotatePopup, BarState, TextBoxView } from "annotate.slint";
+import { Tips } from "overlay.slint";
+
+export struct PreviewMark { y: length, height: length }
+export struct PreviewPoint { x: length, y: length }
+// in canvas coordinates
+export struct PreviewFrame { x: length, y: length, width: length, height: length }
+// one text box; a new entry is a new box
+export struct PreviewText { initial: string, backdrop: image, px: int, side: int, ink: color }
+
+export component PreviewWindow inherits Window {
+    in property <string> window-title: "Scrolling capture";
+    /// The painted viewport, exactly the size of the canvas.
+    in property <image> picture;
+    /// Where the picture lies inside the canvas.
+    in property <length> picture-x;
+    in property <length> picture-y;
+    in property <length> picture-width;
+    in property <length> picture-height;
+    in property <image> minimap;
+    in property <length> minimap-width;
+    in property <length> minimap-height;
+    in property <length> box-y;
+    in property <length> box-height;
+    /// Joins to check, in canvas coordinates and in minimap coordinates.
+    in property <[PreviewMark]> gutter-marks;
+    in property <[PreviewMark]> minimap-marks;
+    in property <string> check-text;
+    in property <string> size-text;
+    in property <string> file-text;
+    in property <[string]> warnings;
+    in property <string> zoom-text;
+    in property <bool> fit-width;
+    in property <bool> actual-size;
+    in property <string> status;
+    in property <bool> status-error;
+    in-out property <bool> confirm;
+
+    // drawing
+    in property <bool> cropping;
+    // the resize panel
+    in property <bool> resizing;
+    in-out property <string> resize-width;
+    in-out property <string> resize-height;
+    in property <bool> resize-lock;
+    in property <string> resize-result;
+    in property <string> resize-error;
+    in property <string> resize-note;
+    in property <BarState> bar;
+    property <BarState> hand-bar: {
+        tool: "hand",
+        colour: root.bar.colour,
+        custom: root.bar.custom,
+        stroke: root.bar.stroke,
+        pixelate: root.bar.pixelate,
+        blur: root.bar.blur,
+        cell: root.bar.cell,
+        can-undo: root.bar.can-undo,
+        can-redo: root.bar.can-redo,
+        style: root.bar.style,
+        styles: root.bar.styles,
+        edge: -1,
+        recent: root.bar.recent,
+    };
+    in property <[PreviewPoint]> grips;
+    in property <[PreviewFrame]> outlines;
+    in property <[PreviewFrame]> crop-frames;
+    in property <string> crop-size-text;
+    in property <[PreviewText]> texts;
+    in property <PreviewFrame> text-frame;
+    in property <float> zoom;
+    in-out property <string> tip-text;
+    in-out property <length> tip-x;
+
+    /// Space is down and the window is looking around with the hand meanwhile.
+    out property <bool> space-held;
+    /// Dragging looks around: the Hand tool, or Space.
+    out property <bool> hand-active: self.space-held || self.bar.tool == "hand";
+    // a field of the resize panel has the keyboard
+    property <bool> in-width;
+    property <bool> in-height;
+    changed resizing => {
+        if (!self.resizing) {
+            self.in-width = false;
+            self.in-height = false;
+            keys.focus();
+        }
+    }
+
+    out property <length> canvas-width: canvas.width;
+    out property <length> canvas-height: canvas.height;
+    out property <length> minimap-room: overview.height;
+
+    callback resized();
+    /// Wheel: horizontal and vertical distance, whether Ctrl is down, and the pointer.
+    callback wheel(length, length, bool, length, length);
+    // the hand's drag: 0 down, 1 move, 2 up, 3 cancel
+    callback pan-drag(int, length, length);
+    callback page(int);
+    callback to-end(bool);
+    callback zoom-step(int);
+    callback fit();
+    callback actual();
+    callback next-mark(bool);
+    callback minimap-to(length);
+    callback copy();
+    callback save();
+    callback drag();
+    callback discard();
+    callback keep();
+    callback dismiss();
+    callback pin();
+    callback read-text();
+    callback apply-crop();
+    callback cancel-crop();
+    // the width is side 0, the height side 1
+    callback resize-typed(int, string);
+    callback resize-percent(int);
+    callback resize-lock-changed(bool);
+    callback resize-apply();
+    callback resize-cancel();
+    // a command of the annotate bar, by id
+    callback act(string);
+    callback key(string, bool, bool);
+    // 0 down, 1 move, 2 up, 3 cancel
+    callback pointer(int, length, length);
+    callback typed(string);
+    callback composing(bool);
+    public function grab-focus() { keys.focus(); }
+
+    title: root.window-title;
+    preferred-width: 900px;
+    preferred-height: 650px;
+    min-width: 800px;
+    min-height: 480px;
+    background: Tokens.surface;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+    forward-focus: keys;
+
+    keys := FocusScope {
+        // another window took the keyboard: the release of Space will not come
+        changed has-focus => {
+            if (!self.has-focus) { root.space-held = false; }
+        }
+        capture-key-pressed(event) => {
+            if (root.confirm) { return reject; }
+            // In a text Space is a space; else it is the hand, and presses no button.
+            if (event.text == " " && !event.modifiers.control && root.texts.length == 0
+                && !root.in-width && !root.in-height) {
+                if (!root.space-held) {
+                    self.focus();
+                    root.space-held = true;
+                }
+                return accept;
+            }
+            if (event.modifiers.control) {
+                if (event.text == "s" || event.text == "S") { root.save(); return accept; }
+                if (event.text == "-") { root.zoom-step(-1); return accept; }
+                if (event.text == "+" || event.text == "=") { root.zoom-step(1); return accept; }
+                if (event.text == "0") { root.fit(); return accept; }
+                if (event.text == "1") { root.actual(); return accept; }
+            }
+            if (event.text == Key.F8) { root.next-mark(event.modifiers.shift); return accept; }
+            reject
+        }
+        capture-key-released(event) => {
+            if (event.text == " " && root.space-held) {
+                root.space-held = false;
+                return accept;
+            }
+            reject
+        }
+        key-pressed(event) => {
+            if (root.confirm) { return reject; }
+            if (event.text == Key.Home) { root.to-end(false); return accept; }
+            if (event.text == Key.End) { root.to-end(true); return accept; }
+            if (event.text == Key.PageUp) { root.page(-1); return accept; }
+            if (event.text == Key.PageDown) { root.page(1); return accept; }
+            if (event.text == Key.Tab || event.text == Key.Backtab) { return reject; }
+            // A modifier alone arrives as a control code, which would read as a letter.
+            if (event.text == Key.Shift || event.text == Key.ShiftR || event.text == Key.Control
+                || event.text == Key.ControlR || event.text == Key.Alt || event.text == Key.AltGr
+                || event.text == Key.Meta || event.text == Key.MetaR) {
+                return accept;
+            }
+            root.key(event.text, event.modifiers.shift, event.modifiers.control);
+            accept
+        }
+
+        VerticalLayout {
+            HorizontalLayout {
+                vertical-stretch: 1;
+                // canvas, gutter and minimap
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: Tokens.bg;
+                    accessible-role: groupbox;
+                    accessible-label: "Capture preview";
+                    accessible-id: "cap-preview";
+
+                    canvas := Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width - 100px;
+                        // the bar lies under the picture
+                        height: parent.height - 96px;
+                        clip: true;
+                        changed width => { root.resized(); }
+                        changed height => { root.resized(); }
+                        Image {
+                            x: root.picture-x;
+                            y: root.picture-y;
+                            width: root.picture-width;
+                            height: root.picture-height;
+                            source: root.picture;
+                            image-rendering: pixelated;
+                        }
+                        Rectangle {
+                            x: root.picture-x - 1px;
+                            y: root.picture-y - 1px;
+                            width: root.picture-width + 2px;
+                            height: root.picture-height + 2px;
+                            border-width: Tokens.hairline;
+                            border-color: Tokens.control-border;
+                        }
+                        grab := TouchArea {
+                            // this drag looks around instead of drawing
+                            property <bool> panning;
+                            mouse-cursor: root.hand-active || self.panning ? MouseCursor.none
+                                : root.resizing ? MouseCursor.default : MouseCursor.crosshair;
+                            scroll-event(event) => {
+                                // Shift turns the wheel sideways
+                                if (event.modifiers.shift && event.delta-x == 0) {
+                                    root.wheel(event.delta-y, 0px, false, self.mouse-x, self.mouse-y);
+                                } else {
+                                    root.wheel(event.delta-x, event.delta-y, event.modifiers.control, self.mouse-x, self.mouse-y);
+                                }
+                                accept
+                            }
+                            pointer-event(event) => {
+                                if (event.kind == PointerEventKind.down) {
+                                    keys.focus();
+                                    self.panning = event.button == PointerEventButton.middle
+                                        || (event.button == PointerEventButton.left && root.hand-active);
+                                    if (self.panning) {
+                                        root.pan-drag(0, self.mouse-x, self.mouse-y);
+                                    } else if (event.button == PointerEventButton.left) {
+                                        root.pointer(0, self.mouse-x, self.mouse-y);
+                                    }
+                                    return;
+                                }
+                                if (self.panning) {
+                                    if (event.kind == PointerEventKind.move) { root.pan-drag(1, self.mouse-x, self.mouse-y); }
+                                    if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                                        root.pan-drag(2, self.mouse-x, self.mouse-y);
+                                        self.panning = false;
+                                    }
+                                    return;
+                                }
+                                if (event.button == PointerEventButton.right || event.button == PointerEventButton.middle) { return; }
+                                if (event.kind == PointerEventKind.move) { root.pointer(1, self.mouse-x, self.mouse-y); }
+                                if (event.kind == PointerEventKind.up) { root.pointer(2, self.mouse-x, self.mouse-y); }
+                                if (event.kind == PointerEventKind.cancel) { root.pointer(3, self.mouse-x, self.mouse-y); }
+                            }
+                        }
+                        for frame in root.outlines: Rectangle {
+                            x: frame.x;
+                            y: frame.y;
+                            width: frame.width;
+                            height: frame.height;
+                            border-width: Tokens.stroke;
+                            border-color: #1F5FBF;
+                        }
+                        for frame in root.crop-frames: Rectangle {
+                            // the dim stays inside the picture, however far the frame reaches
+                            Rectangle {
+                                property <length> left: frame.x - root.picture-x;
+                                property <length> top: frame.y - root.picture-y;
+                                x: root.picture-x;
+                                y: root.picture-y;
+                                width: root.picture-width;
+                                height: root.picture-height;
+                                clip: true;
+                                Rectangle {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: parent.width;
+                                    height: max(parent.top, 0px);
+                                    background: #00000080;
+                                }
+                                Rectangle {
+                                    x: 0px;
+                                    y: parent.top + frame.height;
+                                    width: parent.width;
+                                    height: max(parent.height - self.y, 0px);
+                                    background: #00000080;
+                                }
+                                Rectangle {
+                                    x: 0px;
+                                    y: parent.top;
+                                    width: max(parent.left, 0px);
+                                    height: frame.height;
+                                    background: #00000080;
+                                }
+                                Rectangle {
+                                    x: parent.left + frame.width;
+                                    y: parent.top;
+                                    width: max(parent.width - self.x, 0px);
+                                    height: frame.height;
+                                    background: #00000080;
+                                }
+                            }
+                            Rectangle {
+                                x: frame.x;
+                                y: frame.y;
+                                width: frame.width;
+                                height: frame.height;
+                                border-width: Tokens.stroke;
+                                border-color: white;
+                                accessible-role: image;
+                                accessible-label: "Crop frame, " + root.crop-size-text;
+                            }
+                        }
+                        for grip in root.grips: Rectangle {
+                            x: grip.x - 5px;
+                            y: grip.y - 5px;
+                            width: 10px;
+                            height: 10px;
+                            background: white;
+                            border-width: Tokens.hairline;
+                            border-color: #181818;
+                        }
+                        for text in root.texts: TextBoxView {
+                            x: root.text-frame.x;
+                            y: root.text-frame.y;
+                            width: root.text-frame.width;
+                            height: root.text-frame.height;
+                            zoom: root.zoom;
+                            backdrop: text.backdrop;
+                            px: text.px;
+                            side: text.side;
+                            ink: text.ink;
+                            initial: text.initial;
+                            init => { self.focus-text(); }
+                            typed(content) => { root.typed(content); }
+                            act(id) => { root.act(id); }
+                            composing-changed(on) => { root.composing(on); }
+                            // the box reaches to the end of the picture: a click beside the text ends it
+                            outside => { root.act("text-done"); keys.focus(); }
+                        }
+                        // Windows has no open or closed hand, so the window draws them
+                        if (root.hand-active || grab.panning) && (grab.has-hover || grab.panning): Image {
+                            x: grab.mouse-x - self.width / 2;
+                            y: grab.mouse-y - self.height / 2;
+                            width: 24px;
+                            height: 24px;
+                            source: grab.panning ? @image-url("annotate-icons/cursor-grab.svg")
+                                : @image-url("annotate-icons/cursor-hand.svg");
+                            accessible-role: none;
+                        }
+                    }
+                    annotate-bar := AnnotateBar {
+                        x: max((parent.width - self.width) / 2, 0px);
+                        y: parent.height - self.height - 8px;
+                        width: self.natural-width;
+                        height: self.natural-height;
+                        embedded: true;
+                        // Space borrows the hand without changing what the editor holds
+                        bar: root.space-held ? root.hand-bar : root.bar;
+                        act(id) => { root.act(id); keys.focus(); }
+                    }
+                    if root.bar.panel != 0 && !root.space-held: AnnotatePopup {
+                        x: clamp(annotate-bar.x + annotate-bar.trigger-x, 0px, max(parent.width - self.width, 0px));
+                        y: max(annotate-bar.y - self.height - 6px, 0px);
+                        width: self.natural-width;
+                        height: self.natural-height;
+                        bar: root.bar;
+                        act(id) => { root.act(id); keys.focus(); }
+                    }
+                    // gutter: the joins to check, beside the picture
+                    Rectangle {
+                        x: canvas.width;
+                        width: 12px;
+                        height: parent.height;
+                        clip: true;
+                        for mark in root.gutter-marks: Rectangle {
+                            x: 2px;
+                            y: mark.y;
+                            width: 8px;
+                            height: mark.height;
+                            border-radius: Tokens.radius-small;
+                            background: Tokens.warning;
+                            accessible-role: image;
+                            accessible-label: "Place to check";
+                        }
+                    }
+                    overview := Rectangle {
+                        x: parent.width - 76px;
+                        y: Tokens.space-3;
+                        width: 64px;
+                        // clear of the bar
+                        height: parent.height - 96px - Tokens.space-3;
+                        changed height => { root.resized(); }
+                        accessible-role: slider;
+                        accessible-label: "Overview of the image";
+                        Rectangle {
+                            x: (parent.width - self.width) / 2;
+                            y: 0px;
+                            width: root.minimap-width;
+                            height: root.minimap-height;
+                            border-width: Tokens.hairline;
+                            border-color: Tokens.line;
+                            Image {
+                                width: 100%;
+                                height: 100%;
+                                source: root.minimap;
+                            }
+                            for mark in root.minimap-marks: Rectangle {
+                                x: 0px;
+                                y: mark.y;
+                                width: parent.width;
+                                height: mark.height;
+                                background: Tokens.warning;
+                            }
+                        }
+                        Rectangle {
+                            x: (parent.width - self.width) / 2;
+                            y: root.box-y;
+                            width: min(parent.width, root.minimap-width + 8px);
+                            height: root.box-height;
+                            border-width: Tokens.stroke;
+                            border-color: Tokens.tool(Tool.capture).mid;
+                        }
+                        TouchArea {
+                            clicked => { root.minimap-to(self.mouse-y); keys.focus(); }
+                            moved => { if (self.pressed) { root.minimap-to(self.mouse-y); } }
+                        }
+                    }
+                }
+                // side column
+                VerticalLayout {
+                    width: 216px;
+                    padding: Tokens.space-3;
+                    spacing: Tokens.space-2;
+                    // scrolls in a low window, so that the footer stays
+                    ScrollArea {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            // room for the focus ring
+                            padding: 2px;
+                            padding-right: 8px;
+                            spacing: Tokens.space-2;
+                            Block {
+                                tool: Tool.capture;
+                                VerticalLayout {
+                                    padding: Tokens.space-3;
+                                    spacing: Tokens.space-1;
+                                    Text {
+                                        text: root.cropping ? root.crop-size-text : root.size-text;
+                                        color: Tokens.text;
+                                        font-size: Tokens.font-title;
+                                        font-weight: Tokens.weight-strong;
+                                        accessible-id: "cap-size";
+                                    }
+                                    Text {
+                                        text: root.cropping ? "after cropping" : root.resizing ? "Resize" : root.file-text;
+                                        color: Tokens.text2;
+                                        font-size: Tokens.font-small;
+                                    }
+                                }
+                            }
+                            for warning in root.warnings: InlineMessage {
+                                text: warning;
+                                severity: Severity.warning;
+                                tool: Tool.capture;
+                            }
+                            if root.check-text != "": Button {
+                                text: root.check-text;
+                                icon: Icons.warning;
+                                tool: Tool.capture;
+                                hint: "Next place  F8, previous  Shift+F8";
+                                accessible-id: "cap-marks";
+                                clicked => { root.next-mark(false); }
+                            }
+                            if !root.cropping && !root.resizing: Button {
+                                text: "Copy";
+                                icon: Icons.copy;
+                                kind: ButtonKind.primary;
+                                tool: Tool.capture;
+                                hint: "Copy  Enter";
+                                accessible-id: "cap-copy";
+                                clicked => { root.copy(); }
+                            }
+                            if !root.cropping && !root.resizing: Button {
+                                text: "Save";
+                                icon: Icons.save;
+                                tool: Tool.capture;
+                                hint: "Save  Ctrl+S";
+                                accessible-id: "cap-save";
+                                clicked => { root.save(); }
+                            }
+                            if !root.cropping && !root.resizing: Button {
+                                text: "Read text";
+                                icon: @image-url("annotate-icons/scan-text.svg");
+                                tool: Tool.capture;
+                                hint: "Read text or QR code  Ctrl+T";
+                                accessible-id: "cap-ocr";
+                                clicked => { root.read-text(); }
+                            }
+                            if !root.cropping && !root.resizing: Button {
+                                text: "Pin to screen";
+                                icon: Icons.pin;
+                                tool: Tool.capture;
+                                hint: "Pin to screen  Ctrl+P";
+                                accessible-id: "cap-pin";
+                                clicked => { root.pin(); keys.focus(); }
+                            }
+                            // the picture itself takes drawings now, so the file is dragged from here
+                            if !root.cropping && !root.resizing: Rectangle {
+                                height: 44px;
+                                border-radius: Tokens.radius-control;
+                                border-width: Tokens.hairline;
+                                border-color: handle.has-hover ? Tokens.tool(Tool.capture).mid : Tokens.control-border;
+                                accessible-role: button;
+                                accessible-label: "Drag the file out";
+                                accessible-description: "Drag onto a folder or a window";
+                                accessible-id: "cap-drag";
+                                HorizontalLayout {
+                                    alignment: center;
+                                    spacing: Tokens.space-2;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Icon { source: @image-url("annotate-icons/drag.svg"); size: Tokens.icon-small; }
+                                    }
+                                    Text {
+                                        text: "Drag the file out";
+                                        color: Tokens.text;
+                                        vertical-alignment: center;
+                                        accessible-role: none;
+                                    }
+                                }
+                                handle := TouchArea {
+                                    property <bool> sent;
+                                    mouse-cursor: move;
+                                    pointer-event(event) => {
+                                        if (event.kind == PointerEventKind.down) { self.sent = false; }
+                                    }
+                                    moved => {
+                                        if (self.pressed && !self.sent
+                                            && (abs(self.mouse-x - self.pressed-x) > 4px || abs(self.mouse-y - self.pressed-y) > 4px)) {
+                                            self.sent = true;
+                                            root.drag();
+                                        }
+                                    }
+                                }
+                            }
+                            if root.resizing: HorizontalLayout {
+                                spacing: Tokens.space-2;
+                                Text { text: "Width"; width: 46px; color: Tokens.text2; vertical-alignment: center; }
+                                TextField {
+                                    label: "Width in pixels";
+                                    tool: Tool.capture;
+                                    accessible-id: "cap-resize-width";
+                                    horizontal-stretch: 1;
+                                    preferred-width: 80px;
+                                    text <=> root.resize-width;
+                                    // `changed` does not see a focus taken while being made
+                                    init => { self.focus(); self.select-all(); root.in-width = true; }
+                                    changed has-focus => { root.in-width = self.has-focus; }
+                                    edited(text) => { root.resize-typed(0, text); }
+                                    accepted => { root.resize-apply(); }
+                                }
+                                Text { text: "px"; color: Tokens.text2; vertical-alignment: center; }
+                            }
+                            if root.resizing: HorizontalLayout {
+                                spacing: Tokens.space-2;
+                                Text { text: "Height"; width: 46px; color: Tokens.text2; vertical-alignment: center; }
+                                TextField {
+                                    label: "Height in pixels";
+                                    tool: Tool.capture;
+                                    accessible-id: "cap-resize-height";
+                                    horizontal-stretch: 1;
+                                    preferred-width: 80px;
+                                    text <=> root.resize-height;
+                                    changed has-focus => { root.in-height = self.has-focus; }
+                                    edited(text) => { root.resize-typed(1, text); }
+                                    accepted => { root.resize-apply(); }
+                                }
+                                Text { text: "px"; color: Tokens.text2; vertical-alignment: center; }
+                            }
+                            if root.resizing: Checkbox {
+                                text: "Keep proportions";
+                                tool: Tool.capture;
+                                checked: root.resize-lock;
+                                accessible-id: "cap-resize-lock";
+                                toggled(on) => { root.resize-lock-changed(on); }
+                            }
+                            if root.resizing: HorizontalLayout {
+                                spacing: Tokens.space-2;
+                                for percent in [25, 50]: Button {
+                                    text: percent + "%";
+                                    tool: Tool.capture;
+                                    horizontal-stretch: 1;
+                                    accessible-id: "cap-resize-" + percent;
+                                    clicked => { root.resize-percent(percent); }
+                                }
+                            }
+                            if root.resizing: HorizontalLayout {
+                                spacing: Tokens.space-2;
+                                for percent in [75, 100]: Button {
+                                    text: percent + "%";
+                                    tool: Tool.capture;
+                                    horizontal-stretch: 1;
+                                    accessible-id: "cap-resize-" + percent;
+                                    clicked => { root.resize-percent(percent); }
+                                }
+                            }
+                            if root.resizing && root.resize-result != "": Text {
+                                text: root.resize-result;
+                                color: Tokens.text;
+                                wrap: word-wrap;
+                                accessible-id: "cap-resize-result";
+                            }
+                            if root.resizing && root.resize-error != "": InlineMessage {
+                                text: root.resize-error;
+                                severity: Severity.error;
+                                tool: Tool.capture;
+                            }
+                            if root.resizing && root.resize-note != "": InlineMessage {
+                                text: root.resize-note;
+                                severity: Severity.warning;
+                                tool: Tool.capture;
+                            }
+                            if root.resizing: Button {
+                                text: "Apply";
+                                icon: Icons.checkmark;
+                                kind: ButtonKind.primary;
+                                tool: Tool.capture;
+                                enabled: root.resize-error == "";
+                                hint: "Apply  Enter";
+                                accessible-id: "cap-resize-apply";
+                                clicked => { root.resize-apply(); keys.focus(); }
+                            }
+                            if root.resizing: Button {
+                                text: "Cancel";
+                                icon: Icons.dismiss;
+                                tool: Tool.capture;
+                                hint: "Cancel  Esc";
+                                accessible-id: "cap-resize-cancel";
+                                clicked => { root.resize-cancel(); keys.focus(); }
+                            }
+                            if root.cropping: Button {
+                                text: "Apply crop";
+                                icon: Icons.checkmark;
+                                kind: ButtonKind.primary;
+                                tool: Tool.capture;
+                                hint: "Apply crop  Enter";
+                                accessible-id: "cap-apply-crop";
+                                clicked => { root.apply-crop(); keys.focus(); }
+                            }
+                            if root.cropping: Button {
+                                text: "Cancel crop";
+                                icon: Icons.dismiss;
+                                tool: Tool.capture;
+                                hint: "Cancel crop  Esc";
+                                accessible-id: "cap-cancel-crop";
+                                clicked => { root.cancel-crop(); keys.focus(); }
+                            }
+                        }
+                    }
+                    // the resize panel needs the height in the smallest window
+                    if !root.resizing: Text {
+                        text: root.cropping ? "Drag the handles. Arrows move 1 px, Shift 10 px, Ctrl resizes."
+                            : root.hand-active ? "Drag to look around."
+                            : "Drawings are part of Copy and Save. Hold Space to look around.";
+                        color: Tokens.text2;
+                        font-size: Tokens.font-small;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            // footer
+            Rectangle {
+                height: 48px;
+                background: Tokens.bg;
+                HorizontalLayout {
+                    padding-left: Tokens.space-3;
+                    padding-right: Tokens.space-3;
+                    padding-top: Tokens.space-2;
+                    padding-bottom: Tokens.space-2;
+                    spacing: Tokens.space-2;
+                    IconButton {
+                        icon: Icons.subtract;
+                        label: "Zoom out";
+                        hint: "Zoom out  Ctrl+-";
+                        tool: Tool.capture;
+                        accessible-id: "cap-zoom-out";
+                        clicked => { root.zoom-step(-1); }
+                    }
+                    Text {
+                        width: 48px;
+                        text: root.zoom-text;
+                        color: Tokens.text;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    IconButton {
+                        icon: Icons.add;
+                        label: "Zoom in";
+                        hint: "Zoom in  Ctrl++";
+                        tool: Tool.capture;
+                        accessible-id: "cap-zoom-in";
+                        clicked => { root.zoom-step(1); }
+                    }
+                    Button {
+                        text: "Fit width";
+                        kind: root.fit-width ? ButtonKind.primary : ButtonKind.secondary;
+                        tool: Tool.capture;
+                        hint: "Fit width  Ctrl+0";
+                        accessible-id: "cap-fit-width";
+                        accessible-checkable: true;
+                        accessible-checked: root.fit-width;
+                        clicked => { root.fit(); }
+                    }
+                    Button {
+                        text: "100%";
+                        label: "Actual size";
+                        kind: root.actual-size ? ButtonKind.primary : ButtonKind.secondary;
+                        tool: Tool.capture;
+                        hint: "Actual size  Ctrl+1";
+                        accessible-id: "cap-actual-size";
+                        accessible-checkable: true;
+                        accessible-checked: root.actual-size;
+                        clicked => { root.actual(); }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.status;
+                        color: root.status-error ? Tokens.danger : Tokens.text2;
+                        font-size: Tokens.font-small;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        accessible-id: "cap-message";
+                        accessible-role: text;
+                        accessible-label: root.status;
+                    }
+                }
+            }
+        }
+    }
+    if root.tip-text != "": Rectangle {
+        x: clamp(root.tip-x - self.width / 2, 4px, root.width - self.width - 4px);
+        y: root.height - 48px - 96px - self.height - 4px;
+        width: tip.preferred-width + 2 * Tokens.space-2;
+        height: tip.preferred-height + 2 * Tokens.space-1;
+        background: Tokens.text;
+        tip := Text { text: root.tip-text; color: Tokens.surface; font-size: Tokens.font-small; }
+    }
+    if root.confirm: FocusScope {
+        width: parent.width;
+        height: parent.height;
+        capture-key-pressed(event) => {
+            if (event.text == "d" || event.text == "D") { root.discard(); return accept; }
+            reject
+        }
+        Dialog {
+            width: parent.width;
+            height: parent.height;
+            title: "Discard your drawings?";
+            body: "Enter or Esc keeps them.";
+            cancel-text: "Keep";
+            confirm-text: "Discard";
+            tool: Tool.capture;
+            cancel-id: "cap-keep";
+            confirm-id: "cap-discard";
+            cancelled => { root.keep(); }
+            confirmed => { root.discard(); }
+        }
+    }
+    FocusTipLayer { }
+}

@@ -1,0 +1,450 @@
+// The request part: its tabs and what each shows.
+import { Tokens, Tool, Icons, Button, IconButton, Checkbox, Switch, Tabs, Select, TabStrip } from "@tt-ui/widgets.slint";
+import { HttpData } from "data.slint";
+import { Field } from "field.slint";
+import { ScrollView } from "std-widgets.slint";
+import { RowTable } from "table.slint";
+import { Editor } from "editor.slint";
+import { Hint } from "common.slint";
+import { AuthPane, Labelled } from "auth.slint";
+import { ScrollArea } from "@tt-ui/widgets/scroll.slint";
+import { CookieEditor, CookieData } from "cookies.slint";
+
+component ParamsPage inherits VerticalLayout {
+    RowTable { rows: HttpData.params; name: "params"; label: "Params"; vertical-stretch: 1; }
+    HorizontalLayout {
+        padding-left: Tokens.space-3;
+        height: 24px;
+        Hint { text: "Kept in step with the URL. Unchecked rows are not sent."; vertical-alignment: center; }
+    }
+}
+
+component HeadersPage inherits VerticalLayout {
+    RowTable { rows: HttpData.headers; name: "headers"; label: "Headers"; vertical-stretch: 1; }
+    HorizontalLayout {
+        padding-left: Tokens.space-2;
+        height: Tokens.control-height;
+        alignment: start;
+        if HttpData.auto-count > 0: Button {
+            text: (HttpData.show-auto ? "Hide " : "Show ") + HttpData.auto-count
+                + (HttpData.auto-count == 1 ? " automatic header" : " automatic headers");
+            tool: Tool.http;
+            clicked => { HttpData.act("show-auto", 0); }
+        }
+    }
+}
+
+// the start of a text too large for an editor; it cannot be typed into
+component TooLarge inherits Rectangle {
+    in property <string> text;
+    clip: true;
+    background: Tokens.raised;
+    border-width: Tokens.hairline;
+    border-color: Tokens.control-border;
+    Text {
+        x: Tokens.space-2;
+        y: Tokens.space-2;
+        width: parent.width - 2 * self.x;
+        height: parent.height - 2 * self.y;
+        text: root.text;
+        color: Tokens.text2;
+        font-family: Tokens.mono-font;
+        font-size: 13px;
+        wrap: word-wrap;
+        overflow: elide;
+        vertical-alignment: top;
+    }
+}
+
+component BodyPage inherits VerticalLayout {
+    padding: Tokens.space-2;
+    padding-left: Tokens.space-3;
+    padding-right: Tokens.space-3;
+    spacing: Tokens.space-2;
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        alignment: start;
+        Tabs {
+            label: "Body type";
+            tool: Tool.http;
+            accessible-id: "http-body-type";
+            items: [{ text: "None" }, { text: "JSON" }, { text: "Text" }, { text: "XML" }, { text: "Form" },
+                { text: "Multipart" }, { text: "File" }, { text: "GraphQL" }];
+            current: HttpData.body-kind;
+            selection-requested(i) => { HttpData.act("body-kind", i); }
+        }
+        if HttpData.body-kind == 2: Select {
+            width: 210px;
+            label: "Content type";
+            tool: Tool.http;
+            options: HttpData.text-types;
+            current: HttpData.text-type;
+            selection-requested(i) => { HttpData.act("text-type", i); }
+        }
+        if HttpData.body-kind == 1 || HttpData.body-kind == 3: Button {
+            text: "Beautify";
+            hint: "Beautify (Shift+Alt+F)";
+            tool: Tool.http;
+            clicked => { HttpData.act("beautify", 0); }
+        }
+    }
+    if HttpData.body-kind == 0: Hint { text: "This request has no body."; vertical-stretch: 1; vertical-alignment: top; }
+    if HttpData.body-kind >= 1 && HttpData.body-kind <= 3 && !HttpData.body-too-large: Editor { vertical-stretch: 1; }
+    if HttpData.body-kind >= 1 && HttpData.body-kind <= 3 && HttpData.body-too-large: TooLarge {
+        vertical-stretch: 1;
+        text: HttpData.body-note;
+    }
+    if HttpData.body-kind >= 1 && HttpData.body-kind <= 3: Hint { height: 20px; text: HttpData.body-status; vertical-alignment: center; }
+    if HttpData.body-kind == 4: RowTable { rows: HttpData.form; name: "form"; label: "Form fields"; vertical-stretch: 1; }
+    if HttpData.body-kind == 5: RowTable { rows: HttpData.form; name: "form"; label: "Multipart fields"; vertical-stretch: 1; }
+    if HttpData.body-kind == 5: HorizontalLayout {
+        spacing: Tokens.space-3;
+        Button {
+            text: "Add file";
+            icon: Icons.add;
+            tool: Tool.http;
+            accessible-id: "http-add-file";
+            clicked => { HttpData.act("form:add-file", 0); }
+        }
+        Hint {
+            text: "Files are read when you send. Paths inside the collection folder are saved relative.";
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            wrap: word-wrap;
+        }
+    }
+    if HttpData.body-kind == 6: ScrollArea {
+        vertical-stretch: 1;
+        preferred-height: 0px;
+        min-height: 0px;
+        drag-scroll: false;
+        VerticalLayout {
+        spacing: Tokens.space-2;
+        padding-right: Tokens.space-3;
+        alignment: start;
+        Labelled {
+            text: "File";
+            Field {
+                horizontal-stretch: 1;
+                key: "file-path";
+                label: "File";
+                value: HttpData.file-path;
+                tail: true;
+            }
+            Button {
+                text: "Choose";
+                tool: Tool.http;
+                accessible-id: "http-choose-file";
+                clicked => { HttpData.act("file-choose", 0); }
+            }
+        }
+        Labelled {
+            alignment: start;
+            text: "Content type";
+            Field {
+                width: 260px;
+                key: "file-type";
+                label: "Content type";
+                placeholder: "application/octet-stream";
+                value: HttpData.file-type;
+            }
+        }
+        Hint { text: HttpData.file-note; }
+        }
+    }
+    if HttpData.body-kind == 7: HorizontalLayout {
+        spacing: Tokens.space-2;
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: Tokens.space-1;
+            horizontal-stretch: 3;
+            Hint { text: "Query"; }
+            if !HttpData.body-too-large: Editor { vertical-stretch: 1; label: "Query"; }
+            if HttpData.body-too-large: TooLarge { vertical-stretch: 1; text: HttpData.body-note; }
+        }
+        VerticalLayout {
+            spacing: Tokens.space-1;
+            horizontal-stretch: 2;
+            Hint { text: "Variables (JSON)"; }
+            if HttpData.gql-too-large: TooLarge { vertical-stretch: 1; text: HttpData.gql-note; }
+            if !HttpData.gql-too-large: Editor {
+                vertical-stretch: 1;
+                key: "gql-vars";
+                label: "Variables (JSON)";
+                id: "http-graphql-variables";
+                source: HttpData.gql-variables;
+                lines: HttpData.gql-lines;
+            }
+        }
+    }
+    if HttpData.body-kind == 7: Hint { height: 20px; text: HttpData.body-status; vertical-alignment: center; }
+}
+
+component CapturesPage inherits VerticalLayout {
+    padding: Tokens.space-2;
+    padding-left: Tokens.space-3;
+    padding-right: Tokens.space-3;
+    spacing: Tokens.space-2;
+    // the header and the rows share these widths: the two fields split what the rest leaves
+    property <length> keep-width: 128px;
+    property <length> secret-width: 78px;
+    property <length> free: rows.visible-width - self.keep-width - self.secret-width
+        - Tokens.control-height - 4 * Tokens.space-2;
+    property <length> take-width: self.free * 0.6;
+    property <length> variable-width: self.free - self.take-width;
+    HorizontalLayout {
+        alignment: start;
+        spacing: Tokens.space-2;
+        Text { width: root.take-width; text: "Take"; color: Tokens.text2; overflow: elide; }
+        Text { width: root.variable-width; text: "Save as variable"; color: Tokens.text2; overflow: elide; }
+        Text { width: root.keep-width; text: "Kept"; color: Tokens.text2; }
+    }
+    rows := ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            spacing: Tokens.space-1;
+            if HttpData.captures.length == 0: Hint {
+                text: "In Pretty, select a JSON value and choose Save as variable.";
+                wrap: word-wrap;
+            }
+            for row[index] in HttpData.captures: HorizontalLayout {
+                spacing: Tokens.space-2;
+                height: Tokens.control-height;
+                HorizontalLayout {
+                    width: root.take-width;
+                    spacing: Tokens.space-1;
+                    Select {
+                        width: 116px;
+                        label: "Source " + (index + 1);
+                        tool: Tool.http;
+                        options: ["Status", "Header", "Cookie", "JSON path"];
+                        current: row.source;
+                        selection-requested(i) => { HttpData.act("capture-source", index * 4 + i); }
+                    }
+                    if row.source != 0: Field {
+                        horizontal-stretch: 1;
+                        preferred-width: 0px;
+                        min-width: 0px;
+                        key: "capture:" + index + ":path";
+                        label: "Name or path " + (index + 1);
+                        placeholder: row.source == 3 ? "$.id" : "Name";
+                        value: row.path;
+                    }
+                    if row.source == 0: Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
+                }
+                Field {
+                    width: root.variable-width;
+                    key: "capture:" + index + ":variable";
+                    label: "Variable " + (index + 1);
+                    placeholder: "Variable";
+                    value: row.variable;
+                }
+                Select {
+                    width: root.keep-width;
+                    label: "Kept " + (index + 1);
+                    tool: Tool.http;
+                    options: ["Until closed", "On this PC"];
+                    current: row.keep;
+                    selection-requested(i) => { HttpData.act("capture-keep", index * 4 + i); }
+                }
+                Checkbox {
+                    width: root.secret-width;
+                    text: "Secret";
+                    label: "Secret: keep it hidden";
+                    tool: Tool.http;
+                    checked: row.secret;
+                    toggled => { HttpData.act("capture-secret", index); }
+                }
+                IconButton {
+                    icon: Icons.dismiss;
+                    label: "Remove row";
+                    tool: Tool.http;
+                    clicked => { HttpData.act("capture-remove", index); }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: Tokens.space-3;
+        Button {
+            text: "Add capture";
+            icon: Icons.add;
+            tool: Tool.http;
+            accessible-id: "http-add-capture";
+            clicked => { HttpData.act("capture-add", 0); }
+        }
+        Hint {
+            text: "Read after every response. No scripts.";
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+component SettingsRows inherits VerticalLayout {
+    padding: Tokens.space-2;
+    padding-left: Tokens.space-3;
+    padding-right: Tokens.space-3;
+    spacing: Tokens.space-2;
+    alignment: start;
+    Labelled {
+        alignment: start;
+        text: "Timeout";
+        Field {
+            width: 88px;
+            key: "timeout";
+            label: "Timeout in seconds";
+            placeholder: HttpData.timeout-default;
+            value: HttpData.timeout;
+        }
+        Hint { text: "seconds"; vertical-alignment: center; }
+    }
+    Labelled {
+        alignment: start;
+        text: "Follow redirects";
+        Switch {
+            label: "Follow redirects";
+            tool: Tool.http;
+            checked: HttpData.follow;
+            toggled => { HttpData.act("follow", 0); }
+        }
+        Hint { text: "up to 10"; vertical-alignment: center; }
+    }
+    Labelled {
+        alignment: start;
+        text: "Certificates";
+        Checkbox {
+            text: "Check certificates";
+            tool: Tool.http;
+            checked: HttpData.check-certificates;
+            enabled: HttpData.check-enabled;
+            toggled => { HttpData.act("check-certificates", 0); }
+        }
+        Hint { text: "Off applies to this request only, on this PC."; vertical-alignment: center; }
+    }
+    Labelled {
+        alignment: start;
+        text: "Proxy";
+        Tabs {
+            label: "Proxy";
+            tool: Tool.http;
+            items: [{ text: "Default" }, { text: "None" }, { text: "Manual" }];
+            current: HttpData.proxy;
+            selection-requested(i) => { HttpData.act("proxy", i); }
+        }
+        if HttpData.proxy == 2: Field {
+            width: 220px;
+            key: "proxy-address";
+            label: "Proxy address";
+            placeholder: "host:port";
+            value: HttpData.proxy-address;
+        }
+        Hint { text: HttpData.proxy-note; vertical-alignment: center; horizontal-stretch: 1; }
+    }
+    Labelled {
+        alignment: start;
+        text: "HTTP version";
+        Tabs {
+            label: "HTTP version";
+            tool: Tool.http;
+            items: [{ text: "Automatic" }, { text: "HTTP/1.1" }];
+            current: HttpData.http-version;
+            selection-requested(i) => { HttpData.act("http-version", i); }
+        }
+    }
+}
+
+// a page is never squeezed below what its controls need: under that it scrolls
+component Roomy inherits ScrollArea {
+    in property <length> least;
+    drag-scroll: false;
+    Rectangle {
+        height: max(root.height, root.least);
+        @children
+    }
+}
+
+export component RequestPane inherits Rectangle {
+    background: Tokens.surface;
+    // the sections in the order of the tabs, and where each stands: Cookies has the last number
+    property <[int]> order: [0, 1, 6, 2, 3, 4, 5];
+    property <[int]> place: [0, 1, 3, 4, 5, 6, 2];
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: Tokens.space-3;
+            height: 36px;
+            TabStrip {
+                label: "Request";
+                tool: Tool.http;
+                show-icons: false;
+                items: [
+                    { text: HttpData.params-label, id: "http-req-params" },
+                    { text: HttpData.headers-label, id: "http-req-headers" },
+                    { text: CookieData.label, id: "http-req-cookies" },
+                    { text: "Body", id: "http-req-body" },
+                    { text: "Auth", id: "http-req-auth" },
+                    { text: HttpData.captures-label, id: "http-req-captures" },
+                    { text: "Settings", id: "http-req-settings" },
+                ];
+                current: root.place[HttpData.section];
+                selection-requested(i) => { HttpData.act("section", root.order[i]); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if root.width >= 660px: VerticalLayout {
+                alignment: center;
+                padding-right: Tokens.space-2;
+                Button {
+                    text: root.width >= 760px ? "Variables · type {{" : "Variables";
+                    label: "Variables";
+                    hint: "Manage environments and variables";
+                    tool: Tool.http;
+                    height: 32px;
+                    accessible-id: "http-variables";
+                    clicked => { HttpData.act("env-manage", 0); }
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            if HttpData.section == 0: Roomy {
+                width: parent.width;
+                height: parent.height;
+                least: 130px;
+                ParamsPage { }
+            }
+            if HttpData.section == 1: Roomy {
+                width: parent.width;
+                height: parent.height;
+                least: 140px;
+                HeadersPage { }
+            }
+            if HttpData.section == 6: Roomy {
+                width: parent.width;
+                height: parent.height;
+                least: 210px;
+                CookieEditor { }
+            }
+            if HttpData.section == 2: Roomy {
+                width: parent.width;
+                height: parent.height;
+                least: 240px;
+                BodyPage { }
+            }
+            if HttpData.section == 3: AuthPane { width: parent.width; height: parent.height; }
+            if HttpData.section == 4: Roomy {
+                width: parent.width;
+                height: parent.height;
+                least: 170px;
+                CapturesPage { }
+            }
+            if HttpData.section == 5: ScrollArea {
+                width: parent.width;
+                height: parent.height;
+                drag-scroll: false;
+                SettingsRows { }
+            }
+        }
+    }
+}

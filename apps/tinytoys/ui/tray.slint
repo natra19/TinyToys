@@ -1,0 +1,69 @@
+export struct TrayEntry {
+    // index of the sending tool
+    tool: int,
+    action: string,
+    // the name, then a tab and the shortcut: Windows puts it at the right
+    label: string,
+    enabled: bool,
+    checked: bool,
+}
+
+/// The icon and its menu. The pictures of the entries are added to the native menu by
+/// `tt_win::menu`, because Slint's menu takes none.
+export component AppTray inherits SystemTrayIcon {
+    in property <bool> dark;
+    in property <bool> awake;
+    /// The screen or a part of it is being recorded: shown over everything else.
+    in property <bool> recording;
+    /// Replaces the tooltip while not empty.
+    in property <string> detail;
+    /// `Quick Access` while it is on, else empty.
+    in property <[TrayEntry]> quick;
+    /// The highlights of the tools that are on.
+    in property <[TrayEntry]> tools;
+    /// What only makes sense while something runs.
+    in property <[TrayEntry]> running;
+    /// A left click on the icon, or `Open TinyToys`.
+    callback open();
+    callback quit();
+    callback open-quick-access();
+    callback pick(int, string);
+
+    icon: self.recording
+        ? (self.dark ? @image-url("logo/tray-recording-dark.png") : @image-url("logo/tray-recording-light.png"))
+        : self.awake
+        ? (self.dark ? @image-url("@tt-ui/logo/tray-awake-dark.png") : @image-url("@tt-ui/logo/tray-awake-light.png"))
+        : (self.dark ? @image-url("@tt-ui/logo/tray-dark.png") : @image-url("@tt-ui/logo/tray-light.png"));
+    tooltip: self.detail != "" ? self.detail : self.awake ? "TinyToys: keeping awake" : "TinyToys";
+    clicked => { root.open(); }
+
+    Menu {
+        MenuItem {
+            title: "Open TinyToys";
+            activated => { root.open(); }
+        }
+        for entry in root.quick: MenuItem {
+            title: entry.label;
+            activated => { root.open-quick-access(); }
+        }
+        if root.tools.length > 0: MenuSeparator { }
+        for entry in root.tools: MenuItem {
+            title: entry.label;
+            enabled: entry.enabled;
+            checkable: entry.checked;
+            checked: entry.checked;
+            activated => { root.pick(entry.tool, entry.action); }
+        }
+        if root.running.length > 0: MenuSeparator { }
+        for entry in root.running: MenuItem {
+            title: entry.label;
+            enabled: entry.enabled;
+            activated => { root.pick(entry.tool, entry.action); }
+        }
+        MenuSeparator { }
+        MenuItem {
+            title: "Quit";
+            activated => { root.quit(); }
+        }
+    }
+}

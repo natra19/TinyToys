@@ -1,0 +1,33 @@
+import { Tokens, Tool, NoticeView } from "@tt-ui/widgets.slint";
+import { ToolIcons } from "components/icons.slint";
+
+export component NoticeWindow inherits Window {
+    in property <string> text;
+    in property <string> action-text;
+    in property <Tool> tool;
+    callback action();
+
+    /// Read by Rust to place the window before showing it.
+    out property <length> view-width: min(view.preferred-width, Tokens.notice-width);
+    out property <length> view-height: view.preferred-height;
+
+    title: "TinyToys notice";
+    no-frame: true;
+    always-on-top: true;
+    width: self.view-width;
+    height: self.view-height;
+    background: Tokens.raised;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    view := NoticeView {
+        width: parent.width;
+        text: root.text;
+        icon: ToolIcons.small(root.tool);
+        tool: root.tool;
+        action-text: root.action-text;
+        action-id: "notice-action";
+        border-radius: 0px;
+        action => { root.action(); }
+    }
+}

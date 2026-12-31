@@ -1,0 +1,357 @@
+// The chrome of the frozen screen that is not a toolbar, and the parts every bar shares.
+import { Tokens, Tool, Icons, Icon, FocusRing, Pressable } from "@tt-ui/widgets.slint";
+
+// Each window asks for its tooltip to be shown above a control; the bars are too low to hold
+// one themselves.
+export global Tips {
+    callback show(string, length, length);
+    callback hide();
+}
+
+export component BarButton inherits Pressable {
+    in property <string> text;
+    in property <image> icon;
+    // a colour swatch instead of an icon
+    in property <color> swatch: transparent;
+    in property <string> label: self.text;
+    // `Label  Key`
+    in property <string> tip;
+    in property <bool> primary;
+    // a neutral fill, for a button that stands on its own on a panel
+    in property <bool> filled;
+    in property <bool> checkable;
+    in property <bool> checked;
+    // a toggle whose "on" is a solid fill
+    in property <bool> solid;
+    in property <length> narrowest: Tokens.control-height;
+    callback clicked();
+
+    property <bool> has-swatch: self.swatch.alpha > 0;
+    property <color> ink: !self.enabled ? Tokens.disabled
+        : self.primary || (self.solid && self.checked) ? Tokens.tool(Tool.capture).on-mid
+        : self.checked ? Tokens.tool(Tool.capture).text
+        : Tokens.text;
+
+    width: max(self.narrowest, content.preferred-width);
+    height: Tokens.control-height;
+    accessible-role: button;
+    accessible-label: self.label;
+    accessible-description: self.tip;
+    accessible-enabled: self.enabled;
+    accessible-checkable: self.checkable;
+    accessible-checked: self.checked;
+    accessible-action-default => { if (self.enabled) { self.clicked(); } }
+    activated => { self.clicked(); }
+
+    changed hovered => { self.show-tip(self.hovered); }
+    changed ring => { self.show-tip(self.ring); }
+    function show-tip(on: bool) {
+        if (on && self.tip != "") {
+            Tips.show(self.tip, self.absolute-position.x, self.width);
+        } else {
+            Tips.hide();
+        }
+    }
+
+    Rectangle {
+        y: root.down ? Tokens.hairline : 0px;
+        border-radius: Tokens.radius-control;
+        background: (root.primary || (root.solid && root.checked)) && root.enabled ? Tokens.tool(Tool.capture).mid
+            : root.checked ? Tokens.tool(Tool.capture).tint
+            : root.filled ? (root.hovered ? Tokens.line : Tokens.hover)
+            : root.hovered ? Tokens.hover : transparent;
+        border-width: root.checked ? Tokens.stroke : Tokens.high-contrast && root.hovered ? Tokens.hairline : 0px;
+        border-color: Tokens.tool(Tool.capture).mid;
+    }
+    content := HorizontalLayout {
+        padding-left: root.text == "" ? 0px : Tokens.space-2;
+        padding-right: root.text == "" ? 0px : Tokens.space-2;
+        spacing: Tokens.space-1 + Tokens.stroke;
+        alignment: center;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; tint: root.ink; }
+        }
+        if root.has-swatch: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 9px;
+                border-width: Tokens.hairline;
+                border-color: Tokens.control-border;
+                background: root.swatch;
+            }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: root.ink;
+            vertical-alignment: center;
+            font-weight: root.primary ? Tokens.weight-strong : Tokens.weight-normal;
+            accessible-role: none;
+        }
+    }
+    if root.ring: FocusRing { tool: Tool.capture; inset: true; }
+}
+
+export component BarSeparator inherits Rectangle {
+    width: Tokens.hairline;
+    height: 24px;
+    background: Tokens.line;
+}
+
+// Keys a control did not use go to the capture. `Esc` and `Enter` act on release, so that no
+// release reaches the window behind.
+export component KeyScope inherits FocusScope {
+    callback key(string, bool, bool);
+    property <string> armed;
+    init => { self.focus(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Tab || event.text == Key.Backtab) { return reject; }
+        // A modifier alone arrives as a control code, which would read as a letter.
+        if (event.text == Key.Shift || event.text == Key.ShiftR || event.text == Key.Control
+            || event.text == Key.ControlR || event.text == Key.Alt || event.text == Key.AltGr
+            || event.text == Key.Meta || event.text == Key.MetaR) {
+            return accept;
+        }
+        if (event.text == Key.Escape || event.text == Key.Return) {
+            self.armed = event.text;
+            return accept;
+        }
+        self.key(event.text, event.modifiers.shift, event.modifiers.control);
+        accept
+    }
+    key-released(event) => {
+        if (event.text == self.armed) {
+            self.armed = "";
+            self.key(event.text, event.modifiers.shift, event.modifiers.control);
+        }
+        accept
+    }
+}
+
+// The surface of a floating window: raised, with a border.
+export component Floating inherits Rectangle {
+    background: Tokens.raised;
+    border-width: Tokens.high-contrast ? Tokens.stroke : Tokens.hairline;
+    border-color: Tokens.high-contrast ? Tokens.text : Tokens.line;
+}
+
+export component ChromeWindow inherits Window {
+    title: "TinyToys screen capture";
+    no-frame: true;
+    always-on-top: true;
+    background: Tokens.raised;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+}
+
+export component StripWindow inherits ChromeWindow {
+    in property <bool> show-scrolling;
+    in property <bool> window-mode;
+    in property <bool> screen-mode;
+    in property <bool> scroll-mode;
+    in property <bool> record-mode;
+    in property <bool> has-last;
+    callback act(string);
+    callback key(string, bool, bool);
+    out property <length> natural-width: max(root.show-scrolling ? 630px : 520px, column.preferred-width);
+    out property <length> natural-height: column.preferred-height;
+    width: self.natural-width;
+    height: self.natural-height;
+
+    KeyScope {
+        key(text, shift, control) => { root.key(text, shift, control); }
+        Floating {
+            column := VerticalLayout {
+                padding: 5px;
+                spacing: Tokens.stroke;
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: Tokens.stroke;
+                    BarButton {
+                        text: "Region"; icon: Icons.screenshot; tip: "Region  1";
+                        checkable: true; checked: !root.window-mode && !root.screen-mode && !root.scroll-mode && !root.record-mode;
+                        accessible-id: "cap-mode-region";
+                        clicked => { root.act("region"); }
+                    }
+                    BarButton {
+                        text: "Window"; icon: Icons.window; tip: "Window  2";
+                        checkable: true; checked: root.window-mode;
+                        accessible-id: "cap-mode-window";
+                        clicked => { root.act("window"); }
+                    }
+                    BarButton {
+                        text: "Screen"; icon: Icons.desktop; tip: "Screen  3";
+                        checkable: true; checked: root.screen-mode;
+                        accessible-id: "cap-mode-screen";
+                        clicked => { root.act("screen"); }
+                    }
+                    if root.show-scrolling: BarButton {
+                        text: "Scrolling"; icon: Icons.arrow-down; tip: "Scrolling  S";
+                        checkable: true; checked: root.scroll-mode;
+                        accessible-id: "cap-mode-scrolling";
+                        clicked => { root.act("scrolling"); }
+                    }
+                    BarButton {
+                        text: "Record"; icon: @image-url("record-icons/record.svg"); tip: "Record  R";
+                        checkable: true; checked: root.record-mode;
+                        accessible-id: "cap-mode-record";
+                        clicked => { root.act("record"); }
+                    }
+                    VerticalLayout { alignment: center; BarSeparator { } }
+                    BarButton {
+                        text: "Delay"; icon: Icons.timer; tip: "Delay  D";
+                        accessible-id: "cap-delay";
+                        clicked => { root.act("delay"); }
+                    }
+                    BarButton {
+                        icon: Icons.clock; label: "Last region"; tip: "Last region  L";
+                        enabled: root.has-last;
+                        accessible-id: "cap-last-region";
+                        clicked => { root.act("last-region"); }
+                    }
+                    VerticalLayout { alignment: center; BarSeparator { } }
+                    BarButton {
+                        text: "Close"; icon: Icons.dismiss; tip: "Close  Esc";
+                        accessible-id: "cap-close";
+                        clicked => { root.act("close"); }
+                    }
+                }
+                Rectangle { height: Tokens.hairline; background: Tokens.line; }
+                Text {
+                    text: root.record-mode ? "Select the area to record. A window records its rectangle."
+                        : root.scroll-mode ? "Select the part that scrolls."
+                        : root.screen-mode
+                        ? "Click a screen or choose one below. Enter takes it."
+                        : root.window-mode
+                        ? "Click a window or choose one below. Enter takes it."
+                        : "Click a window or drag an area. Enter takes the outlined window.";
+                    color: Tokens.text2;
+                    font-size: Tokens.font-small;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+export component DelayWindow inherits ChromeWindow {
+    callback act(string);
+    callback key(string, bool, bool);
+    out property <length> natural-width: 200px;
+    out property <length> natural-height: column.preferred-height;
+    width: self.natural-width;
+    height: self.natural-height;
+
+    KeyScope {
+        key(text, shift, control) => { root.key(text, shift, control); }
+        Floating {
+            column := VerticalLayout {
+                padding: 5px;
+                spacing: Tokens.stroke;
+                for item in [
+                    { text: "In 3 seconds   3", id: "delay-3" },
+                    { text: "In 5 seconds   5", id: "delay-5" },
+                    { text: "In 10 seconds   0", id: "delay-10" },
+                ]: BarButton {
+                    text: item.text;
+                    accessible-id: "cap-" + item.id;
+                    clicked => { root.act(item.id); }
+                }
+            }
+        }
+    }
+}
+
+// A protected window, or a line such as a window that has closed.
+export component PanelWindow inherits ChromeWindow {
+    in property <string> heading;
+    in property <string> body;
+    out property <length> natural-width: 400px;
+    out property <length> natural-height: column.preferred-height;
+    width: self.natural-width;
+    height: self.natural-height;
+
+    Floating {
+        accessible-role: text;
+        accessible-id: "cap-message";
+        accessible-label: root.body == "" ? root.heading : root.heading + " " + root.body;
+        accessible-live-region: polite;
+        column := VerticalLayout {
+            padding: Tokens.space-3;
+            spacing: Tokens.space-1;
+            Text {
+                text: root.heading;
+                width: root.natural-width - 2 * Tokens.space-3;
+                color: Tokens.text;
+                font-weight: Tokens.weight-strong;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            // Not an `if`: the window is sized before the first draw.
+            Text {
+                text: root.body;
+                visible: root.body != "";
+                width: root.natural-width - 2 * Tokens.space-3;
+                height: self.visible ? self.preferred-height : 0px;
+                color: Tokens.text2;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+export component CountdownWindow inherits Window {
+    in property <int> seconds;
+    in property <string> hint: "Click to cancel";
+    in property <string> spoken: "Capture in";
+    in property <image> picture;
+    in property <length> wanted-width: 240px;
+    in property <length> wanted-height: 148px;
+    callback cancelled();
+    out property <length> natural-width: self.wanted-width;
+    out property <length> natural-height: self.wanted-height;
+
+    title: "TinyToys countdown";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: self.wanted-width;
+    height: self.wanted-height;
+
+    Image {
+        width: 100%;
+        height: 100%;
+        source: root.picture;
+        image-fit: fill;
+        accessible-role: text;
+        accessible-id: "cap-countdown";
+        accessible-label: root.spoken + " " + root.seconds + " seconds";
+        accessible-description: root.hint;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.cancelled(); }
+    }
+}
+
+export component TipWindow inherits ChromeWindow {
+    in property <string> text;
+    out property <length> natural-width: line.preferred-width + 2 * Tokens.space-2;
+    out property <length> natural-height: line.preferred-height + 2 * Tokens.space-1;
+    width: self.natural-width;
+    height: self.natural-height;
+    background: Tokens.text;
+
+    line := Text {
+        text: root.text;
+        color: Tokens.surface;
+        font-size: Tokens.font-small;
+        accessible-role: none;
+    }
+}

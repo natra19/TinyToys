@@ -1,0 +1,114 @@
+// What covers the Time zones tab: the add-place dropdown and the help popover.
+import { Tokens, Tool, AutocompleteDropdown } from "@tt-ui/widgets.slint";
+import { ZonesData } from "zones-data.slint";
+import { ZoneDim } from "zones-dim.slint";
+
+component Key inherits Text {
+    horizontal-stretch: 0;
+    color: Tokens.text;
+    font-size: Tokens.font-small;
+    font-weight: Tokens.weight-strong;
+}
+
+component Meaning inherits Text {
+    horizontal-stretch: 1;
+    vertical-alignment: center;
+    color: Tokens.text2;
+    font-size: Tokens.font-small;
+}
+
+export component Swatch inherits HorizontalLayout {
+    in property <string> text;
+    in property <color> fill;
+    in property <color> edge: transparent;
+    in property <bool> dotted;
+    spacing: Tokens.space-1;
+    VerticalLayout {
+        alignment: center;
+        if !root.dotted: Rectangle {
+            width: Tokens.icon-size;
+            height: Tokens.space-3;
+            border-radius: Tokens.radius-small;
+            border-width: Tokens.hairline;
+            border-color: root.edge;
+            background: root.fill;
+        }
+        if root.dotted: Image {
+            width: Tokens.icon-size;
+            height: Tokens.stroke;
+            source: @image-url("dot.svg");
+            horizontal-tiling: repeat;
+            horizontal-alignment: left;
+            colorize: Tokens.control-border;
+            accessible-role: none;
+        }
+    }
+    Meaning { text: root.text; }
+}
+
+component Help inherits Rectangle {
+    width: ZoneDim.popover-width;
+    height: content.preferred-height;
+    background: Tokens.raised;
+    border-color: Tokens.control-border;
+    border-width: Tokens.hairline;
+    border-radius: ZoneDim.popover-radius;
+    accessible-role: groupbox;
+    accessible-label: "Keys and colours";
+    accessible-id: "zone-help-popup";
+
+    TouchArea { }
+    content := VerticalLayout {
+        padding: ZoneDim.label-padding;
+        padding-left: Tokens.space-3 + Tokens.stroke;
+        padding-right: self.padding-left;
+        spacing: Tokens.space-2;
+        GridLayout {
+            spacing-horizontal: Tokens.space-3 + Tokens.stroke;
+            spacing-vertical: Tokens.space-1;
+            Row { Key { text: "← →"; } Meaning { text: "15 minutes"; } }
+            Row { Key { text: "Ctrl+← →"; } Meaning { text: "1 hour"; } }
+            Row { Key { text: "PgUp PgDn"; } Meaning { text: "Previous, next day"; } }
+            Row { Key { text: "Home, N"; } Meaning { text: "Now"; } }
+            Row { Key { text: "↑ ↓"; } Meaning { text: "Choose a place"; } }
+            Row { Key { text: "Alt+↑ ↓"; } Meaning { text: "Reorder"; } }
+            Row { Key { text: "H, Delete"; } Meaning { text: "Set home, remove"; } }
+        }
+        Rectangle { height: Tokens.hairline; background: Tokens.line; }
+        HorizontalLayout {
+            alignment: space-between;
+            Swatch { text: "working"; fill: Tokens.zone-work; }
+            Swatch { text: "awake"; fill: Tokens.zone-awake; edge: Tokens.high-contrast ? Tokens.text : transparent; }
+            Swatch { text: "night"; fill: Tokens.zone-night; edge: Tokens.control-border; }
+            Swatch { text: "weekend"; dotted: true; }
+        }
+    }
+}
+
+export component ZonesOverlays inherits Rectangle {
+    // a click outside closes
+    if ZonesData.help-open: TouchArea {
+        clicked => { ZonesData.help-open = false; }
+    }
+    if ZonesData.help-open: Help {
+        x: parent.width - self.width - Tokens.space-4;
+        y: parent.height - ZoneDim.footer-bottom - Tokens.control-height - self.height - Tokens.space-1 - Tokens.stroke;
+    }
+    if ZonesData.dropdown-open: AutocompleteDropdown {
+        width: parent.width;
+        height: parent.height;
+        anchor-x: ZonesData.dropdown-x;
+        anchor-y: ZonesData.dropdown-y;
+        tool: Tool.converter;
+        label: "Filter by city, country, abbreviation or offset";
+        placeholder: "City, country, CET or +7";
+        filter-id: "place-filter";
+        empty-text: ZonesData.empty-text;
+        rows: ZonesData.results;
+        highlight <=> ZonesData.highlight;
+        query <=> ZonesData.query;
+        query-edited(text) => { ZonesData.filter(text); }
+        accepted(index) => { ZonesData.accept(index); }
+        closed(refocus) => { ZonesData.close-dropdown(refocus); }
+    }
+}

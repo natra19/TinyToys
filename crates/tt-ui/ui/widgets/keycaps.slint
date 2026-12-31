@@ -1,0 +1,42 @@
+import { Tokens } from "../tokens.slint";
+
+/// One cap per entry, such as ["Win", "Shift", "V"].
+export component KeyCaps inherits HorizontalLayout {
+    in property <[string]> keys;
+    in property <bool> enabled: true;
+    in property <length> size: Tokens.keycap-size;
+
+    spacing: Tokens.space-1;
+    horizontal-stretch: 0;
+    alignment: start;
+
+    for key in root.keys: VerticalLayout {
+        alignment: center;
+        Rectangle {
+            height: root.size;
+            min-width: max(root.size, cap.preferred-width + 2 * Tokens.space-2 - Tokens.stroke);
+            border-radius: Tokens.radius-control;
+            background: root.enabled ? Tokens.control-border : Tokens.disabled;
+            // one outline on all four sides; the shell shows below it, which makes the
+            // bottom edge heavier
+            Rectangle {
+                y: 0;
+                height: parent.height - Tokens.hairline;
+                border-radius: Tokens.radius-control;
+                border-width: Tokens.hairline;
+                border-color: parent.background;
+                background: Tokens.raised;
+            }
+            cap := Text {
+                width: parent.width;
+                height: parent.height - Tokens.hairline;
+                text: key;
+                color: root.enabled ? Tokens.text : Tokens.disabled;
+                font-size: Tokens.font-key;
+                font-weight: Tokens.weight-strong;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

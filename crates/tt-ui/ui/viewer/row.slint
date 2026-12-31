@@ -1,0 +1,186 @@
+import { Tokens, Tool } from "@tt-ui/widgets.slint";
+import { ViewCell, ViewRow, ViewerView } from "types.slint";
+import { ViewerHue } from "hue.slint";
+import { MonoText } from "mono-text.slint";
+import { NodeView } from "node-row.slint";
+
+export { MonoText }
+
+// Wide glyphs from a fallback font: spaced so that they fill their columns exactly.
+component Spread inherits Rectangle {
+    in property <string> text;
+    in property <int> glyphs;
+    in property <color> ink;
+    probe := MonoText { visible: false; text: root.text; }
+    MonoText {
+        x: 0;
+        text: root.text;
+        color: root.ink;
+        letter-spacing: (root.width - probe.preferred-width) / max(1, root.glyphs);
+    }
+}
+
+component CellView inherits Rectangle {
+    in property <ViewCell> cell;
+    in property <ViewerView> view;
+    in property <length> column;
+    in property <bool> focused;
+
+    pure function ink(which: int, back: int) -> color {
+        if (back == 3) { return Tokens.viewer-selection-text; }
+        if (root.view.dimmed) { return Tokens.text2; }
+        return which == 1 ? Tokens.syntax-key
+            : which == 2 ? Tokens.syntax-string
+            : which == 3 ? Tokens.syntax-number
+            : which == 4 ? Tokens.syntax-literal
+            : which == 5 ? Tokens.syntax-comment
+            : which == 6 ? Tokens.text2
+            : Tokens.text;
+    }
+
+    background: cell.back == 1 ? Tokens.viewer-removed
+        : cell.back == 2 ? Tokens.viewer-added
+        : cell.back == 3 ? Tokens.surface
+        : transparent;
+    clip: true;
+
+    MonoText {
+        x: 0;
+        width: root.view.gutter - root.column;
+        horizontal-alignment: right;
+        text: root.cell.number;
+        color: Tokens.text2;
+    }
+    if root.view.layout == 2: MonoText {
+        x: root.view.gutter;
+        width: root.view.gutter - root.column;
+        horizontal-alignment: right;
+        text: root.cell.number2;
+        color: Tokens.text2;
+    }
+    MonoText {
+        x: root.view.text-x - 2 * root.column;
+        width: 2 * root.column;
+        horizontal-alignment: center;
+        text: root.cell.sign;
+        color: Tokens.text2;
+    }
+    for run in root.cell.runs: Rectangle {
+        x: root.view.text-x + run.col * root.column;
+        width: run.cols * root.column;
+        background: run.back == 1 ? Tokens.viewer-removed-word
+            : run.back == 2 ? Tokens.viewer-added-word
+            : run.back == 3 ? Tokens.viewer-selection
+            : transparent;
+        if run.glyphs == 0: MonoText {
+            x: 0;
+            // room for the rounding of the last glyph
+            width: parent.width + 2px;
+            text: run.text;
+            color: root.ink(run.ink, run.back);
+        }
+        if run.glyphs > 0: Spread {
+            x: 0;
+            width: parent.width;
+            text: run.text;
+            glyphs: run.glyphs;
+            ink: root.ink(run.ink, run.back);
+        }
+    }
+    if root.focused && root.cell.caret >= 0: Rectangle {
+        x: root.view.text-x + root.cell.caret * root.column;
+        y: 2px;
+        width: Tokens.hairline;
+        height: 16px;
+        background: Tokens.text;
+    }
+}
+
+// The connecting shapes, stepped: every row draws its own part of the gutter. A pure addition or
+// removal begins with a line across the empty side. Decoration only.
+component LinkView inherits Rectangle {
+    in property <ViewRow> data;
+    in property <length> half;
+    property <length> side: 48px / 2;
+
+    if data.link-left == 1: Rectangle {
+        x: root.half;
+        width: root.side;
+        background: Tokens.viewer-removed-word;
+    }
+    if data.link-right == 2: Rectangle {
+        x: root.half + root.side;
+        width: root.side;
+        background: Tokens.viewer-added-word;
+    }
+    if data.link-left == 4: Rectangle {
+        x: 0;
+        y: 0;
+        width: root.half + root.side;
+        height: 3px;
+        background: Tokens.viewer-added-word;
+    }
+    if data.link-right == 3: Rectangle {
+        x: root.half + root.side;
+        y: 0;
+        width: root.half + root.side;
+        height: 3px;
+        background: Tokens.viewer-removed-word;
+    }
+}
+
+export component RowView inherits Rectangle {
+    in property <ViewRow> data;
+    in property <ViewerView> view;
+    in property <length> column;
+    in property <bool> focused;
+    height: 20px;
+
+    if data.kind == 0: CellView {
+        x: 0;
+        width: root.view.layout == 1 ? root.view.half : root.width;
+        cell: root.data.left;
+        view: root.view;
+        column: root.column;
+        focused: root.focused;
+    }
+    if data.kind == 0 && view.layout == 1: CellView {
+        x: root.view.half + 48px;
+        width: root.view.half;
+        cell: root.data.right;
+        view: root.view;
+        column: root.column;
+        focused: root.focused;
+    }
+    if data.kind == 0 && view.layout == 1: LinkView {
+        data: root.data;
+        half: root.view.half;
+        width: root.width;
+    }
+    if data.kind == 1 || data.kind == 3: Rectangle {
+        background: root.data.kind == 3 ? transparent
+            : root.data.selected ? Tokens.tool(ViewerHue.tool).tint2
+            : Tokens.bg;
+        Text {
+            width: parent.width;
+            height: parent.height;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: root.data.text;
+            font-size: Tokens.font-small;
+            color: root.data.selected ? Tokens.text : Tokens.text2;
+        }
+    }
+    if data.kind == 2: NodeView { data: root.data; }
+    if data.current && root.focused: Rectangle {
+        border-width: Tokens.hairline;
+        border-color: Tokens.tool(ViewerHue.tool).mid;
+    }
+    // only rows that start something have a name; UI Automation sees the realised ones
+    if data.label != "": Rectangle {
+        accessible-role: list-item;
+        accessible-label: root.data.label;
+        accessible-item-selectable: true;
+        accessible-item-selected: root.data.selected;
+    }
+}

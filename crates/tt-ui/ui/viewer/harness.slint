@@ -1,0 +1,16 @@
+// A window that holds one viewer: the component tests draw and drive it off screen.
+import { Tokens } from "@tt-ui/widgets.slint";
+import { TextViewer } from "../viewer.slint";
+import { ViewerView, ViewerEvent } from "types.slint";
+
+export component ViewerHarness inherits Window {
+    in property <ViewerView> view <=> viewer.view;
+    callback event <=> viewer.event;
+    public function take-focus() { viewer.take-focus(); }
+    background: Tokens.surface;
+    default-font-family: Tokens.font;
+    preferred-width: 800px;
+    preferred-height: 400px;
+
+    viewer := TextViewer { }
+}

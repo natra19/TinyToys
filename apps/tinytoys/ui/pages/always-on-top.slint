@@ -1,0 +1,256 @@
+import { Tokens, Tool, SettingGroup, RowList, SettingRow, Switch, NumberField, Tabs, TextField, Button, KeyCaps, InlineMessage, Severity } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { ToolPage } from "../components/tool-page.slint";
+
+// `id` names the window
+export struct PinnedItem { id: string, app: string, title: string }
+
+// Rust owns every value; the UI only displays it and sends intent.
+export global AlwaysOnTopState {
+    in property <[PinnedItem]> pinned;
+    in property <bool> show-border;
+    // 0 Tool color, 1 Windows accent, 2 Custom
+    in property <int> color;
+    // the user picked "Custom", whatever the color is
+    in-out property <bool> custom-chosen;
+    in property <string> custom-color;
+    // the color as the page last saw it
+    in-out property <string> stored-color;
+    in property <string> color-error;
+    in property <int> thickness;
+    in property <bool> play-sound;
+    in property <[string]> excluded;
+    in-out property <string> draft;
+    in property <string> excluded-error;
+
+    callback unpin(int);
+    callback unpin-all();
+    callback set-show-border(bool);
+    callback choose-color(int);
+    callback set-custom-color(string);
+    callback accept-custom-color(string);
+    callback set-thickness(int);
+    callback set-play-sound(bool);
+    callback edit-excluded();
+    callback add-excluded(string);
+    callback remove-excluded(int);
+}
+
+export component AlwaysOnTopPage inherits ToolPage {
+    index: 4;
+    description: "Keep the window you are using above the others.";
+    property <bool> on: AppState.tools[4].on;
+
+    SettingGroup {
+        title: "Pinned now";
+        enabled: root.on;
+        RowList {
+            VerticalLayout {
+                accessible-role: list;
+                accessible-id: "pinned-list";
+                accessible-label: "Pinned windows";
+                accessible-item-count: AlwaysOnTopState.pinned.length;
+
+                if AlwaysOnTopState.pinned.length == 0: HorizontalLayout {
+                    alignment: start;
+                    spacing: Tokens.space-2;
+                    height: Tokens.row-height;
+                    Text {
+                        text: AppState.tools[4].main-keys.length > 0
+                            ? "No pinned windows. Focus a window and press" : "No pinned windows.";
+                        color: root.on ? Tokens.text2 : Tokens.disabled;
+                        vertical-alignment: center;
+                    }
+                    if AppState.tools[4].main-keys.length > 0: KeyCaps {
+                        keys: AppState.tools[4].main-keys;
+                        enabled: root.on;
+                    }
+                }
+                for item[index] in AlwaysOnTopState.pinned: VerticalLayout {
+                    accessible-role: list-item;
+                    accessible-label: item.title + ", " + item.app;
+                    SettingRow {
+                        title: item.title == "" ? item.app : item.title;
+                        description: item.app;
+                        enabled: root.on;
+                        VerticalLayout {
+                            alignment: center;
+                            Button {
+                                text: "Unpin";
+                                label: "Unpin " + (item.title == "" ? item.app : item.title);
+                                tool: Tool.pin;
+                                enabled: root.on;
+                                accessible-id: "unpin-" + index;
+                                clicked => { AlwaysOnTopState.unpin(index); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if AlwaysOnTopState.pinned.length > 0: HorizontalLayout {
+            alignment: start;
+            padding-top: Tokens.space-2;
+            Button {
+                text: "Unpin all";
+                tool: Tool.pin;
+                enabled: root.on;
+                accessible-id: "unpin-all";
+                clicked => { AlwaysOnTopState.unpin-all(); }
+            }
+        }
+    }
+    SettingGroup {
+        title: "Border";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Show a border around pinned windows";
+                enabled: root.on;
+                Switch {
+                    label: "Show a border around pinned windows";
+                    tool: Tool.pin;
+                    enabled: root.on;
+                    checked: AlwaysOnTopState.show-border;
+                    accessible-id: "switch-show-border";
+                    toggled(value) => { AlwaysOnTopState.set-show-border(value); }
+                }
+            }
+            SettingRow {
+                title: "Color";
+                enabled: root.on && AlwaysOnTopState.show-border;
+                VerticalLayout {
+                    alignment: center;
+                    Tabs {
+                        label: "Border color";
+                        tool: Tool.pin;
+                        enabled: root.on && AlwaysOnTopState.show-border;
+                        items: [
+                            { text: "Tool color", id: "border-color-tool" },
+                            { text: "Windows accent", id: "border-color-accent" },
+                            { text: "Custom", id: "border-color-custom" },
+                        ];
+                        current: AlwaysOnTopState.color;
+                        accessible-id: "border-color";
+                        selection-requested(choice) => { AlwaysOnTopState.choose-color(choice); }
+                    }
+                }
+            }
+            if AlwaysOnTopState.color == 2: SettingRow {
+                title: "Custom color";
+                description: "Six hex digits, such as #2F6FEB.";
+                line: AlwaysOnTopState.color-error == "";
+                enabled: root.on && AlwaysOnTopState.show-border;
+                VerticalLayout {
+                    alignment: center;
+                    TextField {
+                        label: "Custom border color";
+                        stored: true;
+                        monospace: true;
+                        tool: Tool.pin;
+                        enabled: root.on && AlwaysOnTopState.show-border;
+                        text: AlwaysOnTopState.custom-color;
+                        accessible-id: "custom-border-color";
+                        edited(text) => { AlwaysOnTopState.set-custom-color(text); }
+                        accepted(text) => { AlwaysOnTopState.accept-custom-color(text); }
+                        changed has-focus => {
+                            if (!self.has-focus) { AlwaysOnTopState.accept-custom-color(self.text); }
+                        }
+                    }
+                }
+            }
+            if AlwaysOnTopState.color == 2 && AlwaysOnTopState.color-error != "": InlineMessage {
+                text: AlwaysOnTopState.color-error;
+                severity: Severity.error;
+            }
+            SettingRow {
+                title: "Thickness";
+                enabled: root.on && AlwaysOnTopState.show-border;
+                NumberField {
+                    label: "Border thickness in pixels";
+                    tool: Tool.pin;
+                    enabled: root.on && AlwaysOnTopState.show-border;
+                    value: AlwaysOnTopState.thickness;
+                    minimum: 1;
+                    maximum: 8;
+                    unit: "px";
+                    accessible-id: "border-thickness";
+                    value-requested(value) => { AlwaysOnTopState.set-thickness(value); }
+                }
+            }
+        }
+    }
+    SettingGroup {
+        title: "Sound";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Play a sound when a window is pinned";
+                description: "Silent while sounds are off in General.";
+                enabled: root.on;
+                Switch {
+                    label: "Play a sound when a window is pinned";
+                    tool: Tool.pin;
+                    enabled: root.on;
+                    checked: AlwaysOnTopState.play-sound;
+                    accessible-id: "switch-pin-sound";
+                    toggled(value) => { AlwaysOnTopState.set-play-sound(value); }
+                }
+            }
+        }
+    }
+    SettingGroup {
+        title: "Excluded apps";
+        enabled: root.on;
+        RowList {
+            for name[index] in AlwaysOnTopState.excluded: SettingRow {
+                title: name;
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Remove";
+                        label: "Remove " + name;
+                        tool: Tool.pin;
+                        enabled: root.on;
+                        accessible-id: "remove-excluded-" + index;
+                        clicked => { AlwaysOnTopState.remove-excluded(index); }
+                    }
+                }
+            }
+            SettingRow {
+                title: "Add an app";
+                description: "The program's file name, such as game.exe.";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    TextField {
+                        label: "Program to exclude";
+                        stored: true;
+                        tool: Tool.pin;
+                        enabled: root.on;
+                        text <=> AlwaysOnTopState.draft;
+                        accessible-id: "excluded-app-name";
+                        edited => { AlwaysOnTopState.edit-excluded(); }
+                        accepted(text) => { AlwaysOnTopState.add-excluded(text); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Add";
+                        label: "Add excluded app";
+                        tool: Tool.pin;
+                        enabled: root.on;
+                        accessible-id: "add-excluded-app";
+                        clicked => { AlwaysOnTopState.add-excluded(AlwaysOnTopState.draft); }
+                    }
+                }
+            }
+        }
+        if AlwaysOnTopState.excluded-error != "": InlineMessage {
+            text: AlwaysOnTopState.excluded-error;
+            severity: Severity.error;
+        }
+    }
+}

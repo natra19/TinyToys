@@ -1,0 +1,182 @@
+// All apps, Recent and the search results: lines, and the letter strip of All apps.
+import { ListView } from "std-widgets.slint";
+import { Tokens, Icons, Badge } from "@tt-ui/widgets.slint";
+import { GlassSelection } from "@tt-ui/widgets/glass.slint";
+import { Qa, RowData, LetterData, Place } from "data.slint";
+import { GlassButton } from "look.slint";
+
+component Line inherits Rectangle {
+    in property <RowData> data;
+    in property <int> index;
+    height: 44px;
+
+    if self.data.heading: Text {
+        x: 14px;
+        y: 8px;
+        height: parent.height - 8px;
+        text: root.data.name;
+        color: root.data.letter ? Tokens.glass-accent : Tokens.glass-ink;
+        font-size: root.data.letter ? 15px : 13px;
+        font-weight: 600;
+        vertical-alignment: center;
+        accessible-role: text;
+        accessible-label: self.text;
+    }
+    if !self.data.heading: Rectangle {
+        accessible-role: list-item;
+        accessible-label: root.data.accessible;
+        accessible-id: root.data.id;
+        accessible-item-selectable: true;
+        accessible-item-selected: root.data.selected;
+        accessible-action-default => { Qa.clicked(Place.list, root.index, false); }
+
+        if root.data.selected: GlassSelection { width: parent.width; height: parent.height; }
+        Rectangle {
+            border-radius: 11px;
+            background: touch.has-hover && !root.data.selected && !Qa.drag.active ? Tokens.glass-hover : transparent;
+            animate background { duration: Qa.motion ? 80ms : 0ms; }
+        }
+        Image {
+            x: 14px;
+            y: 8px;
+            width: 28px;
+            height: 28px;
+            source: root.data.icon;
+            colorize: !root.data.colorize ? transparent
+                : root.data.selected ? Tokens.glass-selected-ink : Tokens.glass-ink;
+            accessible-role: none;
+        }
+        if root.data.running: Rectangle {
+            x: 21px;
+            y: 38px;
+            width: 14px;
+            height: 3px;
+            border-radius: 1.5px;
+            background: root.data.selected && Tokens.high-contrast ? Tokens.glass-selected-ink : Tokens.glass-accent;
+        }
+        name := Text {
+            x: 56px;
+            width: min(self.preferred-width, parent.width - self.x - 180px);
+            height: parent.height;
+            text: root.data.name;
+            color: root.data.selected ? Tokens.glass-selected-ink : Tokens.glass-ink;
+            font-size: 14px;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        Text {
+            x: name.x + name.width + 10px;
+            width: max(0px, parent.width - self.x - 150px);
+            height: parent.height;
+            text: root.data.detail;
+            color: root.data.selected ? Tokens.glass-selected-ink : Tokens.glass-ink2;
+            font-size: 12px;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        Text {
+            x: parent.width - self.width - 50px;
+            height: parent.height;
+            text: root.data.time;
+            color: root.data.selected ? Tokens.glass-selected-ink : Tokens.glass-ink2;
+            font-size: 12px;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if root.data.badge != "": Badge {
+            x: parent.width - self.width - 50px;
+            y: (parent.height - self.height) / 2;
+            text: root.data.badge;
+            warning: root.data.badge == "Missing";
+        }
+        touch := TouchArea {
+            property <bool> ctrl;
+            property <bool> far;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    self.ctrl = event.modifiers.control;
+                    if (event.button == PointerEventButton.left) { self.far = false; }
+                }
+                if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
+                    Qa.context(Place.list, root.index,
+                        self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
+                if (self.far && (event.kind == PointerEventKind.cancel
+                        || (event.kind == PointerEventKind.up && event.button == PointerEventButton.left))) {
+                    Qa.drag-end(event.kind == PointerEventKind.cancel);
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    if (abs(self.mouse-x - self.pressed-x) > 6px || abs(self.mouse-y - self.pressed-y) > 6px) {
+                        self.far = true;
+                    }
+                    if (self.far) {
+                        Qa.drag-move(Place.list, root.index,
+                            self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                    }
+                }
+            }
+            clicked => { if (!self.far) { Qa.clicked(Place.list, root.index, self.ctrl); } }
+        }
+        if root.data.pin-id != "": GlassButton {
+            x: parent.width - 40px;
+            y: 4px;
+            width: 36px;
+            height: 36px;
+            icon: root.data.pinned ? Icons.checkmark : Icons.pin;
+            label: root.data.pin-label;
+            on-selection: root.data.selected && !touch.has-hover && Tokens.high-contrast;
+            id: root.data.pin-id;
+            clicked => { Qa.pin-clicked(root.index); }
+        }
+    }
+}
+
+export component AppList inherits Rectangle {
+    // the strip wraps where one line cannot hold every letter
+    property <int> per-line: max(1, floor((self.width - 8px) / 24px));
+    property <int> lines: Qa.letters.length == 0 ? 0 : ceil(Qa.letters.length / self.per-line);
+    property <length> strip: self.lines * 32px + (self.lines > 0 ? 8px : 0px);
+    property <length> step: min(36px, (self.width - 8px) / max(1, min(self.per-line, Qa.letters.length)));
+
+    if Qa.letters.length > 0: Rectangle {
+        y: 0;
+        height: root.strip - 4px;
+        border-radius: 8px;
+        background: Tokens.glass-rail;
+        for letter[index] in Qa.letters: Rectangle {
+            x: 4px + mod(index, root.per-line) * root.step;
+            y: 2px + floor(index / root.per-line) * 32px;
+            width: root.step;
+            height: 32px;
+            border-radius: 6px;
+            background: touch.has-hover && letter.enabled ? Tokens.glass-control-hover : transparent;
+            opacity: letter.enabled ? 1 : 0.35;
+            accessible-role: button;
+            accessible-label: "Jump to " + letter.letter;
+            accessible-enabled: letter.enabled;
+            accessible-action-default => { Qa.letter-clicked(index); }
+            Text {
+                text: letter.letter;
+                color: Tokens.glass-ink;
+                font-size: 12px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            touch := TouchArea {
+                enabled: letter.enabled;
+                clicked => { Qa.letter-clicked(index); }
+            }
+        }
+    }
+    ListView {
+        y: root.strip;
+        height: root.height - self.y;
+        content-y <=> Qa.list-scroll;
+        for row[index] in Qa.rows: Line { data: row; index: index; }
+    }
+}

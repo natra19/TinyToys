@@ -1,0 +1,86 @@
+// What the Compare tab shows and what it is told. `window/compare.rs` owns every value.
+// A side is 0 for Left, 1 for Right.
+import { ViewerView, ViewerEvent } from "@tt-ui/viewer/types.slint";
+import { PaneState } from "input-pane.slint";
+
+export global CompareData {
+    in property <PaneState> left;
+    in property <PaneState> right;
+    in property <ViewerView> left-view;
+    in property <ViewerView> right-view;
+    in-out property <string> left-text;
+    in-out property <string> right-text;
+    in-out property <int> left-caret;
+    in-out property <int> left-anchor;
+    in-out property <int> left-focus-done;
+    in-out property <int> right-caret;
+    in-out property <int> right-anchor;
+    in-out property <int> right-focus-done;
+
+    // 0 Inputs, 1 Result
+    in property <int> stage;
+    in property <bool> compare-enabled;
+    in property <bool> swap-enabled;
+    in property <bool> as-json;
+    // 0 side by side, 1 unified
+    in property <int> view;
+    // 0 Compare all, 1 Ignore trailing, 2 Ignore all
+    in property <int> whitespace;
+    in property <bool> ignore-case;
+    in property <bool> ignore-eol: true;
+    in property <bool> collapse: true;
+    in property <bool> can-step;
+
+    in property <ViewerView> diff-view;
+    in property <int> diff-focus-serial;
+    in-out property <int> diff-focus-done;
+    // why the result is approximate, or that it was compared as JSON
+    in property <string> note;
+
+    // 0 plain, 1 equal, 2 error
+    in property <int> status-kind;
+    in property <string> status;
+    in property <string> change;
+    // the changes of the result: how many, the word after the number, the lines added and removed
+    in property <string> count;
+    in property <string> count-word;
+    in property <string> added;
+    in property <string> removed;
+    // `Changed: ...` while an option differs from its default, else empty
+    in property <string> options-changed;
+    in property <bool> can-go-to-error;
+    in property <bool> working;
+
+    callback edited(int);
+    callback paste(int);
+    callback open(int);
+    callback clear(int);
+    callback focused(int);
+    callback input-event(int, ViewerEvent) -> bool;
+    callback diff-event(ViewerEvent) -> bool;
+    callback stage-requested(int);
+    callback compare();
+    callback swap();
+    callback as-json-requested(bool);
+    callback view-requested(int);
+    callback whitespace-requested(int);
+    callback ignore-case-requested(bool);
+    callback ignore-eol-requested(bool);
+    callback collapse-requested(bool);
+    // 1 the next change, -1 the previous one
+    callback step(int);
+    callback cancel();
+    callback go-to-error();
+    // a click on the change map, as a share of its height
+    callback map-clicked(float);
+    // the Options menu: open, where, and the request that gives the keyboard back to its button
+    in-out property <bool> menu-open;
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+    in-out property <int> options-focus-serial;
+    // where the keyboard is, among what stays or goes when the page changes
+    in-out property <bool> stage-tabs-focused;
+    // 0 none, 1 go to error, 2 cancel
+    in-out property <int> status-focus;
+    callback keyboard-lost();
+}

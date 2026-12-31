@@ -1,0 +1,351 @@
+// The panel beside a scrolling capture, the edges of its frame and the size chip.
+import { Tokens, Tool, Icons, Icon } from "@tt-ui/widgets.slint";
+import { ChromeWindow, Floating, BarButton, Tips } from "overlay.slint";
+
+// Keys of the panel. `Esc` and `Enter` act on release; a modifier alone is not a key.
+component PanelKeys inherits FocusScope {
+    callback key(string, bool, bool);
+    property <string> armed;
+    function modifier(text: string) -> bool {
+        text == Key.Shift || text == Key.ShiftR || text == Key.Control || text == Key.ControlR
+            || text == Key.Alt || text == Key.AltGr || text == Key.Meta || text == Key.MetaR
+    }
+    init => { self.focus(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Tab || event.text == Key.Backtab) { return reject; }
+        if (self.modifier(event.text)) { return accept; }
+        if (event.text == Key.Escape || event.text == Key.Return) {
+            self.armed = event.text;
+            return accept;
+        }
+        self.key(event.text, event.modifiers.shift, event.modifiers.control);
+        accept
+    }
+    key-released(event) => {
+        if (event.text == self.armed) {
+            self.armed = "";
+            self.key(event.text, event.modifiers.shift, event.modifiers.control);
+        }
+        accept
+    }
+}
+
+// A block of the panel with the gap above it; nothing of either when it is not shown.
+component Part inherits Rectangle {
+    in property <bool> shown;
+    in property <length> gap: Tokens.space-2;
+    height: self.shown ? inner.preferred-height : 0px;
+    visible: self.shown;
+    inner := VerticalLayout {
+        padding-top: root.gap;
+        @children
+    }
+}
+
+export component ScrollPanelWindow inherits ChromeWindow {
+    // "manual", "auto", "finishing", "stopped" or "confirm"
+    in property <string> mode: "manual";
+    in property <string> heading;
+    in property <string> warning;
+    in property <string> body;
+    in property <string> height-text;
+    in property <string> kept-label;
+    in property <bool> can-scroll: true;
+    in property <image> preview;
+    callback act(string);
+    callback key(string, bool, bool);
+    property <string> tip;
+    property <length> inner-width: 232px - 2 * Tokens.space-3;
+    property <length> half-width: (self.inner-width - Tokens.space-2) / 2;
+    out property <length> natural-width: 232px;
+    out property <length> natural-height: column.preferred-height;
+    width: self.natural-width;
+    height: self.natural-height;
+    title: "TinyToys screen capture";
+
+    public function grab-focus() { scope.focus(); }
+    public function show-tip(text: string) { self.tip = text; }
+    public function hide-tip() { self.tip = ""; }
+
+    scope := PanelKeys {
+        key(text, shift, control) => { root.key(text, shift, control); }
+        Floating {
+            accessible-role: groupbox;
+            accessible-label: root.heading;
+            column := VerticalLayout {
+                padding: Tokens.space-3;
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    padding-bottom: Tokens.space-2;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon { source: Icons.arrow-down; tint: Tokens.text; }
+                    }
+                    Text {
+                        text: root.heading;
+                        color: Tokens.text;
+                        font-weight: Tokens.weight-strong;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    BarButton {
+                        icon: Icons.info;
+                        label: "About long captures";
+                        tip: "TinyToys checks every join, but a page with repeating or changing content can still be joined wrongly. Look through long captures before you rely on them.";
+                        accessible-id: "cap-scroll-limit";
+                    }
+                }
+                Rectangle {
+                    height: 200px;
+                    background: Tokens.quiet;
+                    border-radius: Tokens.radius-item;
+                    Rectangle {
+                        width: 112px;
+                        height: parent.height - 2 * Tokens.space-1;
+                        clip: true;
+                        // newest at the bottom
+                        Image {
+                            source: root.preview;
+                            width: 100%;
+                            height: root.preview.width > 0
+                                ? self.width * root.preview.height / root.preview.width : 0px;
+                            y: parent.height - self.height;
+                        }
+                    }
+                }
+                Part {
+                    shown: true;
+                    Rectangle {
+                        height: 48px;
+                        border-radius: Tokens.radius-item;
+                        background: Tokens.tool(Tool.capture).tint;
+                        HorizontalLayout {
+                            padding-left: Tokens.space-3;
+                            padding-right: Tokens.space-3;
+                            Text {
+                                text: root.height-text;
+                                color: Tokens.tool(Tool.capture).text;
+                                font-size: Tokens.font-title;
+                                font-weight: Tokens.weight-strong;
+                                vertical-alignment: center;
+                                accessible-id: "cap-scroll-height";
+                                accessible-role: text;
+                                accessible-label: self.text + " " + root.kept-label;
+                            }
+                            Text {
+                                text: root.kept-label;
+                                color: Tokens.tool(Tool.capture).text;
+                                font-size: Tokens.font-small;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                                accessible-role: none;
+                            }
+                        }
+                    }
+                }
+                Part {
+                    shown: true;
+                    Rectangle {
+                        accessible-role: text;
+                        accessible-id: "cap-scroll-message";
+                        accessible-label: root.warning == "" ? root.body : root.warning + " " + root.body;
+                        accessible-live-region: polite;
+                        height: message.preferred-height;
+                        border-radius: Tokens.radius-item;
+                        background: root.mode == "stopped" ? Tokens.warning-fill : transparent;
+                        message := VerticalLayout {
+                            padding: root.mode == "stopped" ? Tokens.space-2 : 0px;
+                            spacing: Tokens.space-1;
+                            Part {
+                                shown: root.warning != "";
+                                gap: 0px;
+                                HorizontalLayout {
+                                    spacing: Tokens.space-1;
+                                    alignment: start;
+                                    Icon { source: Icons.warning; tint: Tokens.warning; }
+                                    Text {
+                                        text: root.warning;
+                                        color: Tokens.warning;
+                                        font-weight: Tokens.weight-strong;
+                                        vertical-alignment: center;
+                                        accessible-role: none;
+                                    }
+                                }
+                            }
+                            Text {
+                                text: root.body;
+                                width: root.natural-width - 2 * Tokens.space-3
+                                    - (root.mode == "stopped" ? 2 * Tokens.space-2 : 0px);
+                                color: root.mode == "stopped" ? Tokens.text : Tokens.text2;
+                                font-size: Tokens.font-small;
+                                wrap: word-wrap;
+                                accessible-role: none;
+                            }
+                        }
+                    }
+                }
+                // Parts that are not shown, not `if`s: the window is sized before the first draw.
+                Part {
+                    shown: root.mode == "manual";
+                    BarButton {
+                        width: root.inner-width;
+                        text: "Scroll for me"; icon: Icons.arrow-down; tip: "Scroll for me  A";
+                        filled: true;
+                        enabled: root.can-scroll && root.mode == "manual";
+                        accessible-id: "cap-scroll-auto";
+                        clicked => { root.act("scroll"); }
+                    }
+                }
+                Part {
+                    shown: root.mode == "auto";
+                    BarButton {
+                        width: root.inner-width;
+                        text: "Stop scrolling"; icon: Icons.pause; tip: "Stop scrolling  Esc";
+                        filled: true;
+                        enabled: root.mode == "auto";
+                        accessible-id: "cap-scroll-stop";
+                        clicked => { root.act("stop"); }
+                    }
+                }
+                Part {
+                    shown: root.mode == "manual" || root.mode == "auto";
+                    HorizontalLayout {
+                        spacing: Tokens.space-2;
+                        cancel := BarButton {
+                            text: "Cancel"; tip: "Cancel  Esc";
+                            filled: true;
+                            enabled: root.mode == "manual" || root.mode == "auto";
+                            accessible-id: "cap-scroll-cancel";
+                            clicked => { root.act("cancel"); }
+                        }
+                        BarButton {
+                            text: "Done"; icon: Icons.checkmark; tip: "Done  Enter"; primary: true;
+                            enabled: root.mode == "manual" || root.mode == "auto";
+                            width: root.inner-width - cancel.width - Tokens.space-2;
+                            accessible-id: "cap-scroll-done";
+                            clicked => { root.act("done"); }
+                        }
+                    }
+                }
+                Part {
+                    shown: root.mode == "stopped";
+                    BarButton {
+                        width: root.inner-width;
+                        text: "Copy"; icon: Icons.copy; tip: "Copy  Enter"; primary: true;
+                        enabled: root.mode == "stopped";
+                        accessible-id: "cap-copy";
+                        clicked => { root.act("copy"); }
+                    }
+                }
+                Part {
+                    shown: root.mode == "stopped";
+                    HorizontalLayout {
+                        spacing: Tokens.space-2;
+                        BarButton {
+                            text: "Preview"; icon: Icons.open; tip: "Preview  E";
+                            filled: true;
+                            enabled: root.mode == "stopped";
+                            width: root.half-width;
+                            accessible-id: "cap-scroll-preview";
+                            clicked => { root.act("preview"); }
+                        }
+                        BarButton {
+                            text: "Save"; icon: Icons.save; tip: "Save  Ctrl+S";
+                            filled: true;
+                            enabled: root.mode == "stopped";
+                            width: root.half-width;
+                            accessible-id: "cap-save";
+                            clicked => { root.act("save"); }
+                        }
+                    }
+                }
+                Part {
+                    shown: root.mode == "stopped";
+                    HorizontalLayout {
+                        spacing: Tokens.space-2;
+                        BarButton {
+                            text: "Start again"; icon: Icons.arrow-clockwise; tip: "Start again  S";
+                            filled: true;
+                            enabled: root.mode == "stopped";
+                            width: root.inner-width - dismiss.width - Tokens.space-2;
+                            accessible-id: "cap-scroll-again";
+                            clicked => { root.act("again"); }
+                        }
+                        dismiss := BarButton {
+                            icon: Icons.dismiss; label: "Dismiss"; tip: "Dismiss  Esc";
+                            filled: true;
+                            enabled: root.mode == "stopped";
+                            accessible-id: "cap-scroll-dismiss";
+                            clicked => { root.act("cancel"); }
+                        }
+                    }
+                }
+                Part {
+                    shown: root.mode == "confirm";
+                    HorizontalLayout {
+                        spacing: Tokens.space-2;
+                        BarButton {
+                            text: "Keep"; primary: true; tip: "Keep  Enter";
+                            enabled: root.mode == "confirm";
+                            width: root.half-width;
+                            accessible-id: "cap-keep";
+                            clicked => { root.act("keep"); }
+                        }
+                        BarButton {
+                            text: "Discard"; icon: Icons.delete; tip: "Discard  D";
+                            filled: true;
+                            width: root.half-width;
+                            enabled: root.mode == "confirm";
+                            accessible-id: "cap-discard";
+                            clicked => { root.act("discard"); }
+                        }
+                    }
+                }
+            }
+        }
+        // the tooltip, drawn last, over the small picture
+        if root.tip != "": Rectangle {
+            x: Tokens.space-2;
+            y: 44px;
+            width: root.natural-width - 2 * Tokens.space-2;
+            height: hint.preferred-height + 2 * Tokens.space-2;
+            background: Tokens.text;
+            border-radius: Tokens.radius-small;
+            hint := Text {
+                x: Tokens.space-2;
+                width: parent.width - 2 * Tokens.space-2;
+                text: root.tip;
+                color: Tokens.surface;
+                font-size: Tokens.font-small;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+export component ScrollEdgeWindow inherits ChromeWindow {
+    in property <bool> lost;
+    title: "TinyToys screen capture";
+    background: self.lost ? Tokens.warning : Tokens.tool(Tool.capture).mid;
+}
+
+export component ScrollChipWindow inherits ChromeWindow {
+    in property <string> text;
+    in property <bool> lost;
+    out property <length> natural-width: line.preferred-width + 2 * Tokens.space-2;
+    out property <length> natural-height: 24px;
+    width: self.natural-width;
+    height: self.natural-height;
+    title: "TinyToys screen capture";
+    background: self.lost ? Tokens.warning-fill : Tokens.raised;
+
+    line := Text {
+        text: root.text;
+        color: root.lost ? Tokens.warning : Tokens.text;
+        font-size: Tokens.font-small;
+        font-weight: Tokens.weight-strong;
+        vertical-alignment: center;
+    }
+}

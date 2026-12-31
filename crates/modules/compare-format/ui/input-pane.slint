@@ -1,0 +1,215 @@
+// One input: typed text up to 200 KB, above that the read-only viewer. Used by Input, Left and
+// Right. Rust (`window/input.rs`) owns everything; the text box never runs Slint's own paste,
+// which would read the clipboard without the privacy check.
+import { Tokens, Tool, Icons, Button, IconButton, FocusRing, InlineMessage } from "@tt-ui/widgets.slint";
+import { TextViewer } from "@tt-ui/viewer.slint";
+import { ViewerView, ViewerEvent } from "@tt-ui/viewer/types.slint";
+import { PaneFrame, PaneHeader } from "pane.slint";
+
+export struct PaneState {
+    title: string,
+    // held by the app and shown read-only in the viewer
+    large: bool,
+    // Rust bumps it to give the input the keyboard with this selection, in bytes
+    focus-serial: int,
+    select-anchor: int,
+    select-caret: int,
+}
+
+export component InputPane inherits FocusScope {
+    in property <PaneState> state;
+    in property <ViewerView> view;
+    in property <string> placeholder: "Type, paste or open a file";
+    // the accessible ids: cf-input, cf-input-viewer, cf-paste, cf-open, cf-clear
+    in property <string> id-input: "cf-input";
+    in property <string> id-viewer: "cf-input-viewer";
+    in property <string> id-paste: "cf-paste";
+    in property <string> id-open: "cf-open";
+    in property <string> id-clear: "cf-clear";
+    in property <string> label: "Input";
+    in-out property <string> text;
+    // where the caret and the other end of the selection are, in bytes
+    in-out property <int> caret;
+    in-out property <int> anchor;
+    in-out property <int> focus-done;
+    callback edited();
+    callback paste();
+    callback open();
+    callback clear();
+    // the text box or the viewer got the keyboard
+    callback focused();
+    callback viewer-event(ViewerEvent) -> bool;
+    // Swap sides, at the start of the header of the Right side
+    in property <bool> swappable;
+    in property <bool> swap-enabled;
+    callback swap();
+
+    // only for its keys: not a Tab stop
+    focus-on-tab-navigation: false;
+
+    capture-key-pressed(e) => {
+        if ((e.modifiers.control && !e.modifiers.shift && (e.text == "v" || e.text == "V"))
+            || (e.modifiers.shift && !e.modifiers.control && e.text == Key.Insert)) {
+            if (!e.repeat) { root.paste(); }
+            return accept;
+        }
+        reject
+    }
+
+    PaneFrame {
+        Rectangle {
+            height: header.height;
+            header := PaneHeader {
+                width: parent.width;
+                title: root.state.title;
+                inset: root.swappable ? Tokens.control-height + Tokens.space-3 : Tokens.space-4;
+            Button {
+                text: "Paste";
+                hint: "Paste (Ctrl+Shift+V)";
+                icon: Icons.clipboard-paste;
+                tool: Tool.compare;
+                accessible-id: root.id-paste;
+                clicked => { root.paste(); }
+            }
+            Button {
+                text: "Open file";
+                hint: "Open file (Ctrl+O)";
+                icon: Icons.folder-open;
+                tool: Tool.compare;
+                accessible-id: root.id-open;
+                clicked => { root.open(); }
+            }
+            IconButton {
+                icon: Icons.delete;
+                label: "Clear " + root.label;
+                tool: Tool.compare;
+                accessible-id: root.id-clear;
+                clicked => { root.clear(); }
+            }
+            }
+            if root.swappable: IconButton {
+                x: Tokens.space-1;
+                y: Tokens.space-1;
+                icon: Icons.arrow-swap;
+                label: "Swap sides";
+                tool: Tool.compare;
+                enabled: root.swap-enabled;
+                accessible-id: "cf-swap";
+                clicked => { root.swap(); }
+            }
+        }
+        if root.state.large: Rectangle {
+            height: note.preferred-height + 2 * Tokens.space-1;
+            background: Tokens.bg;
+            accessible-role: AccessibleRole.text;
+            accessible-label: note.text;
+            accessible-live-region: polite;
+            note := Text {
+                x: Tokens.space-3;
+                width: parent.width - 2 * Tokens.space-3;
+                height: parent.height;
+                vertical-alignment: center;
+                text: "Large input. Shown read-only; Clear to type.";
+                color: Tokens.text2;
+                font-size: Tokens.font-small;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+        if root.state.large: viewer := TextViewer {
+            vertical-stretch: 1;
+            view: root.view;
+            id: root.id-viewer;
+            event(e) => { root.viewer-event(e) }
+            changed focused => {
+                if (self.focused) { root.focused(); }
+            }
+            property <int> serial: root.state.focus-serial;
+            function follow() {
+                if (root.state.focus-serial != root.focus-done) {
+                    root.focus-done = root.state.focus-serial;
+                    self.take-focus();
+                }
+            }
+            init => { self.follow(); }
+            changed serial => { self.follow(); }
+        }
+        if !root.state.large: Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            accessible-role: text-input;
+            accessible-label: root.label;
+            accessible-id: root.id-input;
+            accessible-value: input.text;
+            accessible-placeholder-text: root.placeholder;
+            accessible-action-set-value(value) => {
+                input.text = value;
+                root.edited();
+            }
+
+            property <int> serial: root.state.focus-serial;
+            function follow() {
+                if (root.state.focus-serial != root.focus-done) {
+                    root.focus-done = root.state.focus-serial;
+                    input.focus();
+                    input.set-selection-offsets(root.state.select-anchor, root.state.select-caret);
+                }
+            }
+            init => { self.follow(); }
+            changed serial => { self.follow(); }
+
+            flick := Flickable {
+                width: parent.width;
+                height: parent.height;
+                mouse-drag-pan-enabled: false;
+                content-height: max(self.height, input.preferred-height + 2 * Tokens.space-2);
+                content-width: self.width;
+
+                input := TextInput {
+                    x: Tokens.space-4;
+                    y: Tokens.space-2;
+                    width: flick.width - 2 * Tokens.space-4;
+                    height: max(flick.height - 2 * Tokens.space-2, self.preferred-height);
+                    text <=> root.text;
+                    single-line: false;
+                    wrap: char-wrap;
+                    vertical-alignment: top;
+                    color: Tokens.text;
+                    font-family: Tokens.mono-font;
+                    font-size: 13px;
+                    line-height-factor: 1.2;
+                    selection-background-color: Tokens.viewer-selection;
+                    selection-foreground-color: Tokens.viewer-selection-text;
+                    accessible-role: none;
+                    edited => { root.edited(); }
+                    changed has-focus => {
+                        if (self.has-focus) { root.focused(); }
+                    }
+                    cursor-position-changed(at) => {
+                        root.caret = self.cursor-position-byte-offset;
+                        root.anchor = self.anchor-position-byte-offset;
+                        // keep the caret's line in sight
+                        if (at.y + self.y + flick.content-y < 0px) {
+                            flick.content-y = -(at.y + self.y);
+                        } else if (at.y + self.y + flick.content-y > flick.height - 20px) {
+                            flick.content-y = flick.height - 20px - at.y - self.y;
+                        }
+                    }
+                }
+            }
+            if input.text == "" && input.preedit-text == "": Text {
+                x: Tokens.space-4;
+                y: Tokens.space-2;
+                width: parent.width - 2 * Tokens.space-4;
+                text: root.placeholder;
+                color: Tokens.text2;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            if input.has-focus: Rectangle {
+                border-width: Tokens.stroke;
+                border-color: Tokens.tool(Tool.compare).mid;
+            }
+        }
+    }
+}

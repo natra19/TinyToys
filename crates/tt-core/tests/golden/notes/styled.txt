@@ -1,0 +1,43 @@
+# input	what StyledText shows for it (tags are the styles); TAB separated
+**x**	<b>x</b>
+__x__	<b>x</b>
+*x*	<i>x</i>
+_x_	<i>x</i>
+~~x~~	<s>x</s>
+~x~	~x~
+`x`	<c>x</c>
+`**a** _b_`	<c>**a** _b_</c>
+` a `	<c> a </c>
+``a`b``	<c>a`b</c>
+[text](https://a.example/p?q=1&r=2)	<a https://a.example/p?q=1&r=2>text</a>
+[**bold** link](http://a.example)	<a http://a.example>bold link</a>
+[mail](mailto:a@b.example)	<a mailto:a@b.example>mail</a>
+see https://a.example/x_y_z.	see <a https://a.example/x_y_z>https://a.example/x_y_z</a>.
+(http://a.example/w_(1))	(<a http://a.example/w_(1)>http://a.example/w_(1)</a>)
+**http://a.example**	<a http://a.example><b>http://a.example</b></a>
+<http://a.example>	<<a http://a.example>http://a.example</a>>
+[x](javascript:alert(1))	[x](javascript:alert(1))
+[x](file:///c:/a)	[x](file:///c:/a)
+![i](http://a.example/i.png)	![i](http://a.example/i.png)
+<u>x</u> <font color="red">y</font>	<u>x</u> <font color="red">y</font>
+<br/> <!-- c --> &amp; &#32;	<br/> <!-- c --> &amp; &#32;
+# not a heading	# not a heading
+> quote	> quote
+```rust	```rust
+| a | b |	| a | b |
+---	---
+***	***
+1. one	1. one
+- [ ] box	- [ ] box
+[ref]: http://a.example	[ref]: <a http://a.example>http://a.example</a>
+2 * 3 * 4	2 * 3 * 4
+snake_case_name	snake_case_name
+**unclosed	**unclosed
+a ** b	a ** b
+\*literal\*	*literal*
+C:\Users\name	C:\Users\name
+***both***	<b><i>both</i></b>
+~~**a** *b*~~	<s><b>a</b> <i>b</i></s>
+intra**word**s	intra<b>word</b>s
+    indented **x**  	    indented <b>x</b>  
+Ghi chú **đậm** 👨‍👩‍👧	Ghi chú <b>đậm</b> 👨‍👩‍👧

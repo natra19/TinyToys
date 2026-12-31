@@ -1,0 +1,132 @@
+// The small flat illustrations of the Overview blocks and tool headers: tint 2 for the masses,
+// raised sheets edged with it, the mid tone for the one meaningful detail.
+import { Tokens, Tool } from "@tt-ui/widgets.slint";
+
+export component ToolArt inherits Rectangle {
+    in property <Tool> hue;
+    in property <bool> on;
+    in property <float> scale: 1;
+    property <length> u: 1px * self.scale;
+
+    property <color> mass: self.on ? Tokens.tool(self.hue).tint2 : Tokens.off-art;
+    property <color> detail: self.on ? Tokens.tool(self.hue).mid : Tokens.control-border;
+
+    width: 174 * root.u;
+    height: 72 * root.u;
+    accessible-role: none;
+
+    // sheets going into one
+    if root.hue == Tool.copy: Rectangle {
+        Rectangle { x: 20 * root.u; y: 4 * root.u; width: 45 * root.u; height: 54 * root.u; border-radius: 4 * root.u; background: root.mass; }
+        Rectangle { x: 30 * root.u; y: 12 * root.u; width: 45 * root.u; height: 54 * root.u; border-radius: 4 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 38 * root.u; y: 22 * root.u; width: 28 * root.u; height: 4 * root.u; border-radius: 4 * root.u; background: root.detail; }
+        Rectangle { x: 114 * root.u; y: 6 * root.u; width: 30 * root.u; height: 18 * root.u; border-radius: 4 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 114 * root.u; y: 28 * root.u; width: 30 * root.u; height: 18 * root.u; border-radius: 4 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 114 * root.u; y: 50 * root.u; width: 30 * root.u; height: 18 * root.u; border-radius: 4 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+    }
+
+    // a window above another, with a pin
+    if root.hue == Tool.pin: Rectangle {
+        Rectangle { x: 36 * root.u; y: 20 * root.u; width: 64 * root.u; height: 44 * root.u; border-radius: 4 * root.u; background: root.mass; }
+        Rectangle { x: 72 * root.u; y: 8 * root.u; width: 66 * root.u; height: 46 * root.u; border-radius: 4 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 80 * root.u; y: 20 * root.u; width: 42 * root.u; height: 4 * root.u; border-radius: 4 * root.u; background: root.mass; }
+        Rectangle { x: 128 * root.u; y: 1 * root.u; width: 14 * root.u; height: 14 * root.u; border-radius: 7 * root.u; background: root.detail; }
+    }
+
+    // a disc and samples
+    if root.hue == Tool.color: Rectangle {
+        Rectangle { x: 28 * root.u; y: 4 * root.u; width: 60 * root.u; height: 60 * root.u; border-radius: 30 * root.u; background: root.mass; }
+        Rectangle { x: 40 * root.u; y: 16 * root.u; width: 36 * root.u; height: 36 * root.u; border-radius: 18 * root.u; background: root.detail; }
+        Rectangle { x: 104 * root.u; y: 14 * root.u; width: 20 * root.u; height: 20 * root.u; border-radius: 4 * root.u; background: root.mass; }
+        Rectangle { x: 130 * root.u; y: 14 * root.u; width: 20 * root.u; height: 20 * root.u; border-radius: 10 * root.u; background: root.mass; }
+        Rectangle { x: 104 * root.u; y: 40 * root.u; width: 20 * root.u; height: 20 * root.u; border-radius: 10 * root.u; background: root.mass; }
+        Rectangle { x: 130 * root.u; y: 40 * root.u; width: 20 * root.u; height: 20 * root.u; border-radius: 4 * root.u; background: root.mass; }
+    }
+
+    // a moon
+    if root.hue == Tool.awake: Rectangle {
+        Rectangle { x: 58 * root.u; y: 4 * root.u; width: 58 * root.u; height: 58 * root.u; border-radius: 29 * root.u; background: root.mass; }
+        Rectangle { x: 70 * root.u; y: 16 * root.u; width: 34 * root.u; height: 34 * root.u; border-radius: 17 * root.u; background: root.detail; }
+        Rectangle { x: 82 * root.u; y: 8 * root.u; width: 30 * root.u; height: 30 * root.u; border-radius: 15 * root.u; background: root.mass; }
+    }
+
+    // open notes
+    if root.hue == Tool.notes: Rectangle {
+        Rectangle { x: 45 * root.u; y: 2 * root.u; width: 56 * root.u; height: 56 * root.u; border-radius: 4 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 67 * root.u; y: 6 * root.u; width: 56 * root.u; height: 56 * root.u; border-radius: 4 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 89 * root.u; y: 10 * root.u; width: 56 * root.u; height: 56 * root.u; border-radius: 4 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 89 * root.u; y: 10 * root.u; width: 56 * root.u; height: 10 * root.u; border-radius: 4 * root.u; background: root.mass; }
+        Rectangle { x: 97 * root.u; y: 30 * root.u; width: 34 * root.u; height: 4 * root.u; border-radius: 4 * root.u; background: root.detail; }
+    }
+
+    // a paper card turned into a tinted one
+    if root.hue == Tool.converter: Rectangle {
+        Rectangle { x: 20 * root.u; y: 14 * root.u; width: 50 * root.u; height: 40 * root.u; border-radius: 4 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 30 * root.u; y: 28 * root.u; width: 30 * root.u; height: 4 * root.u; border-radius: 2 * root.u; background: root.mass; }
+        Rectangle { x: 30 * root.u; y: 38 * root.u; width: 20 * root.u; height: 4 * root.u; border-radius: 2 * root.u; background: root.mass; }
+        Rectangle { x: 104 * root.u; y: 14 * root.u; width: 50 * root.u; height: 40 * root.u; border-radius: 4 * root.u; background: root.mass; }
+        Rectangle { x: 114 * root.u; y: 31 * root.u; width: 30 * root.u; height: 6 * root.u; border-radius: 2 * root.u; background: root.detail; }
+        Rectangle { x: 78 * root.u; y: 24 * root.u; width: 18 * root.u; height: 4 * root.u; border-radius: 2 * root.u; background: root.detail; }
+        Rectangle { x: 78 * root.u; y: 40 * root.u; width: 18 * root.u; height: 4 * root.u; border-radius: 2 * root.u; background: root.mass; }
+    }
+
+    // two text sheets with one line that differs
+    if root.hue == Tool.compare: Rectangle {
+        Rectangle { x: 28 * root.u; y: 6 * root.u; width: 50 * root.u; height: 56 * root.u; border-radius: 4 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 96 * root.u; y: 6 * root.u; width: 50 * root.u; height: 56 * root.u; border-radius: 4 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 36 * root.u; y: 18 * root.u; width: 34 * root.u; height: 4 * root.u; border-radius: 2 * root.u; background: root.mass; }
+        Rectangle { x: 36 * root.u; y: 30 * root.u; width: 24 * root.u; height: 4 * root.u; border-radius: 2 * root.u; background: root.detail; }
+        Rectangle { x: 104 * root.u; y: 18 * root.u; width: 34 * root.u; height: 4 * root.u; border-radius: 2 * root.u; background: root.mass; }
+        Rectangle { x: 104 * root.u; y: 30 * root.u; width: 34 * root.u; height: 4 * root.u; border-radius: 2 * root.u; background: root.detail; }
+    }
+
+    // rising bars
+    if root.hue == Tool.performance: Rectangle {
+        Rectangle { x: 28 * root.u; y: 40 * root.u; width: 16 * root.u; height: 22 * root.u; border-radius: 4 * root.u; background: root.mass; }
+        Rectangle { x: 52 * root.u; y: 24 * root.u; width: 16 * root.u; height: 38 * root.u; border-radius: 4 * root.u; background: root.mass; }
+        Rectangle { x: 76 * root.u; y: 32 * root.u; width: 16 * root.u; height: 30 * root.u; border-radius: 4 * root.u; background: root.mass; }
+        Rectangle { x: 100 * root.u; y: 10 * root.u; width: 16 * root.u; height: 52 * root.u; border-radius: 4 * root.u; background: root.detail; }
+        Rectangle { x: 124 * root.u; y: 28 * root.u; width: 16 * root.u; height: 34 * root.u; border-radius: 4 * root.u; background: root.mass; }
+    }
+    // a framed card above a window
+    if root.hue == Tool.capture: Rectangle {
+        Rectangle { x: 18 * root.u; y: 6 * root.u; width: 92 * root.u; height: 54 * root.u; border-radius: 4 * root.u; background: root.mass; }
+        Rectangle { x: 24 * root.u; y: 12 * root.u; width: 5 * root.u; height: 5 * root.u; border-radius: 2.5 * root.u; background: Tokens.raised; }
+        Rectangle { x: 32 * root.u; y: 12 * root.u; width: 5 * root.u; height: 5 * root.u; border-radius: 2.5 * root.u; background: Tokens.raised; }
+        Rectangle { x: 66 * root.u; y: 20 * root.u; width: 78 * root.u; height: 44 * root.u; border-radius: 4 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 76 * root.u; y: 46 * root.u; width: 58 * root.u; height: 10 * root.u; border-radius: 3 * root.u; background: root.mass; }
+        Rectangle { x: 76 * root.u; y: 30 * root.u; width: 10 * root.u; height: 10 * root.u; border-radius: 5 * root.u; background: root.mass; }
+        Rectangle { x: 92 * root.u; y: 33 * root.u; width: 30 * root.u; height: 4 * root.u; border-radius: 2 * root.u; background: root.mass; }
+        Rectangle { x: 60 * root.u; y: 14 * root.u; width: 12 * root.u; height: 3 * root.u; border-radius: 1.5 * root.u; background: root.detail; }
+        Rectangle { x: 60 * root.u; y: 14 * root.u; width: 3 * root.u; height: 12 * root.u; border-radius: 1.5 * root.u; background: root.detail; }
+        Rectangle { x: 60 * root.u; y: 67 * root.u; width: 12 * root.u; height: 3 * root.u; border-radius: 1.5 * root.u; background: root.detail; }
+        Rectangle { x: 60 * root.u; y: 58 * root.u; width: 3 * root.u; height: 12 * root.u; border-radius: 1.5 * root.u; background: root.detail; }
+        Rectangle { x: 138 * root.u; y: 14 * root.u; width: 12 * root.u; height: 3 * root.u; border-radius: 1.5 * root.u; background: root.detail; }
+        Rectangle { x: 147 * root.u; y: 14 * root.u; width: 3 * root.u; height: 12 * root.u; border-radius: 1.5 * root.u; background: root.detail; }
+        Rectangle { x: 138 * root.u; y: 67 * root.u; width: 12 * root.u; height: 3 * root.u; border-radius: 1.5 * root.u; background: root.detail; }
+        Rectangle { x: 147 * root.u; y: 58 * root.u; width: 3 * root.u; height: 12 * root.u; border-radius: 1.5 * root.u; background: root.detail; }
+    }
+
+    // a request bar and a response card in front of a globe
+    if root.hue == Tool.http: Rectangle {
+        Rectangle { x: 96 * root.u; y: 3 * root.u; width: 64 * root.u; height: 64 * root.u; border-radius: 32 * root.u; background: root.mass; }
+        Rectangle { x: 96 * root.u; y: 34 * root.u; width: 64 * root.u; height: 2 * root.u; border-radius: 0 * root.u; background: Tokens.raised; }
+        Rectangle { x: 114 * root.u; y: 3 * root.u; width: 28 * root.u; height: 64 * root.u; border-radius: 14 * root.u; background: transparent; border-width: 1px; border-color: Tokens.raised; }
+        Rectangle { x: 16 * root.u; y: 8 * root.u; width: 88 * root.u; height: 20 * root.u; border-radius: 4 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 22 * root.u; y: 14 * root.u; width: 20 * root.u; height: 8 * root.u; border-radius: 2 * root.u; background: root.detail; }
+        Rectangle { x: 48 * root.u; y: 16 * root.u; width: 40 * root.u; height: 4 * root.u; border-radius: 2 * root.u; background: root.mass; }
+        Rectangle { x: 28 * root.u; y: 36 * root.u; width: 88 * root.u; height: 30 * root.u; border-radius: 4 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 36 * root.u; y: 45 * root.u; width: 36 * root.u; height: 4 * root.u; border-radius: 2 * root.u; background: root.mass; }
+        Rectangle { x: 36 * root.u; y: 54 * root.u; width: 56 * root.u; height: 4 * root.u; border-radius: 2 * root.u; background: root.mass; }
+    }
+
+    // Quick Access: a small board of groups
+    if root.hue == Tool.app: Rectangle {
+        Rectangle { x: 1.5 * root.u; y: 1.5 * root.u; width: 81 * root.u; height: 33 * root.u; border-radius: 6 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 1.5 * root.u; y: 40.5 * root.u; width: 81 * root.u; height: 30 * root.u; border-radius: 6 * root.u; background: root.mass; }
+        Rectangle { x: 88.5 * root.u; y: 1.5 * root.u; width: 39 * root.u; height: 69 * root.u; border-radius: 6 * root.u; background: root.mass; }
+        Rectangle { x: 133.5 * root.u; y: 1.5 * root.u; width: 39 * root.u; height: 69 * root.u; border-radius: 6 * root.u; background: Tokens.raised; border-width: 1px; border-color: root.mass; }
+        Rectangle { x: 10.5 * root.u; y: 10.5 * root.u; width: 15 * root.u; height: 15 * root.u; border-radius: 6 * root.u; background: root.detail; }
+        Rectangle { x: 33 * root.u; y: 10.5 * root.u; width: 15 * root.u; height: 15 * root.u; border-radius: 6 * root.u; background: root.mass; }
+    }
+}

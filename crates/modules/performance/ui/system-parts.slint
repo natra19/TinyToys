@@ -1,0 +1,149 @@
+// An entry of the page list and a tile of the System info overview.
+import { Tokens, Tool, Icon, Icons, NavItem, Pressable, FocusRing } from "@tt-ui/widgets.slint";
+import { Signal, Size } from "signal.slint";
+import { SysData, SysBlock, SysEntry, SysTile } from "system-data.slint";
+
+export global SysIcons {
+    /// By page.
+    out property <[image]> pages: [
+        Icons.home, Icons.window, Icons.developer-board, Icons.board, Icons.ram, Icons.cube,
+        Icons.desktop, Icons.hard-drive, Icons.wifi-1, Icons.speaker-2, Icons.camera,
+        Icons.bluetooth, Icons.battery-8, Icons.weather-snowflake, Icons.warning,
+    ];
+}
+
+/// One entry of the page list. The list is one Tab stop: it takes the keys.
+export component PageEntry inherits Rectangle {
+    in property <SysEntry> entry;
+    in property <int> page;
+    in property <bool> ringed;
+    callback chosen();
+
+    height: self.entry.hidden ? 0px : Size.page-row;
+    if !root.entry.hidden: NavItem {
+        width: parent.width;
+        height: Size.page-row;
+        text: root.entry.title;
+        icon: SysIcons.pages[root.page];
+        tool: Tool.performance;
+        selected: SysData.current == root.page;
+        ringed: root.ringed && self.selected;
+        focus-on-tab-navigation: false;
+        accessible-id: "sys-nav-" + root.entry.id;
+        clicked => { root.chosen(); SysData.page-chosen(root.page); }
+    }
+}
+
+/// A meter: the used share of the system volume (disk colour) or the charge (battery colour).
+component Meter inherits Rectangle {
+    in property <float> share;
+    in property <color> ink;
+    height: Tokens.space-1;
+    border-radius: self.height / 2;
+    background: Signal.rule;
+    border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+    border-color: Signal.ink;
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.share, 0, 1);
+        border-radius: parent.border-radius;
+        background: root.ink;
+    }
+}
+
+component Lines inherits VerticalLayout {
+    in property <SysTile> tile;
+    spacing: 1px;
+    alignment: center;
+    Text {
+        text: root.tile.title;
+        color: Signal.ink2;
+        font-size: Tokens.font-small;
+        accessible-role: none;
+    }
+    if root.tile.message == "" && root.tile.line != "": Text {
+        text: root.tile.line;
+        color: root.tile.warning ? Signal.warning : Signal.ink;
+        font-size: Size.wide ? 20px : Tokens.font-body;
+        font-weight: Tokens.weight-strong;
+        wrap: word-wrap;
+        min-width: 0px;
+        accessible-role: none;
+    }
+    if root.tile.message != "" || root.tile.detail != "": Text {
+        text: root.tile.message != "" ? root.tile.message : root.tile.detail;
+        color: Signal.ink2;
+        font-size: Tokens.font-small;
+        wrap: word-wrap;
+        min-width: 0px;
+        accessible-role: none;
+    }
+    if root.tile.used >= 0: Meter {
+        share: root.tile.used;
+        ink: root.tile.page == 7 ? Signal.disk : Signal.battery;
+    }
+}
+
+component Field inherits Rectangle {
+    in property <SysTile> tile;
+    width: Size.compact ? 24px : 34px;
+    height: self.width;
+    border-radius: Tokens.radius-item;
+    background: Tokens.high-contrast ? transparent : root.tile.warning ? Signal.surface : Signal.selection;
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: SysIcons.pages[root.tile.page];
+        size: Size.compact ? Tokens.icon-small : Tokens.icon-size;
+        tint: root.tile.warning ? Signal.warning : Signal.accent;
+    }
+}
+
+/// A tile of the overview: the area, the line people look for and a short second one.
+export component OverviewTile inherits Pressable {
+    in property <SysTile> tile;
+
+    accessible-role: button;
+    accessible-label: self.tile.label;
+    accessible-id: "sys-tile-" + self.tile.page;
+    accessible-action-default => { SysData.tile-chosen(self.tile.page); }
+    activated => { SysData.tile-chosen(self.tile.page); }
+    min-height: content.min-height;
+    preferred-height: content.preferred-height;
+    horizontal-stretch: 1;
+
+    Rectangle {
+        border-radius: Tokens.radius-block;
+        background: root.tile.warning ? Signal.warning-ground : root.hovered ? Signal.quiet : Signal.surface;
+        border-width: Tokens.high-contrast || root.hovered ? Tokens.hairline : 0px;
+        border-color: Signal.edge;
+    }
+    content := HorizontalLayout {
+        width: root.width;
+        height: root.height;
+        padding: Size.compact ? 8px : Tokens.space-4;
+        padding-top: 6px;
+        padding-bottom: self.padding-top;
+        spacing: Size.compact ? 10px : Tokens.space-3;
+        if !Size.wide: VerticalLayout {
+            alignment: center;
+            Field { tile: root.tile; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            min-width: 0;
+            spacing: 10px;
+            if Size.wide: HorizontalLayout {
+                alignment: start;
+                Field { tile: root.tile; }
+            }
+            Lines { tile: root.tile; }
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon { source: Icons.chevron-right; size: Tokens.icon-small; tint: Signal.ink2; }
+        }
+    }
+    if root.ring: FocusRing { tool: Tool.performance; radius: Tokens.radius-block; }
+}

@@ -1,0 +1,80 @@
+// The System info tab: what Rust shows and what the tab sends back.
+import { RailKey } from "data.slint";
+
+export struct SysRow {
+    label: string,
+    value: string,
+    /// The used share of a volume, 0 to 1; negative: no bar.
+    used: float,
+}
+
+/// The rows of one device, or of the section itself.
+export struct SysBlock {
+    /// Empty where there is nothing to tell apart.
+    title: string,
+    rows: [SysRow],
+    /// A sentence of the block's own.
+    note: string,
+    /// The labels without a value on this PC.
+    missing: string,
+}
+
+/// One tile of the overview.
+export struct SysTile {
+    /// The page it opens, which is also its place among the entries.
+    page: int,
+    title: string,
+    line: string,
+    detail: string,
+    /// Instead of the lines while the section loads or after it failed.
+    message: string,
+    warning: bool,
+    label: string,
+    /// The meter under the text, 0 to 1; negative for none.
+    used: float,
+}
+
+/// One entry of the page list.
+export struct SysEntry {
+    id: string,
+    title: string,
+    hidden: bool,
+}
+
+export global SysData {
+    /// The overview, then one per section.
+    in property <[SysEntry]> entries;
+    /// The page shown; 0 is the overview.
+    in property <int> current;
+    in property <string> id;
+    in property <string> heading;
+    /// Under the heading of the overview.
+    in property <string> subheading;
+    /// 0 loading, 1 loaded, 2 failed
+    in property <int> state;
+    in property <[SysBlock]> blocks;
+    in property <[SysTile]> tiles;
+    /// Some disk was not asked because of its driver.
+    in property <bool> vendor-disk;
+    in property <string> vendor-note;
+    in property <bool> device-manager;
+    /// The question before vendor drivers are asked.
+    in property <bool> confirming;
+    /// Bumped to give the list, or the page, the keyboard.
+    in property <int> list-serial;
+    in property <int> page-serial;
+    /// Whether a list that appears takes the keyboard.
+    in property <bool> take-focus;
+
+    callback refresh-clicked();
+    callback copy-all-clicked();
+    callback copy-clicked();
+    callback retry-clicked();
+    callback device-manager-clicked();
+    callback page-chosen(int);
+    callback tile-chosen(int);
+    callback list-key(RailKey);
+    callback turn-on-clicked();
+    callback turn-on-confirmed();
+    callback turn-on-cancelled();
+}

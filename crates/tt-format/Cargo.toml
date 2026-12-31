@@ -1,0 +1,24 @@
+[package]
+name = "tt-format"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+granit-parser.workspace = true
+pretty_yaml.workspace = true
+quick-xml.workspace = true
+roxmltree.workspace = true
+serde.workspace = true
+serde-saphyr.workspace = true
+sqlformat.workspace = true
+taplo.workspace = true
+thiserror.workspace = true
+toml_edit.workspace = true
+toml_parser.workspace = true
+tt-core.workspace = true

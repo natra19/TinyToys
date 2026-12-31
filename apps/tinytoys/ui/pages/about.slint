@@ -1,0 +1,82 @@
+import { AboutSlint, Palette } from "std-widgets.slint";
+import { Tokens, Icons, Tool, Button, Disclosure } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { ConverterState } from "converter.slint";
+import { PageBody, PageTitle } from "../components/page.slint";
+
+component Credit inherits VerticalLayout {
+    in property <string> title;
+    in property <string> text;
+    spacing: Tokens.stroke;
+    Text { text: root.title; color: Tokens.text; font-size: Tokens.font-small; font-weight: Tokens.weight-strong; }
+    Text { text: root.text; color: Tokens.text2; font-size: Tokens.font-small; wrap: word-wrap; }
+}
+
+export component AboutPage inherits PageBody {
+    property <bool> credits;
+    // `AboutSlint` takes its colours from the std-widgets palette, not from our tokens
+    property <bool> dark: Tokens.dark;
+    function follow-theme() { Palette.color-scheme = self.dark ? ColorScheme.dark : ColorScheme.light; }
+    changed dark => { self.follow-theme(); }
+    init => { self.follow-theme(); }
+
+    PageTitle { title: "About"; }
+    HorizontalLayout {
+        padding-top: Tokens.space-4;
+        padding-bottom: Tokens.space-4;
+        spacing: Tokens.space-4;
+        alignment: start;
+        Image { source: Icons.logo; width: 64px; height: 64px; accessible-role: none; }
+        VerticalLayout {
+            alignment: center;
+            spacing: Tokens.stroke;
+            Text { text: "TinyToys"; color: Tokens.text; font-weight: Tokens.weight-strong; }
+            Text {
+                text: "Version " + AppState.version + " · GPL-3.0 License";
+                color: Tokens.text2;
+                font-size: Tokens.font-small;
+                accessible-id: "version";
+            }
+            Text { text: "A light set of utilities for Windows."; color: Tokens.text; }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Button {
+            text: "View source";
+            accessible-id: "source-link";
+            clicked => { AppState.open-source(); }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        padding-top: Tokens.space-5;
+        Disclosure {
+            text: "Licences and credits";
+            open: root.credits;
+            tool: Tool.app;
+            accessible-id: "licences";
+            toggled(value) => { root.credits = value; }
+        }
+    }
+    if root.credits: VerticalLayout {
+        padding-top: Tokens.space-2;
+        spacing: Tokens.space-3;
+        Credit {
+            title: "TinyToys";
+            text: "Copyright (C) 2026 TinyToys contributors. Free software under the GNU General Public License, version 3, with an attribution term (see NOTICE). It comes with no warranty.";
+        }
+        Credit {
+            title: "Icons";
+            text: "Fluent UI System Icons, MIT License, Copyright (c) 2020 Microsoft Corporation.";
+        }
+        Credit { title: "Time zone data"; text: ConverterState.zone-data; }
+        Credit { title: "City names"; text: ConverterState.city-names; }
+    }
+    HorizontalLayout {
+        alignment: start;
+        padding-top: Tokens.space-5;
+        // credit for Slint (used under GPL-3.0)
+        AboutSlint { width: 144px; }
+    }
+}

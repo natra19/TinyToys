@@ -1,0 +1,140 @@
+// The one menu of the popup, and the ghost, line and rim of a drag.
+import { Tokens, Icons } from "@tt-ui/widgets.slint";
+import { Qa, MenuLine, Hue } from "data.slint";
+
+export component Menu inherits Rectangle {
+    // a click beside the menu closes it
+    TouchArea {
+        clicked => { Qa.menu-close(); }
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.up) { Qa.menu-close(); }
+        }
+    }
+    Rectangle {
+        x: Qa.menu.x;
+        y: Qa.menu.y;
+        width: 254px;
+        height: Qa.menu.h;
+        background: Tokens.high-contrast ? Tokens.surface : Tokens.glass-panel.with-alpha(1.0);
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Tokens.glass-line;
+        drop-shadow-blur: Tokens.high-contrast ? 0px : 20px;
+        drop-shadow-color: #00000050;
+        accessible-role: list;
+        accessible-label: "Menu";
+        accessible-id: "qa-menu";
+        TouchArea { }
+        Flickable {
+            y: 8px;
+            height: parent.height - 16px;
+            content-height: Qa.menu-lines.length * 36px;
+            content-y: -max(0px, (Qa.menu.selected + 1) * 36px - self.height);
+            for line[index] in Qa.menu-lines: Rectangle {
+                x: 8px;
+                y: index * 36px;
+                width: 238px;
+                height: 36px;
+                border-radius: 6px;
+                background: index == Qa.menu.selected || (touch.has-hover && line.enabled)
+                    ? Tokens.glass-control-hover : transparent;
+                border-width: index == Qa.menu.selected ? 2px : 0px;
+                border-color: Tokens.glass-accent;
+                opacity: line.enabled ? 1 : 0.45;
+                accessible-role: button;
+                accessible-label: line.label;
+                accessible-id: line.id;
+                accessible-enabled: line.enabled;
+                accessible-checkable: line.swatch;
+                accessible-checked: line.checked;
+                accessible-action-default => { Qa.menu-chosen(index); }
+                if line.swatch: Rectangle {
+                    x: 10px;
+                    y: 8px;
+                    width: 20px;
+                    height: 20px;
+                    border-radius: 5px;
+                    background: line.hue == Hue.neutral ? Tokens.glass-ink2 : Qa.colors(line.hue).mid;
+                }
+                Text {
+                    x: line.swatch ? 40px : 12px;
+                    width: parent.width - self.x - 32px;
+                    height: parent.height;
+                    text: line.label;
+                    color: Tokens.glass-ink;
+                    font-size: 14px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+                if line.checked: Image {
+                    x: parent.width - 28px;
+                    y: 9px;
+                    width: 18px;
+                    height: 18px;
+                    source: Icons.checkmark;
+                    colorize: Tokens.glass-ink;
+                    accessible-role: none;
+                }
+                touch := TouchArea {
+                    enabled: line.enabled;
+                    clicked => { Qa.menu-chosen(index); }
+                }
+            }
+        }
+    }
+}
+
+export component DragLayer inherits Rectangle {
+    if Qa.drag.line: Rectangle {
+        x: Qa.drag.line-x - 2px;
+        y: Qa.drag.line-y;
+        width: 4px;
+        height: Qa.drag.line-h;
+        border-radius: 2px;
+        background: Tokens.glass-accent;
+    }
+    if Qa.drag.rim: Rectangle {
+        x: Qa.drag.rim-x + 3px;
+        y: Qa.drag.rim-y + 3px;
+        width: Qa.drag.rim-w - 6px;
+        height: Qa.drag.rim-h - 6px;
+        border-radius: 11px;
+        border-width: 2px;
+        border-color: Tokens.glass-accent;
+        Rectangle {
+            x: 3px;
+            y: 3px;
+            width: 22px;
+            height: 22px;
+            border-radius: 11px;
+            background: Tokens.glass-accent;
+            Image {
+                width: 14px;
+                height: 14px;
+                source: Icons.add;
+                colorize: Tokens.surface;
+                accessible-role: none;
+            }
+        }
+    }
+    Rectangle {
+        x: Qa.drag.x;
+        y: Qa.drag.y;
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+        background: Tokens.glass-panel;
+        border-width: 1px;
+        border-color: Tokens.glass-line;
+        Image {
+            x: 5px;
+            y: 5px;
+            width: 32px;
+            height: 32px;
+            source: Qa.drag.icon;
+            colorize: Qa.drag.colorize ? Tokens.glass-ink : transparent;
+            accessible-role: none;
+        }
+    }
+}

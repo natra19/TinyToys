@@ -1,0 +1,169 @@
+// The pointed moment on its card: time and totals, the busiest processes beside or under them,
+// and Clear history below the card.
+import { Tokens, Tool, Button, ScrollArea, Icons } from "@tt-ui/widgets.slint";
+import { Signal, Size } from "signal.slint";
+import { StateBadge } from "badges.slint";
+import { Metrics } from "metrics.slint";
+import { HistData, HistPart } from "history-data.slint";
+import { Small, Key } from "history-charts.slint";
+
+component Parts inherits VerticalLayout {
+    in property <[[HistPart]]> lines;
+    for line in root.lines: HorizontalLayout {
+        alignment: start;
+        spacing: Tokens.space-3;
+        for part in line: HorizontalLayout {
+            spacing: Tokens.space-1;
+            Small { text: part.label; color: Signal.ink; }
+            Small { text: part.value; color: Signal.ink; font-weight: Tokens.weight-strong; }
+        }
+    }
+}
+
+component Cells inherits HorizontalLayout {
+    // clear of the scroll bar
+    padding-right: Tokens.space-3;
+    in property <string> name;
+    in property <string> cpu;
+    in property <string> memory;
+    in property <color> ink: Signal.ink;
+    spacing: Tokens.space-2;
+    Small { text: root.name; color: root.ink; horizontal-stretch: 1; min-width: 0; overflow: elide; vertical-alignment: center; }
+    Small { text: root.cpu; color: root.ink; width: 52px; horizontal-alignment: right; vertical-alignment: center; }
+    Small { text: root.memory; color: root.ink; width: 72px; horizontal-alignment: right; vertical-alignment: center; }
+}
+
+component Busiest inherits FocusScope {
+    accessible-role: table;
+    accessible-label: "Busiest then";
+    accessible-id: "hist-table";
+    key-pressed(e) => {
+        if (e.text == Key.UpArrow) { list.content-y = min(0px, list.content-y + 18px); return accept; }
+        if (e.text == Key.DownArrow) {
+            list.content-y = max(min(0px, list.height - list.natural-height), list.content-y - 18px);
+            return accept;
+        }
+        reject
+    }
+    VerticalLayout {
+        Rectangle {
+            height: 24px;
+            Text {
+                x: 0;
+                text: "Busiest then";
+                color: Signal.ink;
+                font-size: Tokens.font-small;
+                font-weight: Tokens.weight-strong;
+                vertical-alignment: center;
+                height: parent.height;
+                accessible-role: none;
+            }
+            if HistData.pinned: StateBadge {
+                x: parent.width - self.width;
+                text: "Pinned";
+                icon: Icons.pin;
+            }
+        }
+        Cells { height: 20px; name: "Name"; cpu: "CPU"; memory: "Memory"; ink: Signal.ink2; }
+        Rectangle {
+            height: Tokens.hairline;
+            background: root.has-focus ? Signal.accent : Signal.rule;
+        }
+        if HistData.busy-loading: Small {
+            text: "Loading...";
+            height: 18px;
+            accessible-role: AccessibleRole.text;
+            accessible-id: "hist-busy-loading";
+        }
+        list := ScrollArea {
+            follow-focus: false;
+            vertical-stretch: 1;
+            for row in HistData.busy: Rectangle {
+                height: 18px;
+                accessible-role: list-item;
+                accessible-label: row.label;
+                Cells { width: parent.width; height: parent.height; name: row.name; cpu: row.cpu; memory: row.memory; }
+            }
+        }
+    }
+}
+
+component Words inherits VerticalLayout {
+    alignment: start;
+    if HistData.moment-title != "": Text {
+        text: HistData.moment-title;
+        color: Signal.ink;
+        font-weight: Tokens.weight-strong;
+        overflow: elide;
+        accessible-id: "hist-time";
+    }
+    if HistData.moment-message != "": Text {
+        text: HistData.moment-message;
+        color: Signal.ink2;
+        wrap: word-wrap;
+        accessible-id: "hist-message";
+    }
+    if !Size.narrow: Parts { lines: HistData.lines; }
+    if Size.narrow: Parts { lines: HistData.narrow-lines; }
+    HorizontalLayout {
+        alignment: start;
+        spacing: Tokens.space-3;
+        if HistData.moment-range != "": Small {
+            text: HistData.moment-range;
+            vertical-alignment: center;
+            accessible-role: AccessibleRole.text;
+            accessible-id: "hist-peak";
+        }
+        if HistData.high-cpu: Key {
+            text: "High CPU";
+            VerticalLayout { alignment: center; Image { width: 10px; height: 10px; source: HistData.triangle; accessible-role: none; } }
+        }
+        if HistData.high-memory: Key {
+            text: "High memory";
+            VerticalLayout { alignment: center; Image { width: 10px; height: 10px; source: HistData.diamond; accessible-role: none; } }
+        }
+    }
+}
+
+export component Moment inherits Rectangle {
+    /// The table under the words, in a column of its own.
+    in property <bool> stacked;
+    property <length> pad: Size.compact ? 6px : Tokens.space-3;
+    property <length> left: Size.narrow ? 230px : 320px;
+    property <bool> listing: HistData.busy.length > 0 || HistData.busy-loading;
+
+    card := Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height - 32px - Tokens.space-2;
+        background: Signal.surface;
+        border-radius: Tokens.radius-block;
+        border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+        border-color: Signal.rule;
+        clip: true;
+        // declared first: Tab goes from the charts to the table, then to Clear
+        if root.listing: Busiest {
+            x: root.stacked ? root.pad : root.left + root.pad;
+            y: root.stacked ? words.preferred-height + 2 * root.pad : root.pad;
+            width: parent.width - self.x - (root.stacked ? root.pad : 0px);
+            height: parent.height - self.y - root.pad;
+        }
+        words := Words {
+            x: root.pad;
+            y: root.pad;
+            width: root.listing && !root.stacked ? root.left - root.pad : parent.width - 2 * root.pad;
+            height: self.preferred-height;
+        }
+    }
+    Button {
+        x: 0;
+        y: parent.height - self.height;
+        width: self.preferred-width;
+        height: Tokens.control-height;
+        text: "Clear history…";
+        tool: Tool.performance;
+        accessible-id: "hist-clear";
+        clicked => { HistData.clear-clicked(); }
+    }
+}

@@ -1,0 +1,97 @@
+// What Rust shows on the Time zones tab, and what the tab asks of it.
+import { DropdownRow } from "@tt-ui/widgets.slint";
+
+export enum ZoneCommand {
+    previous-quarter, next-quarter, previous-hour, next-hour, previous-day, next-day, now,
+    select-previous, select-next, move-up, move-down, set-home, remove,
+}
+
+// 0 working, 1 awake, 2 night
+export struct ZoneGroup {
+    start: int,
+    length: int,
+    state: int,
+    weekend: bool,
+}
+
+export struct ZoneCell {
+    // `Thu` at local midnight, else the hour
+    label: string,
+    // the same with a two-letter weekday
+    narrow: string,
+    midnight: bool,
+    working: bool,
+}
+
+export struct ZoneRow {
+    name: string,
+    home: bool,
+    // 07:00 to 22:00 there: the sun, else the moon
+    daytime: bool,
+    time: string,
+    // `Thu 18 Mar · −7 h`
+    meta: string,
+    tooltip: string,
+    spoken: string,
+    groups: [ZoneGroup],
+    cells: [ZoneCell],
+}
+
+export global ZonesData {
+    in property <[ZoneRow]> rows;
+    in property <int> selected;
+    // hour columns of the home day, and the one of the moment
+    in property <int> columns: 24;
+    in property <int> column;
+    in property <string> home-time;
+    in-out property <string> date;
+    in-out property <string> time;
+    in property <[string]> names;
+    in property <int> zone-in;
+    // empty: no banner
+    in property <string> banner;
+    in property <[string]> choices;
+    in property <string> overlap;
+    in property <string> overlap-lead;
+    in property <string> overlap-times;
+    in property <string> overlap-tail;
+
+    // bumped to move the keyboard, and to scroll the selected row into view
+    in property <int> list-focus;
+    // the same without a focus ring, after pointer use
+    in property <int> list-focus-quiet;
+    in property <int> add-focus;
+    in property <int> reveal;
+
+    in property <bool> dropdown-open;
+    in-out property <length> dropdown-x;
+    in-out property <length> dropdown-y;
+    in-out property <string> query;
+    in property <[DropdownRow]> results;
+    in-out property <int> highlight;
+    in property <string> empty-text;
+    in-out property <bool> help-open;
+    // the dropdown or the popover is over the tab
+    out property <bool> covered: self.dropdown-open || self.help-open;
+
+    callback open-dropdown(string);
+    callback filter(string);
+    callback accept(int);
+    // true: the keyboard goes back to the button
+    callback close-dropdown(bool);
+    callback date-edited();
+    callback time-edited();
+    // Enter
+    callback commit();
+    // a field lost the keyboard
+    callback left();
+    callback zone-requested(int);
+    callback now();
+    callback answer(int);
+    callback command(ZoneCommand);
+    callback row-command(int, ZoneCommand);
+    callback select(int);
+    // the row under the pointer (-1: the axis) and the column
+    callback pick(int, int);
+    callback copy();
+}

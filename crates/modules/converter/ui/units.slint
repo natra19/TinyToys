@@ -1,0 +1,194 @@
+// The Units tab: the category rail, the sentence block and the common units. Rust owns the
+// state in `UnitsData`; the input or the result field, whichever was used last, is the source.
+import { Tokens, Tool, Icons, Block, Button, ButtonKind, IconButton, Select } from "@tt-ui/widgets.slint";
+import { Dim, Chip, FocusRequest } from "parts.slint";
+import { UnitsData } from "units-data.slint";
+import { UnitInput, ResultField } from "units-fields.slint";
+import { CategoryRail } from "units-rail.slint";
+import { UnitTiles } from "units-tiles.slint";
+
+export { UnitsData }
+
+component Small inherits Text {
+    color: Tokens.text2;
+    font-size: Tokens.font-small;
+    wrap: word-wrap;
+}
+
+export component UnitsPanel inherits HorizontalLayout {
+    in property <bool> compact;
+    property <int> requested: FocusRequest.serial;
+    changed requested => { query.focus(); }
+    init => { if (FocusRequest.follow) { query.focus(); } }
+
+    function enter(event: KeyEvent) -> EventResult {
+        if (event.text == Key.Return) {
+            if (UnitsData.can-copy && !event.repeat) { UnitsData.copy(event.modifiers.shift); }
+            return accept;
+        }
+        return reject;
+    }
+
+    CategoryRail {
+        names: UnitsData.categories;
+        current: UnitsData.category;
+        compact: root.compact;
+        accessible-id: "unit-category";
+        requested(index) => { UnitsData.category-requested(index); }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        preferred-width: 0px;
+        padding: Tokens.space-3;
+        padding-top: Tokens.space-3;
+        spacing: Tokens.space-1;
+        Block {
+            tool: Tool.converter;
+            vertical-stretch: 0;
+            HorizontalLayout {
+                padding: Tokens.space-4;
+                spacing: Tokens.space-2;
+                VerticalLayout {
+                    alignment: start;
+                    horizontal-stretch: 1;
+                    preferred-width: 0px;
+                    min-width: 0px;
+                    spacing: Tokens.space-2;
+                    query := UnitInput {
+                        text <=> UnitsData.query;
+                        label: "Value and units";
+                        placeholder: "5 ft 3 in to cm";
+                        accessible-id: "unit-query";
+                        edited(text) => { UnitsData.query-edited(text); }
+                        key(event) => { root.enter(event) }
+                        focused => { UnitsData.input-focused(); }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        Select {
+                            label: "From unit";
+                            tool: Tool.converter;
+                            options: UnitsData.from-units;
+                            current: UnitsData.from-unit;
+                            accessible-id: "unit-from";
+                            selection-requested(index) => { UnitsData.from-unit-requested(index); }
+                        }
+                    }
+                    Small {
+                        text: UnitsData.read-as;
+                        color: UnitsData.read-as-error ? Tokens.danger : Tokens.text2;
+                        font-weight: UnitsData.read-as-error ? Tokens.weight-strong : Tokens.weight-normal;
+                        accessible-id: "unit-readas";
+                        accessible-role: text;
+                        accessible-label: self.text;
+                        accessible-live-region: polite;
+                    }
+                    if UnitsData.note != "": Small {
+                        text: UnitsData.note;
+                        color: Tokens.warning;
+                        font-weight: Tokens.weight-strong;
+                    }
+                    if UnitsData.alternatives.length > 0: HorizontalLayout {
+                        alignment: start;
+                        spacing: Tokens.space-2;
+                        for alternative[index] in UnitsData.alternatives: Chip {
+                            text: alternative;
+                            accessible-id: "unit-alt-" + index;
+                            activated => { UnitsData.use-alternative(index); }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    width: Dim.swap-column;
+                    alignment: start;
+                    padding-top: Tokens.space-1;
+                    spacing: Tokens.space-1;
+                    Small {
+                        text: "equals";
+                        horizontal-alignment: center;
+                        accessible-role: none;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: Icons.arrow-swap;
+                            label: "Swap units";
+                            hint: "Swap units (Ctrl+Shift+S)";
+                            tool: Tool.converter;
+                            on-block: true;
+                            accessible-id: "unit-swap";
+                            clicked => { UnitsData.swap(); }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: start;
+                    horizontal-stretch: Dim.result-stretch;
+                    preferred-width: 0px;
+                    min-width: 0px;
+                    spacing: Tokens.space-2;
+                    result := ResultField {
+                        text <=> UnitsData.to-text;
+                        label: "Result";
+                        accessible-id: "value-to";
+                        edited(text) => { UnitsData.to-edited(text); }
+                        key(event) => { root.enter(event) }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        Select {
+                            label: "To unit";
+                            tool: Tool.converter;
+                            options: UnitsData.units;
+                            current: UnitsData.to-unit;
+                            accessible-id: "unit-to";
+                            selection-requested(index) => { UnitsData.to-unit-requested(index); }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: Tokens.space-2;
+                        Button {
+                            text: "Copy";
+                            icon: Icons.copy;
+                            kind: ButtonKind.primary;
+                            hint: "Enter";
+                            tool: Tool.converter;
+                            enabled: UnitsData.can-copy;
+                            accessible-id: "copy-number";
+                            clicked => { UnitsData.copy(false); }
+                        }
+                        Button {
+                            text: "Copy with unit";
+                            hint: "Shift+Enter";
+                            tool: Tool.converter;
+                            on-block: true;
+                            enabled: UnitsData.can-copy;
+                            accessible-id: "copy-with-unit";
+                            clicked => { UnitsData.copy(true); }
+                        }
+                    }
+                }
+            }
+        }
+        if UnitsData.show-common: Text {
+            text: "Common units";
+            color: Tokens.text2;
+            font-size: Tokens.font-small;
+            height: Dim.out-head + Tokens.space-1;
+            vertical-alignment: bottom;
+            accessible-role: none;
+        }
+        if UnitsData.show-common: UnitTiles {
+            vertical-stretch: 1;
+            min-height: Dim.tile-min;
+            label: "Common units";
+            tiles: UnitsData.common;
+            current <=> UnitsData.common-current;
+            empty-text: "Enter a value to see common units.";
+            copy(index) => { UnitsData.copy-common(index); }
+        }
+        // keeps everything at the top when the tiles are hidden
+        if !UnitsData.show-common: Rectangle { vertical-stretch: 1; }
+    }
+}

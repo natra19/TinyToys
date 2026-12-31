@@ -1,0 +1,44 @@
+// Small pieces used by several parts of the window.
+import { Tokens, Tool } from "@tt-ui/widgets.slint";
+
+export global Ink {
+  public pure function method(method: string) -> color {
+    if (Tokens.high-contrast) { return Tokens.text; }
+    return method == "GET" ? Tokens.copy.text
+        : method == "POST" ? Tokens.color-picker.text
+        : method == "PUT" ? Tokens.awake.text
+        : method == "PATCH" ? Tokens.notes.text
+        : method == "DELETE" ? Tokens.pin.text
+        : method == "QUERY" ? Tokens.converter.text
+        : Tokens.text2;
+  }
+}
+
+// A line of secondary text, read out as it is.
+export component Hint inherits Text {
+    color: Tokens.text2;
+    font-size: Tokens.font-small;
+    overflow: elide;
+}
+
+export component Badge inherits Rectangle {
+    in property <string> text;
+    background: Tokens.warning-fill;
+    border-radius: Tokens.radius-small;
+    border-width: Tokens.hairline;
+    border-color: Tokens.warning;
+    height: 24px;
+    width: caption.preferred-width + 2 * Tokens.space-2;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    caption := Text {
+        width: parent.width;
+        height: parent.height;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.text;
+        color: Tokens.text;
+        font-size: Tokens.font-small;
+        accessible-role: AccessibleRole.none;
+    }
+}

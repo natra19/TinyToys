@@ -1,0 +1,354 @@
+// The Connections tab: toolbar, sortable header and one row per endpoint. Only the rows in
+// view exist.
+import { ListView } from "std-widgets.slint";
+import { Tokens, Tool, Button, Tabs, TextField, Pressable, FocusRing, Icon, Icons } from "@tt-ui/widgets.slint";
+import { TipBox } from "@tt-ui/widgets/base.slint";
+import { ConnData, ConnRow, ConnKey, ConnStatus, OverlayData } from "data.slint";
+import { Metrics } from "metrics.slint";
+import { Signal, Size } from "signal.slint";
+
+/// The widths of the columns at this width of the window.
+struct Columns { protocol: length, local: length, local-port: length, remote: length, remote-port: length, state: length, pid: length, process: length, combined: bool }
+
+component Head inherits Pressable {
+    in property <string> text;
+    in property <int> which;
+    in property <bool> right;
+    property <bool> sorted: ConnData.sort-column == self.which;
+    height: Size.table-head;
+    accessible-role: button;
+    accessible-label: self.text;
+    accessible-description: !self.sorted ? ""
+        : ConnData.sort-descending ? "Sorted, descending" : "Sorted, ascending";
+    accessible-action-default => { ConnData.sort-chosen(self.which); }
+    activated => { ConnData.sort-chosen(self.which); }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        alignment: root.right ? end : start;
+        spacing: Tokens.stroke;
+        Text {
+            text: root.text;
+            color: root.sorted || root.hovered ? Signal.ink : Signal.ink2;
+            font-size: Tokens.font-small;
+            font-weight: root.sorted ? Tokens.weight-strong : Tokens.weight-normal;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        if root.sorted: VerticalLayout {
+            alignment: center;
+            Icon { source: ConnData.sort-descending ? Icons.arrow-down : Icons.arrow-up; size: 12px; tint: Signal.ink; }
+        }
+    }
+    if root.ring: FocusRing { tool: Tool.performance; inset: true; }
+}
+
+component Cell inherits Rectangle {
+    in property <string> text;
+    /// A reason, or what the text stands for.
+    in property <string> tip;
+    in property <bool> right;
+    in property <bool> current;
+    callback clicked();
+    clip: true;
+    label := Text {
+        width: parent.width - 20px;
+        x: 10px;
+        height: parent.height;
+        text: root.text;
+        color: root.current ? Signal.selection-ink : root.text == "—" ? Signal.ink2 : Signal.ink;
+        font-size: Size.cell-font;
+        font-weight: root.current ? Tokens.weight-strong : Tokens.weight-normal;
+        horizontal-alignment: root.right ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    if root.tip != "" || label.preferred-width > label.width: Rectangle {
+        TouchArea { clicked => { root.clicked(); } }
+        Tooltip { TipBox { text: root.tip != "" ? root.tip : root.text; } }
+    }
+}
+
+component Row inherits Rectangle {
+    in property <ConnRow> item;
+    in property <int> index;
+    in property <bool> current;
+    in property <bool> ringed;
+    in property <Columns> columns;
+    callback focus-list();
+    height: Size.row;
+
+    function choose() {
+        root.focus-list();
+        ConnData.row-clicked(root.index);
+    }
+
+    accessible-role: list-item;
+    accessible-id: "conn-row-" + root.index;
+    accessible-label: root.item.label;
+    accessible-description: root.item.description;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.current;
+    accessible-action-default => { root.choose(); }
+
+    background: root.current ? Signal.selection : area.has-hover ? Signal.quiet : transparent;
+    area := TouchArea {
+        clicked => { root.choose(); }
+        double-clicked => { ConnData.row-double-clicked(root.index); }
+        if root.current: Tooltip { TipBox { text: "Show process (Enter)"; } }
+    }
+    HorizontalLayout {
+        Cell { width: root.columns.protocol; text: root.item.protocol; current: root.current; clicked => { root.choose(); } }
+        Cell { width: root.columns.local; text: root.item.local; tip: root.item.local-tip; current: root.current; clicked => { root.choose(); } }
+        Cell { width: root.columns.local-port; text: root.item.local-port; right: true; current: root.current; clicked => { root.choose(); } }
+        Cell { width: root.columns.remote; text: root.columns.combined ? root.item.remote-combined : root.item.remote; tip: root.item.remote-tip; current: root.current; clicked => { root.choose(); } }
+        if !root.columns.combined: Cell { width: root.columns.remote-port; text: root.item.remote-port; tip: root.item.state-tip; right: true; current: root.current; clicked => { root.choose(); } }
+        Cell { width: root.columns.state; text: root.item.state; tip: root.item.state-tip; current: root.current; clicked => { root.choose(); } }
+        if root.columns.pid > 0px: Cell { width: root.columns.pid; text: root.item.pid; right: true; current: root.current; clicked => { root.choose(); } }
+        Cell { width: root.columns.process; text: root.item.process; tip: root.item.process-tip; current: root.current; clicked => { root.choose(); } }
+        Rectangle { horizontal-stretch: 1; min-width: 0; }
+    }
+    if root.current: Rectangle {
+        x: 0;
+        width: 3px;
+        background: Tokens.high-contrast ? Signal.selection-ink : Signal.accent;
+    }
+    // inside the row, so that focus differs from selection
+    if root.ringed: Rectangle {
+        border-width: Tokens.stroke;
+        border-color: Tokens.high-contrast ? Signal.selection-ink : Signal.accent;
+    }
+}
+
+component EndpointList inherits Rectangle {
+    in property <length> window-width;
+    // what the list's scroll bar takes, so that the header stays over its columns
+    property <length> gutter;
+    property <bool> combined: self.window-width < Metrics.narrow;
+    property <bool> narrower: self.window-width < Metrics.narrower;
+    // the columns share the table by these parts; folded ones give theirs up
+    property <float> remote-part: self.combined ? 22 : 16;
+    property <float> remote-port-part: self.combined ? 0 : 12;
+    property <float> pid-part: self.narrower ? 0 : 7;
+    property <float> parts: 10 + 15 + 11 + self.remote-part + self.remote-port-part + 13 + self.pid-part + 16;
+    // a pixel spare: rounding must not call for a scroll bar across
+    property <length> part: max(0px, self.width - self.gutter - 1px) / self.parts;
+    property <Columns> columns: {
+        protocol: 10 * self.part, local: 15 * self.part, local-port: 11 * self.part,
+        remote: self.remote-part * self.part, remote-port: self.remote-port-part * self.part,
+        state: 13 * self.part, pid: self.pid-part * self.part, process: 16 * self.part,
+        combined: self.combined,
+    };
+
+    Rectangle {
+        y: 0;
+        height: Size.table-head;
+        HorizontalLayout {
+            padding-right: root.gutter;
+            Head { width: root.columns.protocol; text: "Protocol"; which: 0; accessible-id: "conn-col-protocol"; }
+            Head { width: root.columns.local; text: "Local address"; which: 1; accessible-id: "conn-col-local"; }
+            Head { width: root.columns.local-port; text: "Local port"; which: 2; right: true; accessible-id: "conn-col-local-port"; }
+            Head { width: root.columns.remote; text: root.combined ? "Remote" : "Remote address"; which: 3; accessible-id: "conn-col-remote"; }
+            if !root.combined: Head { width: root.columns.remote-port; text: "Remote port"; which: 4; right: true; accessible-id: "conn-col-remote-port"; }
+            Head { width: root.columns.state; text: "State"; which: 5; accessible-id: "conn-col-state"; }
+            if root.columns.pid > 0px: Head { width: root.columns.pid; text: "PID"; which: 6; right: true; accessible-id: "conn-col-pid"; }
+            Head { width: root.columns.process; text: "Process"; which: 7; accessible-id: "conn-col-process"; }
+            Rectangle { horizontal-stretch: 1; min-width: 0; }
+        }
+        Rectangle { y: parent.height - self.height; height: Tokens.hairline; background: Signal.rule; }
+    }
+
+    keys := FocusScope {
+        x: 0;
+        y: Size.table-head + Tokens.hairline;
+        width: parent.width;
+        height: parent.height - self.y;
+        accessible-role: list;
+        accessible-id: "conn-list";
+        accessible-label: "Connections";
+
+        property <int> focus-serial: ConnData.focus-serial;
+        changed focus-serial => { if (!OverlayData.dialog-open) { self.focus(); } }
+        property <int> page: max(1, floor(self.height / Size.row) - 1);
+        changed page => { ConnData.page-rows = self.page; }
+        init => {
+            ConnData.page-rows = self.page;
+            if (ConnData.take-focus) { self.focus(); }
+        }
+
+        property <int> reveal: ConnData.reveal-serial;
+        changed reveal => {
+            if (ConnData.reveal-row >= 0) {
+                if (ConnData.reveal-row * Size.row < -view.content-y) {
+                    view.content-y = -ConnData.reveal-row * Size.row;
+                } else if ((ConnData.reveal-row + 1) * Size.row > -view.content-y + view.visible-height) {
+                    view.content-y = view.visible-height - (ConnData.reveal-row + 1) * Size.row;
+                }
+            }
+        }
+
+        key-pressed(e) => {
+            if (e.modifiers.control) {
+                if (e.text == "c" || e.text == "C") { ConnData.key(ConnKey.copy); return accept; }
+                return reject;
+            }
+            if (e.modifiers.alt) { return reject; }
+            if (e.text == Key.UpArrow) { ConnData.key(ConnKey.up); return accept; }
+            if (e.text == Key.DownArrow) { ConnData.key(ConnKey.down); return accept; }
+            if (e.text == Key.PageUp) { ConnData.key(ConnKey.page-up); return accept; }
+            if (e.text == Key.PageDown) { ConnData.key(ConnKey.page-down); return accept; }
+            if (e.text == Key.Home) { ConnData.key(ConnKey.home); return accept; }
+            if (e.text == Key.End) { ConnData.key(ConnKey.end); return accept; }
+            if (e.text == Key.Return) { if (!e.repeat) { ConnData.key(ConnKey.enter); } return accept; }
+            reject
+        }
+
+        TouchArea {
+            changed has-hover => { ConnData.pointer-over(self.has-hover); }
+            view := ListView {
+                property <length> bar: self.width - self.visible-width;
+                changed bar => { root.gutter = self.bar; }
+                init => { root.gutter = self.bar; }
+                for r[i] in ConnData.rows: Row {
+                    item: r;
+                    index: i;
+                    current: i == ConnData.selected;
+                    ringed: i == ConnData.selected && keys.has-focus;
+                    columns: root.columns;
+                    focus-list => { keys.focus(); }
+                }
+            }
+        }
+        if ConnData.status == ConnStatus.loading || ConnData.status == ConnStatus.empty || ConnData.status == ConnStatus.no-match: Text {
+            y: Size.table-head + Tokens.space-5;
+            height: Size.row;
+            width: parent.width;
+            text: ConnData.status == ConnStatus.loading ? "Loading..."
+                : ConnData.status == ConnStatus.empty ? "No open ports or connections." : "No endpoint matches.";
+            color: Signal.ink2;
+            horizontal-alignment: center;
+            accessible-id: "conn-message";
+        }
+    }
+}
+
+export component ConnectionsPage inherits Rectangle {
+    in property <length> window-width;
+    property <bool> narrower: self.window-width < Metrics.narrower;
+
+    VerticalLayout {
+        padding-left: Size.list-side;
+        padding-right: Size.list-side;
+        padding-top: Size.list-top;
+        padding-bottom: Size.list-side;
+        spacing: Size.list-gap;
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            search := TextField {
+                width: root.narrower ? Metrics.conn-search-narrow : Metrics.conn-search;
+                label: "Filter connections";
+                placeholder: "Filter by port, PID or process";
+                tool: Tool.performance;
+                accessible-id: "conn-search";
+                text <=> ConnData.filter;
+                edited(value) => { ConnData.filter-edited(value); }
+                key(e) => {
+                    if (e.text == Key.DownArrow) { ConnData.key(ConnKey.down); return accept; }
+                    reject
+                }
+                property <int> serial: ConnData.search-serial;
+                changed serial => { self.focus(); self.select-all(); }
+            }
+            Tabs {
+                label: "Show";
+                tool: Tool.performance;
+                accessible-id: "conn-filter";
+                items: [
+                    { text: "All", id: "conn-filter-all" },
+                    { text: "Listening", id: "conn-filter-listening" },
+                ];
+                current: ConnData.listening ? 1 : 0;
+                selection-requested(i) => { ConnData.listening-chosen(i == 1); }
+            }
+            Rectangle { horizontal-stretch: 1; min-width: 0; }
+            if ConnData.count != "": HorizontalLayout {
+                spacing: Tokens.space-1;
+                accessible-role: text;
+                accessible-id: "conn-count";
+                accessible-label: ConnData.count + " " + ConnData.count-word;
+                Text {
+                    text: ConnData.count;
+                    color: Signal.ink;
+                    font-weight: Tokens.weight-strong;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+                Text {
+                    text: ConnData.count-word;
+                    color: Signal.ink2;
+                    font-size: Tokens.font-small;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+        if ConnData.partly && ConnData.status != ConnStatus.failed: HorizontalLayout {
+            Rectangle {
+                height: 32px;
+                border-radius: Tokens.radius-control;
+                background: Signal.warning-ground;
+                accessible-role: text;
+                accessible-id: "conn-partly";
+                accessible-label: "Couldn't read some connections.";
+                HorizontalLayout {
+                    padding-left: Tokens.space-3;
+                    spacing: Tokens.space-2;
+                    VerticalLayout { alignment: center; Icon { source: Icons.warning; size: Tokens.icon-small; tint: Signal.warning; } }
+                    Text {
+                        text: "Couldn't read some connections.";
+                        color: Signal.ink;
+                        font-size: Tokens.font-small;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+            }
+        }
+        if ConnData.status != ConnStatus.failed: Rectangle {
+            vertical-stretch: 1;
+            background: Signal.surface;
+            border-radius: Tokens.radius-block;
+            border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+            border-color: Signal.rule;
+            EndpointList {
+                x: 0;
+                width: parent.width;
+                height: parent.height - Tokens.space-1;
+                window-width: root.window-width;
+            }
+        }
+        if ConnData.status == ConnStatus.failed: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: Tokens.space-2;
+            HorizontalLayout { alignment: center; Icon { source: Icons.warning; } }
+            Text {
+                text: "Couldn't read the connections.";
+                color: Signal.ink;
+                horizontal-alignment: center;
+                accessible-id: "conn-failed";
+            }
+            HorizontalLayout {
+                alignment: center;
+                Button {
+                    text: "Retry";
+                    tool: Tool.performance;
+                    accessible-id: "conn-retry";
+                    clicked => { ConnData.retry(); }
+                }
+            }
+        }
+    }
+}

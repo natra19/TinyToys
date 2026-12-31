@@ -1,0 +1,35 @@
+import { Tokens, ScrollArea } from "@tt-ui/widgets.slint";
+
+/// Scrolling body of a page, with the page padding and overflow edge cues.
+export component PageBody inherits ScrollArea {
+    in property <length> bottom-padding: Tokens.space-5;
+    edge-lines: true;
+
+    VerticalLayout {
+        padding-left: Tokens.space-4;
+        padding-right: Tokens.space-4;
+        padding-top: Tokens.space-3;
+        padding-bottom: root.bottom-padding;
+        alignment: start;
+        @children
+    }
+}
+
+export component PageTitle inherits VerticalLayout {
+    in property <string> title;
+    in property <string> description;
+
+    spacing: Tokens.space-1;
+    Text {
+        text: root.title;
+        color: Tokens.text;
+        font-size: Tokens.font-title;
+        font-weight: Tokens.weight-strong;
+    }
+    if root.description != "": Text {
+        text: root.description;
+        color: Tokens.text2;
+        font-size: Tokens.font-small;
+        wrap: word-wrap;
+    }
+}

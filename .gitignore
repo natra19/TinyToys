@@ -1,0 +1,25 @@
+# Rust build output
+/target/
+**/*.rs.bk
+*.pdb
+
+# Logs
+*.log
+
+# Local tooling output
+.playwright-mcp/
+
+# Editors
+.vscode/
+.idea/
+.vs/
+*.swp
+*~
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Local environment
+.env
+.env.*

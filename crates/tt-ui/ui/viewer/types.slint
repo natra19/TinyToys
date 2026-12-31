@@ -1,0 +1,100 @@
+// What `src/viewer` draws and what it is told. Lengths are worked out in Rust from the cell width.
+
+export struct ViewRun {
+    text: string,
+    col: int,
+    cols: int,
+    // wide glyphs to space out over `cols`; 0 for none
+    glyphs: int,
+    // syntax class: plain, key, string, number, literal, comment, punctuation
+    ink: int,
+    // none, removed word, added word, selected
+    back: int,
+}
+
+export struct ViewCell {
+    number: string,
+    number2: string,
+    sign: string,
+    // plain, removed, added, filler
+    back: int,
+    runs: [ViewRun],
+    // column of the caret, -1 for none
+    caret: int,
+}
+
+export struct ViewRow {
+    // text, gap, node, note
+    kind: int,
+    left: ViewCell,
+    right: ViewCell,
+    // gap and note
+    text: string,
+    // the accessible name; empty on rows that only continue a line
+    label: string,
+    selected: bool,
+    // tree
+    depth: int,
+    // -1 leaf, 0 closed, 1 open
+    open: int,
+    name: string,
+    value: string,
+    duplicate: bool,
+    hit: bool,
+    // the value's syntax class, as `ViewRun.ink`
+    value-ink: int,
+    // side by side, the 48 px gutter: each half of a connecting shape.
+    // 0 nothing, 1 removed, 2 added, 3 a line of a pure removal, 4 a line of a pure addition
+    link-left: int,
+    link-right: int,
+    // the diff row that holds the caret
+    current: bool,
+}
+
+// One mark of the change map.
+export struct MapMark {
+    y: length,
+    h: length,
+    current: bool,
+}
+
+export struct ViewerView {
+    rows: [ViewRow],
+    // plain, side by side, unified, tree
+    layout: int,
+    // one line number column
+    gutter: length,
+    // where the text of a cell starts
+    text-x: length,
+    // the width of one side
+    half: length,
+    // where the list is to be, applied when `scroll-serial` changes
+    scroll: length,
+    scroll-serial: int,
+    // changes with the content, so that the size is reported again
+    content-serial: int,
+    name: string,
+    go-to-line: bool,
+    dimmed: bool,
+    // where the changes of a diff are, for the change map
+    marks: [MapMark],
+    // the frame around the change that was jumped to, in content coordinates
+    flash-y: length,
+    flash-h: length,
+    // raised by every jump
+    flash-serial: int,
+}
+
+export enum ViewerEventKind { geometry, key, press, drag, scrolled, go-to, go-to-cancel }
+
+export struct ViewerEvent {
+    kind: ViewerEventKind,
+    // press, drag: the point; scrolled: the offset in y; geometry: the size
+    x: length,
+    y: length,
+    // geometry: the width of one character
+    cell: length,
+    text: string,
+    shift: bool,
+    ctrl: bool,
+}

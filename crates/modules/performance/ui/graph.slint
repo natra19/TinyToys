@@ -1,0 +1,196 @@
+// One graph (the picture is drawn by Rust at physical pixels) and one figure.
+import { Tokens, Tool, FocusRing } from "@tt-ui/widgets.slint";
+import { PerfData, GraphData, Tile } from "data.slint";
+import { Signal, Size } from "signal.slint";
+
+component Label inherits Text {
+    color: Signal.ink2;
+    font-size: Tokens.font-small;
+    accessible-role: none;
+}
+
+/// `60 s` at the left, `now` at the right.
+export component TimeAxis inherits Rectangle {
+    height: 16px;
+    Label { x: 0; text: "60 s"; }
+    Label { x: parent.width - self.width; text: "now"; }
+}
+
+export component Graph inherits Rectangle {
+    in property <GraphData> data;
+    in property <int> slot;
+    /// The resource's colour.
+    in property <color> mark;
+    /// The least height of the plot.
+    in property <length> plot: 40px;
+    /// Whether a point can be read with the pointer and the arrow keys.
+    in property <bool> readable: true;
+    in property <bool> axis: true;
+    /// A core's class as `P`, and on a line of its own where one line does not fit.
+    in property <bool> short-class;
+    in property <bool> stacked;
+    property <string> class-shown: self.short-class ? self.data.class-short : self.data.class-name;
+    property <string> spoken: self.data.class-name == "" ? self.data.title
+        : self.data.title + " · " + self.data.class-name;
+    property <length> reserve: self.data.reserve * 1px;
+
+    VerticalLayout {
+        Rectangle {
+            height: 16px;
+            HorizontalLayout {
+                x: 0;
+                width: parent.width - top.width - Tokens.space-2;
+                alignment: start;
+                Label {
+                    text: root.data.title + (root.class-shown != "" && !root.stacked ? " · " : "");
+                    overflow: elide;
+                    min-width: 0;
+                }
+                if root.class-shown != "" && !root.stacked: Label {
+                    text: root.class-shown;
+                    font-weight: Tokens.weight-strong;
+                }
+            }
+            top := Label {
+                x: parent.width - self.width;
+                text: root.data.top;
+            }
+        }
+        if root.class-shown != "" && root.stacked: Label {
+            height: 16px;
+            text: root.class-shown;
+            font-weight: Tokens.weight-strong;
+        }
+        keys := FocusScope {
+            vertical-stretch: 1;
+            min-height: root.plot;
+            enabled: root.readable;
+            accessible-role: slider;
+            accessible-id: root.data.id;
+            accessible-label: root.spoken;
+            accessible-value: root.data.value;
+            key-pressed(e) => {
+                if (e.text == Key.LeftArrow) { PerfData.graph-step(root.slot, -1); return accept; }
+                if (e.text == Key.RightArrow) { PerfData.graph-step(root.slot, 1); return accept; }
+                reject
+            }
+            focus-changed-event => { if (!self.has-focus) { PerfData.graph-left(root.slot); } }
+            box := Rectangle {
+                property <length> span: self.width - root.reserve;
+                property <int> pw: round(self.width / 1phx);
+                property <int> ph: round(self.height / 1phx);
+                changed pw => { PerfData.graph-sized(root.slot, self.pw, self.ph); }
+                changed ph => { PerfData.graph-sized(root.slot, self.pw, self.ph); }
+                init => { PerfData.graph-sized(root.slot, self.pw, self.ph); }
+                Rectangle {
+                    clip: true;
+                    Image {
+                        x: 0;
+                        y: 0;
+                        width: self.source.width * 1phx;
+                        height: self.source.height * 1phx;
+                        source: root.data.picture;
+                        accessible-role: none;
+                    }
+                }
+                if root.data.half != "": Label {
+                    x: parent.width - self.width;
+                    y: (parent.height - self.height) / 2;
+                    text: root.data.half;
+                }
+                // a frame stands for a line that is not there; high contrast has no area
+                if root.data.state != "" || Tokens.high-contrast: Rectangle {
+                    border-width: Tokens.hairline;
+                    border-color: Signal.edge;
+                }
+                TouchArea {
+                    enabled: root.readable;
+                    moved => { PerfData.graph-hover(root.slot, self.mouse-x / box.span); }
+                    changed has-hover => {
+                        if (self.has-hover) { PerfData.graph-hover(root.slot, self.mouse-x / box.span); }
+                        else { PerfData.graph-left(root.slot); }
+                    }
+                    pointer-event(e) => { if (e.kind == PointerEventKind.down && root.readable) { keys.focus(); } }
+                }
+                if root.data.state != "": Label {
+                    width: parent.width - 2 * Tokens.space-2;
+                    x: Tokens.space-2;
+                    height: parent.height;
+                    text: root.data.state;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+                if root.data.readout != "": Rectangle {
+                    x: root.data.marker-x * box.span - self.width / 2;
+                    width: Tokens.hairline;
+                    background: Signal.edge;
+                }
+                if root.data.readout != "": Rectangle {
+                    x: root.data.marker-x * box.span - self.width / 2;
+                    y: root.data.marker-y * parent.height - self.height / 2;
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 6px;
+                    border-width: Tokens.stroke;
+                    border-color: Signal.surface;
+                    background: root.mark;
+                }
+                if root.data.readout != "": Rectangle {
+                    x: clamp(root.data.marker-x * box.span - self.width / 2, 0px, parent.width - self.width);
+                    y: Tokens.space-1;
+                    width: said.preferred-width + 2 * Tokens.space-2;
+                    height: said.preferred-height + Tokens.space-1;
+                    background: Signal.surface;
+                    border-width: Tokens.hairline;
+                    border-color: Signal.edge;
+                    border-radius: Tokens.radius-small;
+                    said := Text {
+                        text: root.data.readout;
+                        color: Signal.ink;
+                        font-size: Tokens.font-small;
+                        accessible-id: root.data.id + "-readout";
+                    }
+                }
+                if keys.has-focus: FocusRing { tool: Tool.performance; inset: true; }
+            }
+        }
+        if root.axis: TimeAxis { }
+        if root.data.note != "": Label {
+            text: root.data.note;
+            wrap: word-wrap;
+        }
+    }
+}
+
+/// A label and its value, without a box. In a grid Rust places it.
+export component Figure inherits Rectangle {
+    in property <Tile> data;
+    in property <bool> large;
+    min-height: lines.min-height;
+    preferred-height: lines.preferred-height;
+    accessible-role: text;
+    accessible-id: root.data.id;
+    accessible-label: root.data.name + ": " + root.data.value + (root.data.note == "" ? "" : ". " + root.data.note);
+    lines := VerticalLayout {
+        alignment: start;
+        Label {
+            text: root.data.name;
+            font-size: root.large ? Tokens.font-body : Tokens.font-small;
+            overflow: elide;
+        }
+        Text {
+            text: root.data.value;
+            color: Signal.ink;
+            font-size: root.large ? 24px : Size.compact ? 13px : 15px;
+            font-weight: Tokens.weight-strong;
+            overflow: elide;
+            accessible-role: none;
+        }
+        if root.data.note != "" && root.data.note != PerfData.thermal-note: Label {
+            text: root.data.note;
+            wrap: word-wrap;
+            overflow: elide;
+        }
+    }
+}

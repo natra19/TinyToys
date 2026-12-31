@@ -1,0 +1,79 @@
+// The History group of the Performance page. Its dialog is in `performance.slint`, outside the
+// scrolling page.
+import { Tool, SettingGroup, RowList, SettingRow, Switch, Tabs, Button, InlineMessage, Severity } from "@tt-ui/widgets.slint";
+import { PerformanceState } from "performance-state.slint";
+
+component ClearButton inherits Button {
+    // moves when the dialog closes, so that the keyboard comes back
+    in property <int> back;
+    tool: Tool.performance;
+    changed back => { self.focus(); }
+}
+
+export component HistoryGroup inherits SettingGroup {
+    in property <bool> on;
+    in property <int> back;
+    callback ask-clear();
+
+    title: "History";
+    // Clear works with the tool switched off too
+    // the size is read each time the page is opened
+    init => { PerformanceState.history-opened(); }
+
+    RowList {
+        SettingRow {
+            title: "Record history";
+            description: "TinyToys checks CPU, memory, disk, network, GPU and the busiest processes every 10 seconds, also while this window is closed. This uses a little CPU and battery. The record stays on this PC and takes about 1 MB a day.";
+            enabled: root.on;
+            Switch {
+                label: "Record history";
+                tool: Tool.performance;
+                enabled: root.on;
+                checked: PerformanceState.record-history;
+                accessible-id: "set-record-history";
+                toggled(value) => { PerformanceState.set-record-history(value); }
+            }
+        }
+        SettingRow {
+            title: "Keep for";
+            enabled: root.on;
+            VerticalLayout {
+                alignment: center;
+                Tabs {
+                    label: "Keep for";
+                    tool: Tool.performance;
+                    enabled: root.on;
+                    accessible-id: "set-history-days";
+                    items: [
+                        { text: "1 day", id: "set-history-days-1" },
+                        { text: "7 days", id: "set-history-days-7" },
+                        { text: "30 days", id: "set-history-days-30" },
+                    ];
+                    current: PerformanceState.history-days;
+                    selection-requested(index) => { PerformanceState.choose-history-days(index); }
+                }
+            }
+        }
+        SettingRow {
+            title: PerformanceState.history-size;
+            title-id: "set-history-size";
+            VerticalLayout {
+                alignment: center;
+                ClearButton {
+                    text: "Clear history…";
+                    back: root.back;
+                    accessible-id: "set-history-clear";
+                    clicked => { root.ask-clear(); }
+                }
+            }
+        }
+    }
+    if PerformanceState.history-failed: InlineMessage {
+        text: "Couldn't save the history. Check the free space on your disk.";
+        severity: Severity.warning;
+    }
+    if PerformanceState.history-message != "": InlineMessage {
+        text: PerformanceState.history-message;
+        severity: Severity.info;
+    }
+}

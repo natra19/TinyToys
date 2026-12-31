@@ -1,0 +1,151 @@
+import { Tokens, Tool } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Pressable, FocusRing, Icon } from "base.slint";
+import { ScrollArea } from "scroll.slint";
+
+/// Closed: arrows change the choice, Space or Enter opens. Open: arrows, Enter, Escape.
+/// The owner of `current` applies `selection-requested`. A long list scrolls
+/// (wheel, arrows, Page Up/Down, Home, End) and stays inside the window.
+export component Select inherits Pressable {
+    in property <[string]> options;
+    in property <int> current;
+    in property <string> label;
+    in property <Tool> tool;
+    callback selection-requested(int);
+
+    property <int> highlight;
+
+    function step(from: int, delta: int) -> int {
+        return clamp(from + delta, 0, max(0, self.options.length - 1));
+    }
+    function open() {
+        self.highlight = max(0, self.current);
+        popup.show();
+    }
+    function choose(index: int) {
+        popup.close();
+        self.focus();
+        self.selection-requested(index);
+    }
+
+    height: Tokens.control-height;
+    min-width: Tokens.number-width;
+    preferred-width: Tokens.field-width;
+
+    accessible-role: combobox;
+    accessible-label: self.label;
+    accessible-value: self.current >= 0 && self.current < self.options.length ? self.options[self.current] : "";
+    accessible-enabled: self.enabled;
+    accessible-expandable: true;
+    accessible-action-default => { if (self.enabled) { self.open(); } }
+    accessible-action-expand => { if (self.enabled) { self.open(); } }
+    activated => { self.open(); }
+
+    capture-key-pressed(event) => {
+        if (event.text == Key.DownArrow) { self.selection-requested(self.step(self.current, 1)); return accept; }
+        if (event.text == Key.UpArrow) { self.selection-requested(self.step(self.current, -1)); return accept; }
+        reject
+    }
+
+    Rectangle {
+        border-radius: Tokens.radius-control;
+        border-width: Tokens.hairline;
+        border-color: root.enabled ? Tokens.control-border : Tokens.disabled;
+        background: root.hovered ? Tokens.hover : Tokens.raised;
+        HorizontalLayout {
+            padding-left: Tokens.space-2;
+            padding-right: Tokens.space-2;
+            spacing: Tokens.space-2;
+            Text {
+                text: root.accessible-value;
+                color: root.enabled ? Tokens.text : Tokens.disabled;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+                accessible-role: none;
+            }
+            VerticalLayout {
+                alignment: center;
+                Icon { source: Icons.chevron-down; size: Tokens.icon-small; tint: root.enabled ? Tokens.text2 : Tokens.disabled; }
+            }
+        }
+    }
+    if root.ring: FocusRing { tool: root.tool; }
+
+    popup := PopupWindow {
+        y: root.height + Tokens.space-1;
+        width: root.width;
+        height: min(root.options.length * Tokens.control-height + 2 * Tokens.space-1, Tokens.list-max-height);
+        close-policy: close-on-click-outside;
+        forward-focus: keys;
+
+        Rectangle {
+            background: Tokens.raised;
+            border-color: Tokens.control-border;
+            border-width: Tokens.hairline;
+            border-radius: Tokens.radius-item;
+        }
+        keys := FocusScope {
+            // scrolls just far enough to show a row
+            function show-row(index: int) {
+                scroller.content-y = clamp(scroller.content-y,
+                    -(Tokens.space-1 + index * Tokens.control-height - Tokens.space-1),
+                    self.height - Tokens.space-1 - (Tokens.space-1 + (index + 1) * Tokens.control-height));
+            }
+            function move-to(index: int) {
+                root.highlight = root.step(index, 0);
+                self.show-row(root.highlight);
+            }
+            init => { self.show-row(root.highlight); }
+            key-pressed(event) => {
+                if (event.text == Key.DownArrow) { self.move-to(root.highlight + 1); return accept; }
+                if (event.text == Key.UpArrow) { self.move-to(root.highlight - 1); return accept; }
+                if (event.text == Key.PageDown) { self.move-to(root.highlight + 8); return accept; }
+                if (event.text == Key.PageUp) { self.move-to(root.highlight - 8); return accept; }
+                if (event.text == Key.Home) { self.move-to(0); return accept; }
+                if (event.text == Key.End) { self.move-to(root.options.length - 1); return accept; }
+                if (event.text == Key.Return || event.text == " ") { root.choose(root.highlight); return accept; }
+                if (event.text == Key.Escape || event.text == Key.Tab) {
+                    popup.close();
+                    root.focus();
+                    return accept;
+                }
+                reject
+            }
+            scroller := ScrollArea {
+                VerticalLayout {
+                    padding: Tokens.space-1;
+                    accessible-role: list;
+                    accessible-label: root.label;
+                    for option[index] in root.options: Rectangle {
+                        height: Tokens.control-height;
+                        border-radius: Tokens.radius-control;
+                        background: index == root.highlight ? Tokens.tool(root.tool).tint : transparent;
+                        accessible-role: list-item;
+                        accessible-label: option;
+                        accessible-item-selectable: true;
+                        accessible-item-selected: index == root.current;
+                        accessible-item-index: index;
+                        accessible-action-default => { root.choose(index); }
+                        TouchArea {
+                            changed has-hover => { if (self.has-hover) { root.highlight = index; } }
+                            clicked => { root.choose(index); }
+                        }
+                        HorizontalLayout {
+                            padding-left: Tokens.space-2;
+                            padding-right: Tokens.space-2;
+                            Text {
+                                text: option;
+                                color: Tokens.text;
+                                font-weight: index == root.current ? Tokens.weight-strong : Tokens.weight-normal;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                accessible-role: none;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,58 @@
+import { ViewerHue } from "hue.slint";
+import { Tokens, Tool } from "@tt-ui/widgets.slint";
+
+export component GoToLine inherits Rectangle {
+    callback accepted(string);
+    callback cancelled();
+    callback keyboard(bool);
+    width: 216px;
+    height: Tokens.control-height + 2 * Tokens.space-1;
+    background: Tokens.raised;
+    border-radius: Tokens.radius-control;
+    border-width: Tokens.hairline;
+    border-color: Tokens.control-border;
+
+    HorizontalLayout {
+        padding: Tokens.space-1;
+        padding-left: Tokens.space-2;
+        spacing: Tokens.space-2;
+        Text {
+            text: "Go to line";
+            color: Tokens.text;
+            font-size: Tokens.font-body;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            border-radius: Tokens.radius-small;
+            border-width: input.has-focus ? Tokens.stroke : Tokens.hairline;
+            border-color: input.has-focus ? Tokens.tool(ViewerHue.tool).mid : Tokens.control-border;
+            input := TextInput {
+                x: Tokens.space-2;
+                width: parent.width - 2 * Tokens.space-2;
+                height: parent.height;
+                vertical-alignment: center;
+                single-line: true;
+                input-type: InputType.number;
+                color: Tokens.text;
+                font-size: Tokens.font-body;
+                accessible-role: text-input;
+                accessible-label: "Go to line";
+                accessible-id: "cf-go-to-line";
+                init => { self.focus(); root.keyboard(true); }
+                changed has-focus => { root.keyboard(self.has-focus); }
+                accepted => { root.accepted(self.text); }
+                key-pressed(e) => {
+                    if (e.text == Key.Escape) {
+                        root.cancelled();
+                        return accept;
+                    }
+                    // Slint's paste would show clipboard content without the privacy check
+                    if (e.modifiers.control && !e.modifiers.shift && (e.text == "v" || e.text == "V")) {
+                        return accept;
+                    }
+                    reject
+                }
+            }
+        }
+    }
+}

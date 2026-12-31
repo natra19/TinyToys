@@ -1,0 +1,104 @@
+import { Tokens, Tool } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Pressable, FocusRing, Icon, SelectionBar } from "base.slint";
+import { IconButton } from "button.slint";
+
+/// Row of a list: optional digit key and icon, title with optional subtitle, trailing text,
+/// then the children (row actions). Set `focus-on-tab-navigation: false` in a listbox that keeps
+/// focus elsewhere and moves `selected` itself.
+export component ListRow inherits Pressable {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> icon;
+    in property <string> digit;
+    in property <string> trailing;
+    in property <bool> selected;
+    in property <bool> tall: self.subtitle != "";
+    /// Shows a right chevron on the selected row, such as "more formats".
+    in property <bool> chevron;
+    in property <string> chevron-label;
+    in property <Tool> tool;
+    callback clicked();
+    callback chevron-clicked();
+
+    height: self.tall ? Tokens.list-row-tall : Tokens.list-row-height;
+
+    accessible-role: list-item;
+    accessible-label: self.subtitle == "" ? self.title : self.title + ", " + self.subtitle;
+    accessible-description: self.trailing;
+    accessible-enabled: self.enabled;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.selected;
+    accessible-action-default => { if (self.enabled) { self.clicked(); } }
+    activated => { self.clicked(); }
+
+    Rectangle {
+        border-radius: Tokens.radius-item;
+        background: root.selected ? Tokens.tool(root.tool).tint : root.hovered ? Tokens.hover : transparent;
+    }
+    if root.selected: SelectionBar { tool: root.tool; usable: root.enabled; }
+    HorizontalLayout {
+        padding-left: Tokens.space-2;
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-2 + Tokens.stroke;
+        if root.digit != "": VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: Tokens.digit-size;
+                height: Tokens.digit-size;
+                border-radius: Tokens.radius-small;
+                border-width: Tokens.hairline;
+                border-color: root.selected ? Tokens.tool(root.tool).mid : Tokens.control-border;
+                background: Tokens.raised;
+                Text {
+                    text: root.digit;
+                    color: Tokens.text;
+                    font-family: Tokens.mono-font;
+                    font-size: Tokens.font-key;
+                    font-weight: Tokens.weight-strong;
+                }
+            }
+        }
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; tint: !root.enabled ? Tokens.disabled : root.selected ? Tokens.tool(root.tool).text : Tokens.text2; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: root.title;
+                color: root.enabled ? Tokens.text : Tokens.disabled;
+                font-weight: root.selected ? Tokens.weight-strong : Tokens.weight-normal;
+                overflow: elide;
+                accessible-role: none;
+            }
+            if root.subtitle != "": Text {
+                text: root.subtitle;
+                color: !root.enabled ? Tokens.disabled : root.selected ? Tokens.text : Tokens.text2;
+                font-size: Tokens.font-small;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+        if root.trailing != "": Text {
+            text: root.trailing;
+            color: !root.enabled ? Tokens.disabled : root.selected ? Tokens.text : Tokens.text2;
+            font-size: Tokens.font-small;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        @children
+        if root.chevron && root.selected: VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.chevron-right;
+                label: root.chevron-label;
+                tool: root.tool;
+                focus-on-tab-navigation: root.focus-on-tab-navigation;
+                clicked => { root.chevron-clicked(); }
+            }
+        }
+    }
+    if root.ring: FocusRing { tool: root.tool; radius: Tokens.radius-item; inset: true; }
+}

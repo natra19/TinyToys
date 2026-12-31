@@ -1,0 +1,43 @@
+// What Rust shows on the Time tab, and what the tab asks of it.
+import { ResultRow } from "parts.slint";
+
+export global TimeData {
+    // 0 timestamp and date, 1 duration, 2 difference, 3 add or subtract
+    in property <int> mode;
+    in-out property <string> instant;
+    in-out property <string> duration;
+    in-out property <string> diff-from;
+    in-out property <string> diff-to;
+    in-out property <string> add-start;
+    in-out property <string> add-amount;
+    in property <int> sign;
+    in property <int> number-unit;
+    in property <bool> show-units;
+    /// How the input was read, a note, or why it could not be read.
+    in property <string> line;
+    /// The line under the answer: `line`, with the local zone where it applies.
+    in property <string> shown-line;
+    in property <bool> line-error;
+    /// The answer: a date and a time of day with how far it is, or a length of time.
+    in property <string> day;
+    in property <string> clock;
+    in property <string> relative;
+    in property <string> words;
+    /// Empty: no question.
+    in property <string> question;
+    in property <[string]> answers;
+    in property <[ResultRow]> rows;
+    /// Rows before this index are for people, the rest for machines; 0: one list.
+    in property <int> split;
+    in property <string> empty-text;
+    in-out property <int> current;
+
+    // true: the keyboard is on the mode control and stays there
+    callback mode-requested(int, bool);
+    callback edited();
+    callback set-now();
+    callback unit-requested(int);
+    callback sign-requested(int);
+    callback answer(int);
+    callback copy(int);
+}

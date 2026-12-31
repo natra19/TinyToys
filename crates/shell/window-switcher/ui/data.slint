@@ -1,0 +1,89 @@
+// What the window shows. Rust owns every value; the window only sends intent back.
+
+export struct GroupView {
+    id: string,
+    name: string,
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+}
+
+export struct ItemView {
+    id: string,
+    title: string,
+    // for the tooltip
+    full-title: string,
+    // the accessible name
+    name: string,
+    digit: string,
+    minimized: bool,
+    warning: bool,
+    selected: bool,
+    shown: bool,
+    // a group starts here: a hairline above
+    rule: bool,
+    icon: image,
+    shadow: image,
+    has-icon: bool,
+    x: length,
+    y: length,
+    width: length,
+}
+
+export global SwitcherData {
+    in property <float> scale: 1.0;
+    in property <length> row-icon-size: 22px;
+    in property <length> row-shadow-pad: 3px;
+    in property <length> caption-icon-size: 40px;
+    in property <length> caption-shadow-pad: 6px;
+    in property <length> preview-icon-size: 64px;
+    in property <length> preview-shadow-pad: 10px;
+    in property <length> width: 999px;
+    in property <length> height: 520px;
+    // Windows animation effects
+    in property <bool> motion;
+    // set at the first paint: everything fades in
+    in property <bool> entered;
+    in property <bool> searching;
+    in-out property <string> query;
+    in property <string> hint;
+    in property <string> message;
+    // one window: the preview's caption is the option
+    in property <bool> single;
+    // two lanes: tighter rows
+    in property <bool> dense;
+    in property <length> row-height: 36px;
+    in property <[GroupView]> groups;
+    in property <[ItemView]> items;
+    in property <length> body-y;
+    in property <length> body-height;
+    // the separators, 0 when there is none
+    in property <length> lane-line;
+    in property <length> pane-line;
+    // the preview pane: the caption and the fixed slot
+    in property <bool> has-preview;
+    in property <length> caption-x;
+    in property <length> caption-y;
+    in property <length> caption-width;
+    in property <string> caption-app;
+    in property <ItemView> caption;
+    in property <bool> preview-has-icon;
+    in property <image> preview-icon;
+    in property <image> preview-shadow;
+    in property <length> preview-x;
+    in property <length> preview-y;
+    in property <length> preview-width;
+    in property <length> preview-height;
+    // Windows draws the thumbnail there: nothing of ours is under it then
+    in property <bool> preview-live;
+    in property <bool> preview-minimized;
+    in property <string> empty-title;
+    in property <string> empty-help;
+
+    callback query-edited(string);
+    callback search-clicked();
+    callback item-clicked(int);
+    // the worker left something in the inbox
+    callback loaded();
+}

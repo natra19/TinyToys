@@ -1,0 +1,154 @@
+// The tinted block of Format: the verdict at the left, the choices at the right. It takes a
+// second row when the window is narrow.
+import { Tokens, Tool, Icons, Icon, Block, Badge, Tabs, Select, Button } from "@tt-ui/widgets.slint";
+import { FormatData } from "format-data.slint";
+
+component Middle inherits VerticalLayout {
+    alignment: center;
+    horizontal-stretch: 0;
+}
+
+// The verdict: one live region that reads it and its line count.
+component Verdict inherits Rectangle {
+    accessible-role: AccessibleRole.text;
+    accessible-label: FormatData.status;
+    accessible-id: "cf-status";
+    accessible-live-region: polite;
+
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        if FormatData.status-kind != 0: Middle {
+            Icon {
+                size: 28px;
+                source: FormatData.status-kind == 1 ? Icons.checkmark-circle
+                    : FormatData.status-kind == 2 ? Icons.error-circle : Icons.warning;
+                tint: FormatData.status-kind == 1 ? Tokens.text
+                    : FormatData.status-kind == 2 ? Tokens.danger : Tokens.warning;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: FormatData.title;
+                color: FormatData.status-kind == 2 ? Tokens.danger : Tokens.text;
+                font-size: Tokens.font-live;
+                font-weight: Tokens.weight-strong;
+                overflow: elide;
+                accessible-role: none;
+            }
+            if FormatData.detail != "" || FormatData.duplicates != "": HorizontalLayout {
+                spacing: Tokens.space-2;
+                alignment: start;
+                if FormatData.detail != "": Text {
+                    text: FormatData.detail;
+                    color: FormatData.status-kind == 2 ? Tokens.danger
+                        : FormatData.status-kind == 3 ? Tokens.warning : Tokens.text2;
+                    font-size: Tokens.font-small;
+                    font-weight: FormatData.status-kind >= 2 ? Tokens.weight-strong : Tokens.weight-normal;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+                if FormatData.duplicates != "": Middle {
+                    Badge {
+                        text: FormatData.duplicates;
+                        warning: true;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component FormatBlock inherits Rectangle {
+    // Cancel goes away with the work: it hands the keyboard back
+    property <bool> working: FormatData.working;
+    changed working => {
+        if (!self.working && FormatData.status-focus == 2) {
+            FormatData.status-focus = 0;
+            FormatData.keyboard-lost();
+        }
+    }
+
+    property <length> block-width: self.width - 2 * Tokens.space-3;
+    property <bool> wrapped: Tokens.space-4 + 200px + tools.preferred-width + Tokens.space-4
+        + Tokens.space-3 > self.block-width;
+    property <length> lead-height: max(Tokens.row-height, lead.preferred-height);
+
+    height: block.height + Tokens.space-3 + Tokens.space-2;
+    block := Block {
+        tool: Tool.compare;
+        x: Tokens.space-3;
+        y: Tokens.space-3;
+        width: root.block-width;
+        height: root.lead-height + 2 * Tokens.space-2
+            + (root.wrapped ? Tokens.control-height + Tokens.space-2 : 0px);
+
+        lead := HorizontalLayout {
+            x: Tokens.space-4;
+            y: Tokens.space-2;
+            width: parent.width - Tokens.space-4 - Tokens.space-3
+                - (root.wrapped ? 0px : tools.preferred-width + Tokens.space-4);
+            height: root.lead-height;
+            spacing: Tokens.space-3;
+            Verdict {
+                horizontal-stretch: 1;
+                min-width: 0px;
+            }
+            if FormatData.working: Middle {
+                Button {
+                    text: "Cancel";
+                    hint: "Cancel (Esc)";
+                    tool: Tool.compare;
+                    on-block: true;
+                    accessible-id: "cf-cancel";
+                    changed has-focus => { FormatData.status-focus = self.has-focus ? 2 : 0; }
+                    clicked => { FormatData.cancel(); }
+                }
+            }
+        }
+
+        tools := HorizontalLayout {
+            x: parent.width - self.width - Tokens.space-3;
+            y: root.wrapped ? root.lead-height + Tokens.space-4 : (parent.height - self.height) / 2;
+            width: self.preferred-width;
+            height: Tokens.control-height;
+            spacing: Tokens.space-2;
+            Select {
+                width: 144px;
+                label: "Format";
+                tool: Tool.compare;
+                options: FormatData.formats;
+                current: FormatData.format;
+                accessible-id: "cf-format";
+                selection-requested(i) => { FormatData.format-requested(i); }
+            }
+            Tabs {
+                label: "Beautify or minify";
+                tool: Tool.compare;
+                enabled: FormatData.mode-enabled;
+                items: [{ text: "Beautify", id: "cf-mode-beautify" }, { text: "Minify", id: "cf-mode-minify" }];
+                current: FormatData.mode;
+                selection-requested(i) => { FormatData.mode-requested(i); }
+            }
+            Select {
+                width: 112px;
+                label: "Indent";
+                tool: Tool.compare;
+                options: FormatData.indents;
+                current: FormatData.indent;
+                accessible-id: "cf-indent";
+                selection-requested(i) => { FormatData.indent-requested(i); }
+            }
+            Tabs {
+                label: "Text or tree";
+                tool: Tool.compare;
+                enabled: FormatData.view-enabled;
+                items: [{ text: "Text", id: "cf-view-text" }, { text: "Tree", id: "cf-view-tree" }];
+                current: FormatData.view;
+                selection-requested(i) => { FormatData.view-requested(i); }
+            }
+        }
+    }
+}

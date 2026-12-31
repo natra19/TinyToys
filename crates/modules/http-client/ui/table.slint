@@ -1,0 +1,129 @@
+// A table of checked name and value rows: Params, Headers and a form body. The last row is the
+// empty new one.
+import { ListView } from "std-widgets.slint";
+import { Tokens, Tool, Icons, Checkbox, IconButton, Button } from "@tt-ui/widgets.slint";
+import { HttpData, TableRow } from "data.slint";
+import { Field } from "field.slint";
+
+export component RowTable inherits Rectangle {
+    in property <[TableRow]> rows;
+    // the table's part of the cell keys: params, headers or form
+    in property <string> name;
+    in property <string> label;
+
+    accessible-role: AccessibleRole.table;
+    accessible-label: root.label;
+
+    ListView {
+        for row[index] in root.rows: Rectangle {
+            height: Tokens.control-height + 2px;
+            Rectangle {
+                y: parent.height - self.height;
+                height: Tokens.hairline;
+                background: Tokens.line;
+            }
+            HorizontalLayout {
+                padding-left: Tokens.space-3;
+                padding-right: Tokens.space-2;
+                padding-bottom: 2px;
+                spacing: Tokens.space-2;
+                Rectangle {
+                    width: Tokens.check-size;
+                    if !row.blank: Checkbox {
+                        x: 0;
+                        y: (parent.height - self.height) / 2;
+                        checked: row.checked;
+                        label: "Use " + row.name;
+                        tool: Tool.http;
+                        toggled => { HttpData.act(root.name + ":toggle", index); }
+                    }
+                }
+                if row.fixed: Rectangle {
+                    width: 220px;
+                    // in line with the text of the fields
+                    Text {
+                        x: Tokens.space-2;
+                        width: parent.width - self.x;
+                        height: parent.height;
+                        text: row.name;
+                        color: Tokens.text2;
+                        font-family: Tokens.mono-font;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+                if !row.fixed: Field {
+                    width: 220px;
+                    quiet: true;
+                    key: root.name + ":" + index + ":name";
+                    label: "Name " + (index + 1);
+                    placeholder: row.blank ? "Name" : "";
+                    value: row.name;
+                }
+                if row.fixed: Rectangle {
+                    horizontal-stretch: 1;
+                    Text {
+                        x: Tokens.space-2;
+                        width: parent.width - self.x;
+                        height: parent.height;
+                        text: row.value;
+                        color: Tokens.text2;
+                        font-family: Tokens.mono-font;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+                if !row.fixed: Field {
+                    horizontal-stretch: 1;
+                    quiet: true;
+                    key: root.name + ":" + index + ":value";
+                    label: "Value " + (index + 1);
+                    placeholder: row.blank ? "Value" : "";
+                    value: row.value;
+                    marks: row.marks;
+                    tail: row.file;
+                }
+                if row.file: Text {
+                    text: "file";
+                    color: Tokens.text2;
+                    font-size: Tokens.font-small;
+                    vertical-alignment: center;
+                }
+                if row.file && row.note != "": Text {
+                    text: row.note;
+                    color: row.note == "not found" ? Tokens.warning : Tokens.text2;
+                    font-size: Tokens.font-small;
+                    vertical-alignment: center;
+                }
+                if row.file: VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Choose";
+                        label: "Choose file " + (index + 1);
+                        tool: Tool.http;
+                        clicked => { HttpData.act(root.name + ":choose", index); }
+                    }
+                }
+                if row.tag != "": Text {
+                    text: row.tag;
+                    color: Tokens.text2;
+                    font-size: Tokens.font-small;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    width: Tokens.control-height;
+                    if !row.blank && !row.fixed: IconButton {
+                        x: 0;
+                        y: (parent.height - self.height) / 2;
+                        icon: Icons.dismiss;
+                        label: "Remove row";
+                        tool: Tool.http;
+                        clicked => { HttpData.act(root.name + ":remove", index); }
+                    }
+                }
+            }
+        }
+    }
+}

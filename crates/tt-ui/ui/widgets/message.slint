@@ -1,0 +1,147 @@
+import { Tokens, Tool } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Icon } from "base.slint";
+import { Button, ButtonKind } from "button.slint";
+
+export enum Severity { info, warning, error }
+
+/// One line inside a page, with an optional action. Colour is backed by the icon shape.
+export component InlineMessage inherits Rectangle {
+    in property <string> text;
+    in property <Severity> severity: Severity.info;
+    in property <string> action-text;
+    in property <string> action-id;
+    in property <Tool> tool;
+    callback action();
+
+    min-height: max(Tokens.row-height, layout.min-height);
+    preferred-height: self.min-height;
+    border-radius: Tokens.radius-item;
+    // high contrast has no fills, so it keeps an outline
+    border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+    border-color: Tokens.control-border;
+    background: self.severity == Severity.warning ? Tokens.warning-fill : Tokens.quiet;
+
+    accessible-role: groupbox;
+    accessible-label: self.text;
+    accessible-live-region: polite;
+
+    layout := HorizontalLayout {
+        padding: Tokens.space-2;
+        padding-left: Tokens.space-4;
+        spacing: Tokens.space-3;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.severity == Severity.info ? Icons.info : root.severity == Severity.warning ? Icons.warning : Icons.dismiss;
+                tint: root.severity == Severity.info ? Tokens.text2 : root.severity == Severity.warning ? Tokens.warning : Tokens.danger;
+            }
+        }
+        Text {
+            text: root.text;
+            color: root.severity == Severity.error ? Tokens.danger : Tokens.text;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+        if root.action-text != "": VerticalLayout {
+            alignment: center;
+            Button {
+                text: root.action-text;
+                tool: root.tool;
+                accessible-id: root.action-id;
+                // in dark the raised surface equals the quiet fill of the message
+                on-block: root.severity == Severity.warning || !Tokens.dark;
+                on-raised: !self.on-block;
+                clicked => { root.action(); }
+            }
+        }
+    }
+}
+
+/// Content of the small notice window: an icon, one line and an optional action.
+export component NoticeView inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <Tool> tool;
+    in property <string> action-text;
+    in property <string> action-id;
+    callback action();
+
+    min-height: max(Tokens.row-height, layout.min-height);
+    preferred-height: self.min-height;
+    preferred-width: layout.preferred-width;
+    border-radius: Tokens.radius-window;
+    border-width: Tokens.hairline;
+    border-color: Tokens.control-border;
+    background: Tokens.raised;
+
+    accessible-role: groupbox;
+    accessible-label: self.text;
+    accessible-live-region: polite;
+
+    layout := HorizontalLayout {
+        padding: Tokens.space-1 + Tokens.stroke;
+        padding-left: Tokens.space-3;
+        padding-right: root.action-text == "" ? Tokens.space-4 : Tokens.space-2;
+        spacing: Tokens.space-2 + Tokens.stroke;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; tint: root.tool == Tool.app ? Tokens.text2 : Tokens.tool(root.tool).mid; }
+        }
+        Text {
+            text: root.text;
+            color: Tokens.text;
+            font-weight: Tokens.weight-strong;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+            accessible-role: none;
+        }
+        if root.action-text != "": VerticalLayout {
+            alignment: center;
+            Button {
+                text: root.action-text;
+                tool: root.tool;
+                accessible-id: root.action-id;
+                on-raised: true;
+                clicked => { root.action(); }
+            }
+        }
+    }
+}
+
+/// A `NoticeView` that asks to be removed after a while: 3 s, or 6 s when it offers an action
+/// (Undo). The owner places it, holds `text` and clears it on `expired` and `action`.
+export component Toast inherits Rectangle {
+    in property <string> text;
+    in property <Tool> tool;
+    in property <string> action-text;
+    in property <string> action-id;
+    /// Change it to restart the time when the same text is shown again.
+    in property <int> serial;
+    callback action();
+    callback expired();
+
+    width: view.preferred-width;
+    height: view.preferred-height;
+
+    timer := Timer {
+        interval: root.action-text == "" ? 3s : 6s;
+        running: root.text != "";
+        triggered => { root.expired(); }
+    }
+    changed serial => { timer.restart(); }
+    changed text => { timer.restart(); }
+
+    view := HorizontalLayout {
+        if root.text != "": NoticeView {
+            text: root.text;
+            tool: root.tool;
+            action-text: root.action-text;
+            action-id: root.action-id;
+            action => { root.action(); }
+        }
+    }
+}

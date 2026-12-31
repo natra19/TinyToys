@@ -1,0 +1,181 @@
+import { Tokens, Tool, SettingGroup, RowList, SettingRow, Switch, RadioGroup, Tabs, TextField, Button, InlineMessage, Severity } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { ToolPage } from "../components/tool-page.slint";
+
+// Rust owns every value; the UI only displays it and sends intent.
+export global AwakeState {
+    // 0 off, 1 indefinitely, 2 for a duration, 3 until a time
+    in property <int> mode;
+    // 0 30 min, 1 1 h, 2 2 h, 3 custom
+    in property <int> preset;
+    // the user picked "Custom", whatever the duration is
+    in-out property <bool> custom-chosen;
+    // the fields; Rust writes them only when the stored value changes, so typing is kept
+    in-out property <string> custom-draft;
+    in-out property <string> time-draft;
+    // the stored values as the fields last saw them
+    in-out property <string> stored-minutes;
+    in-out property <string> stored-time;
+    in property <string> custom-error;
+    in property <string> time-error;
+    in property <bool> keep-screen-on;
+    in property <string> status;
+    // the status changes as time passes
+    in property <bool> counting;
+    // the window is minimized: nobody sees the countdown
+    in property <bool> minimized;
+
+    callback choose-mode(int);
+    callback choose-preset(int);
+    callback accept-custom(string);
+    callback accept-time(string);
+    callback set-keep-screen-on(bool);
+    callback stop-now();
+    callback tick();
+}
+
+export component AwakePage inherits ToolPage {
+    index: 5;
+    description: "Keep the computer from going to sleep while you need it.";
+    property <bool> on: AppState.tools[5].on;
+
+    SettingGroup {
+        title: "Status";
+        enabled: root.on;
+        HorizontalLayout {
+            spacing: Tokens.space-4;
+            min-height: Tokens.row-height;
+            Text {
+                text: AwakeState.status;
+                color: root.on ? Tokens.text : Tokens.disabled;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                wrap: word-wrap;
+                accessible-id: "awake-status";
+            }
+            // always there, so that the focus stays when it stops
+            VerticalLayout {
+                alignment: center;
+                Button {
+                    text: "Stop now";
+                    tool: Tool.awake;
+                    enabled: root.on && AwakeState.mode != 0;
+                    accessible-id: "stop-now";
+                    clicked => { AwakeState.stop-now(); }
+                }
+            }
+        }
+    }
+    SettingGroup {
+        title: "Mode";
+        enabled: root.on;
+        RadioGroup {
+            label: "Mode";
+            tool: Tool.awake;
+            enabled: root.on;
+            selected: AwakeState.mode;
+            items: [
+                { text: "Follow the power plan", id: "awake-mode-off" },
+                { text: "Keep awake indefinitely", id: "awake-mode-indefinite" },
+                { text: "Keep awake for", id: "awake-mode-duration" },
+                { text: "Keep awake until", id: "awake-mode-until" },
+            ];
+            selection-requested(choice) => { AwakeState.choose-mode(choice); }
+        }
+        RowList {
+            SettingRow {
+                title: "Duration";
+                description: "For \"Keep awake for\".";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    Tabs {
+                        label: "Duration";
+                        tool: Tool.awake;
+                        enabled: root.on;
+                        items: [
+                            { text: "30 min", id: "duration-30" },
+                            { text: "1 h", id: "duration-60" },
+                            { text: "2 h", id: "duration-120" },
+                            { text: "Custom", id: "duration-custom" },
+                        ];
+                        current: AwakeState.preset;
+                        selection-requested(choice) => { AwakeState.choose-preset(choice); }
+                    }
+                }
+            }
+            if AwakeState.preset == 3: SettingRow {
+                title: "Custom duration";
+                description: "Minutes, from 1 to 1440. Press Enter to start.";
+                line: AwakeState.custom-error == "";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    TextField {
+                        width: Tokens.number-width;
+                        label: "Custom duration in minutes";
+                        stored: true;
+                        monospace: true;
+                        tool: Tool.awake;
+                        enabled: root.on;
+                        text <=> AwakeState.custom-draft;
+                        accessible-id: "custom-duration";
+                        accepted(text) => { AwakeState.accept-custom(text); }
+                    }
+                }
+            }
+            if AwakeState.custom-error != "": InlineMessage {
+                text: AwakeState.custom-error;
+                severity: Severity.error;
+            }
+            SettingRow {
+                title: "End time";
+                description: "For \"Keep awake until\", as 24-hour HH:MM. Press Enter to start.";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    TextField {
+                        width: Tokens.number-width;
+                        label: "Keep awake until time";
+                        stored: true;
+                        monospace: true;
+                        tool: Tool.awake;
+                        enabled: root.on;
+                        text <=> AwakeState.time-draft;
+                        accessible-id: "until-time";
+                        accepted(text) => { AwakeState.accept-time(text); }
+                    }
+                }
+            }
+        }
+        if AwakeState.time-error != "": InlineMessage {
+            text: AwakeState.time-error;
+            severity: Severity.error;
+        }
+    }
+    SettingGroup {
+        title: "Options";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Keep screen on";
+                description: "Also stops the display from turning off.";
+                enabled: root.on;
+                Switch {
+                    label: "Keep screen on";
+                    tool: Tool.awake;
+                    enabled: root.on;
+                    checked: AwakeState.keep-screen-on;
+                    accessible-id: "switch-keep-screen-on";
+                    toggled(value) => { AwakeState.set-keep-screen-on(value); }
+                }
+            }
+        }
+        Text {
+            text: "On battery, some PCs may still sleep.";
+            color: root.on ? Tokens.text2 : Tokens.disabled;
+            font-size: Tokens.font-small;
+            wrap: word-wrap;
+        }
+    }
+}

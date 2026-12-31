@@ -1,0 +1,170 @@
+// The sortable header and the rows. One FocusScope owns the list keys; one row is selected.
+import { ListView } from "std-widgets.slint";
+import { Tokens, Tool, Pressable, FocusRing, Icon, Icons } from "@tt-ui/widgets.slint";
+import { ProcData, OverlayData, ListKey } from "data.slint";
+import { Signal, Size } from "signal.slint";
+import { Row, ProcColumns } from "list-row.slint";
+
+component Head inherits Pressable {
+    in property <string> text;
+    in property <int> which;
+    in property <bool> right: true;
+    property <bool> sorted: ProcData.sort-column == self.which;
+    height: Size.table-head;
+    accessible-role: button;
+    accessible-label: self.text;
+    accessible-description: !self.sorted ? ""
+        : ProcData.sort-descending ? "Sorted, descending" : "Sorted, ascending";
+    accessible-action-default => { ProcData.sort-chosen(self.which); }
+    activated => { ProcData.sort-chosen(self.which); }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        alignment: root.right ? end : start;
+        spacing: Tokens.stroke;
+        Text {
+            text: root.text;
+            color: root.sorted || root.hovered ? Signal.ink : Signal.ink2;
+            font-size: Tokens.font-small;
+            font-weight: root.sorted ? Tokens.weight-strong : Tokens.weight-normal;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if root.sorted: VerticalLayout {
+            alignment: center;
+            Icon { source: ProcData.sort-descending ? Icons.arrow-down : Icons.arrow-up; size: 12px; tint: Signal.ink; }
+        }
+    }
+    if root.ring: FocusRing { tool: Tool.performance; inset: true; }
+}
+
+export component ProcessList inherits Rectangle {
+    in property <bool> show-pid;
+    in property <bool> show-io;
+    /// Beside the details, where the numbers need more of what is left.
+    in property <bool> beside;
+
+    // what the list's scroll bar takes, so that the header stays over its columns
+    property <length> gutter;
+    property <length> wide: max(0px, self.width - self.gutter);
+    property <ProcColumns> columns: {
+        pid: self.show-pid ? 72px : 0px,
+        cpu: self.wide * (Size.narrow ? 0.15 : self.beside ? 0.14 : 0.12),
+        memory: self.wide * (Size.narrow ? 0.16 : self.beside ? 0.17 : 0.14),
+        io: !self.show-io ? 0px : self.wide * (self.beside ? 0.16 : 0.14),
+        gpu: self.wide * (Size.narrow ? 0.14 : self.beside ? 0.12 : 0.11),
+    };
+
+    Rectangle {
+        y: 0;
+        height: Size.table-head;
+        HorizontalLayout {
+            padding-right: root.gutter;
+            Head { text: "Name"; which: 0; right: false; horizontal-stretch: 1; accessible-id: "proc-col-name"; }
+            if root.show-pid: Head { text: "PID"; which: 1; width: root.columns.pid; accessible-id: "proc-col-pid"; }
+            Head { text: "CPU"; which: 2; width: root.columns.cpu; accessible-id: "proc-col-cpu"; }
+            Head { text: "Memory"; which: 3; width: root.columns.memory; accessible-id: "proc-col-memory"; }
+            if root.show-io: Head { text: "I/O"; which: 4; width: root.columns.io; accessible-id: "proc-col-io"; }
+            Head { text: "GPU"; which: 5; width: root.columns.gpu; accessible-id: "proc-col-gpu"; }
+        }
+        Rectangle { y: parent.height - self.height; height: Tokens.hairline; background: Signal.rule; }
+    }
+
+    keys := FocusScope {
+        x: 0;
+        y: Size.table-head + Tokens.hairline;
+        width: parent.width;
+        height: parent.height - self.y;
+        accessible-role: list;
+        accessible-id: "proc-list";
+        accessible-label: "Processes";
+
+        property <int> focus-serial: ProcData.focus-serial;
+        changed focus-serial => { if (!OverlayData.dialog-open && !OverlayData.menu-open) { self.focus(); } }
+        property <int> page: max(1, floor(self.height / Size.row) - 1);
+        changed page => { ProcData.page-rows = self.page; }
+
+        function show-wanted() {
+            if (ProcData.reveal-wanted && view.visible-height > 0px) {
+                view.content-y = min(0px, max(view.visible-height - ProcData.rows.length * Size.row,
+                    view.visible-height / 2 - (ProcData.reveal-row + 0.5) * Size.row));
+                ProcData.reveal-wanted = false;
+            }
+        }
+        // a list that has just appeared has no size yet
+        changed height => { self.show-wanted(); }
+        init => {
+            ProcData.page-rows = self.page;
+            if (ProcData.take-focus) { self.focus(); }
+            self.show-wanted();
+        }
+
+        property <int> reveal: ProcData.reveal-serial;
+        changed reveal => {
+            if (ProcData.reveal-wanted) {
+                self.show-wanted();
+            } else if (ProcData.reveal-row >= 0) {
+                if (ProcData.reveal-row * Size.row < -view.content-y) {
+                    view.content-y = -ProcData.reveal-row * Size.row;
+                } else if ((ProcData.reveal-row + 1) * Size.row > -view.content-y + view.visible-height) {
+                    view.content-y = view.visible-height - (ProcData.reveal-row + 1) * Size.row;
+                }
+            }
+        }
+
+        key-pressed(e) => {
+            if (e.modifiers.control) {
+                if (e.text == "c" || e.text == "C") { ProcData.key(ListKey.copy); return accept; }
+                return reject;
+            }
+            if (e.modifiers.alt) { return reject; }
+            if (e.text == Key.UpArrow) { ProcData.key(ListKey.up); return accept; }
+            if (e.text == Key.DownArrow) { ProcData.key(ListKey.down); return accept; }
+            if (e.text == Key.PageUp) { ProcData.key(ListKey.page-up); return accept; }
+            if (e.text == Key.PageDown) { ProcData.key(ListKey.page-down); return accept; }
+            if (e.text == Key.Home) { ProcData.key(ListKey.home); return accept; }
+            if (e.text == Key.End) { ProcData.key(ListKey.end); return accept; }
+            if (e.text == Key.LeftArrow) { ProcData.key(ListKey.left); return accept; }
+            if (e.text == Key.RightArrow) { ProcData.key(ListKey.right); return accept; }
+            // a key held down ends nothing and opens nothing twice
+            if (e.text == Key.Return) { if (!e.repeat) { ProcData.key(ListKey.enter); } return accept; }
+            if (e.text == Key.Delete) {
+                if (!e.repeat) { ProcData.key(e.modifiers.shift ? ListKey.delete-tree : ListKey.delete); }
+                return accept;
+            }
+            if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {
+                ProcData.row-menu(ProcData.selected,
+                    self.absolute-position.x + 4 * 20px,
+                    self.absolute-position.y + max(0px, (ProcData.selected + 1) * Size.row + view.content-y));
+                return accept;
+            }
+            reject
+        }
+
+        hover := TouchArea {
+            changed has-hover => { ProcData.pointer-over(self.has-hover); }
+            view := ListView {
+                property <length> bar: self.width - self.visible-width;
+                changed bar => { root.gutter = self.bar; }
+                init => { root.gutter = self.bar; }
+                for r[i] in ProcData.rows: Row {
+                    item: r;
+                    index: i;
+                    current: i == ProcData.selected;
+                    ringed: i == ProcData.selected && keys.has-focus;
+                    columns: root.columns;
+                    focus-list => { keys.focus(); }
+                }
+            }
+        }
+        if ProcData.loading-text != "" || ProcData.empty-text != "": Text {
+            y: Size.table-head + Tokens.space-5;
+            height: Size.row;
+            width: parent.width;
+            text: ProcData.loading-text != "" ? ProcData.loading-text : ProcData.empty-text;
+            color: Signal.ink2;
+            horizontal-alignment: center;
+            accessible-id: "proc-empty";
+        }
+    }
+}

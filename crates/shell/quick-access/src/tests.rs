@@ -1,0 +1,16 @@
+//! The popup through its elements and keys, on a desktop that only records.
+
+pub(crate) mod fake;
+pub(crate) mod fixtures;
+
+mod board;
+mod closing;
+mod drag;
+mod edit;
+mod import;
+mod items;
+mod opening;
+mod picker;
+mod rail;
+mod render;
+mod views;

@@ -1,0 +1,175 @@
+import { Tokens, Tool } from "../tokens.slint";
+
+/// Set by a widget that received keyboard focus, so that a `ScrollArea` can bring it into view.
+export global FocusReveal {
+    in-out property <length> x;
+    in-out property <length> y;
+    in-out property <length> height;
+    in-out property <int> serial;
+
+    public function reveal(left: length, top: length, size: length) {
+        self.x = left;
+        self.y = top;
+        self.height = size;
+        self.serial += 1;
+    }
+}
+
+export component Icon inherits Image {
+    in property <color> tint: Tokens.text2;
+    in property <length> size: Tokens.icon-size;
+    width: self.size;
+    height: self.size;
+    colorize: self.tint;
+    accessible-role: none;
+}
+
+/// Fills its parent and draws the ring around it (or just inside it with `inset`).
+export component FocusRing inherits Rectangle {
+    in property <Tool> tool;
+    in property <length> radius: Tokens.radius-control;
+    in property <bool> inset;
+    in property <bool> on-highlight;
+    Rectangle {
+        property <length> out: root.inset ? 0px : 2 * Tokens.stroke;
+        x: -self.out;
+        y: -self.out;
+        width: root.width + 2 * self.out;
+        height: root.height + 2 * self.out;
+        border-width: Tokens.stroke;
+        border-color: root.on-highlight && Tokens.high-contrast
+            ? Tokens.hc-highlight-text : Tokens.tool(root.tool).mid;
+        border-radius: root.radius + self.out;
+    }
+}
+
+/// The box of a tooltip: inverted, so that it stands out on every ground.
+export component TipBox inherits Rectangle {
+    in property <string> text;
+    background: Tokens.text;
+    border-radius: Tokens.radius-control;
+    HorizontalLayout {
+        padding: Tokens.space-1;
+        padding-left: Tokens.space-2;
+        padding-right: Tokens.space-2;
+        Text { text: root.text; color: Tokens.surface; font-size: Tokens.font-small; }
+    }
+}
+
+/// The bar at the left of the selected entry of a vertical list; it fills the entry.
+export component SelectionBar inherits Rectangle {
+    in property <Tool> tool;
+    in property <bool> usable: true;
+    in property <bool> on-highlight;
+    Rectangle {
+        property <length> bar-height: min(Tokens.icon-size, max(Tokens.space-3, root.height - 2 * Tokens.space-1));
+        x: 0;
+        y: (root.height - self.bar-height) / 2;
+        width: Tokens.nav-bar;
+        height: self.bar-height;
+        border-radius: Tokens.radius-small;
+        background: !root.usable ? Tokens.disabled
+            : root.on-highlight && Tokens.high-contrast ? Tokens.hc-highlight-text
+            : Tokens.tool(root.tool).mid;
+    }
+}
+
+/// The tooltip of the element that has keyboard focus. Slint's `Tooltip` only answers the
+/// pointer, so a window with icon-only controls places a `FocusTipLayer` as its last child.
+export global FocusTip {
+    in-out property <string> text;
+    in-out property <length> x;
+    in-out property <length> y;
+    /// The bottom edge the tip takes instead where it does not fit; negative: it only moves in.
+    in-out property <length> above: -1px;
+    in-out property <int> serial;
+
+    public function show(tip: string, left: length, top: length) -> int {
+        self.text = tip;
+        self.x = left;
+        self.y = top;
+        self.above = -1px;
+        self.serial += 1;
+        return self.serial;
+    }
+    /// Under an element, clear of its focus ring; over it where there is no room.
+    public function show-under(tip: string, left: length, top: length, size: length) -> int {
+        self.show(tip, left, top + size + 2 * Tokens.tooltip-offset);
+        self.above = top - 2 * Tokens.tooltip-offset;
+        return self.serial;
+    }
+    /// Does nothing when another element has shown its own since.
+    public function hide(shown: int) {
+        if (self.serial == shown) { self.text = ""; }
+    }
+}
+
+export component FocusTipLayer inherits Rectangle {
+    x: 0;
+    y: 0;
+    if FocusTip.text != "": TipBox {
+        x: clamp(FocusTip.x, 0px, max(0px, root.width - self.width));
+        y: FocusTip.above >= self.height && FocusTip.y + self.height > root.height
+            ? FocusTip.above - self.height
+            : clamp(FocusTip.y, 0px, max(0px, root.height - self.height));
+        width: self.preferred-width;
+        height: self.preferred-height;
+        text: FocusTip.text;
+        accessible-role: none;
+    }
+}
+
+/// A focus scope that knows whether focus came from the keyboard.
+export component Focusable inherits FocusScope {
+    property <bool> from-keyboard;
+    out property <bool> ring: self.has-focus && self.from-keyboard;
+    /// Shown under the element while it has keyboard focus.
+    in property <string> focus-tip;
+    /// At its right instead, for the entries of a vertical list.
+    in property <bool> tip-beside;
+    property <int> tip-serial;
+
+    changed ring => {
+        if (self.ring && self.focus-tip != "") {
+            self.tip-serial = self.tip-beside
+                ? FocusTip.show(self.focus-tip,
+                    self.absolute-position.x + self.width + Tokens.tooltip-offset,
+                    self.absolute-position.y + Tokens.tooltip-offset)
+                : FocusTip.show-under(self.focus-tip,
+                    self.absolute-position.x, self.absolute-position.y, self.height);
+        } else {
+            FocusTip.hide(self.tip-serial);
+        }
+    }
+
+    focus-on-click: false;
+    focus-changed-event(reason) => {
+        if (self.has-focus && reason != FocusReason.window-activation) {
+            self.from-keyboard = reason != FocusReason.pointer-click;
+            if (self.from-keyboard) {
+                FocusReveal.reveal(self.absolute-position.x, self.absolute-position.y, self.height);
+            }
+        }
+    }
+}
+
+/// Click, Space and Enter all call `activated`. Visuals are the children.
+export component Pressable inherits Focusable {
+    callback activated();
+    out property <bool> hovered: area.has-hover && self.enabled;
+    out property <bool> down: area.pressed && self.enabled;
+
+    key-pressed(event) => {
+        if (event.text == Key.Return || event.text == " ") {
+            if (!event.repeat) { self.activated(); }
+            return accept;
+        }
+        reject
+    }
+
+    area := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.activated(); }
+    }
+    @children
+}

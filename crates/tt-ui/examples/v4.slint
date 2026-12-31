@@ -1,0 +1,164 @@
+// The style v4 pieces side by side: fixture of tests/v4.rs and tests/v4_render.rs.
+import { Tokens, Tool, Icons, Icon, TabStrip, Block, BlockButton, Badge, Button, ButtonKind, IconButton, NavItem, ContextMenu, MenuItem, Dialog } from "@tt-ui/widgets.slint";
+
+component Heat inherits Rectangle {
+    in property <string> text;
+    in property <color> step;
+    background: self.step;
+    Text { text: root.text; color: Tokens.text; horizontal-alignment: right; vertical-alignment: center; width: parent.width - Tokens.space-2; }
+}
+
+export component V4Fixture inherits Window {
+    in property <[MenuItem]> menu-items;
+    in property <string> menu-notice;
+    in-out property <bool> menu-open;
+    in-out property <bool> dialog-open;
+    in-out property <int> tab;
+    in-out property <int> device;
+    in property <bool> show-icons: true;
+    in property <bool> roving;
+    in-out property <string> log;
+
+    background: Tokens.surface;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    VerticalLayout {
+        padding: Tokens.space-3;
+        spacing: Tokens.space-3;
+        alignment: start;
+        Rectangle {
+            height: 44px;
+            background: Tokens.bg;
+            HorizontalLayout {
+                padding: 6px;
+                alignment: space-between;
+                TabStrip {
+                    items: [
+                        { id: "v4-tab-processes", text: "Processes" },
+                        { id: "v4-tab-performance", text: "Performance" },
+                        { id: "v4-tab-system", text: "System info" },
+                    ];
+                    icons: [Icons.apps-list, Icons.pulse, Icons.desktop];
+                    show-icons: root.show-icons;
+                    current: root.tab;
+                    label: "Sections of the window";
+                    tool: Tool.performance;
+                    accessible-id: "v4-tabs";
+                    selection-requested(index) => { root.tab = index; }
+                }
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    VerticalLayout { alignment: center; Badge { text: "Paused"; } }
+                    VerticalLayout { alignment: center; Badge { text: "Couldn't read the process list."; warning: true; } }
+                    Button { text: "Pause"; icon: Icons.pause; tool: Tool.performance; accessible-id: "v4-button"; clicked => { root.log += "pause "; } }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: Tokens.space-3;
+            alignment: start;
+            VerticalLayout {
+                width: 168px;
+                spacing: Tokens.space-1;
+                for entry[index] in [
+                    { name: "CPU", value: "26 %", tool: Tool.copy },
+                    { name: "Memory", value: "9.3 GB", tool: Tool.notes },
+                    { name: "Disk 0 (C:)", value: "5 %", tool: Tool.color },
+                ]: BlockButton {
+                    height: 64px;
+                    tool: entry.tool;
+                    selectable: true;
+                    selected: index == root.device;
+                    ringed: root.roving && index == 1;
+                    focus-on-tab-navigation: !root.roving;
+                    label: entry.name + ": " + entry.value;
+                    accessible-id: "v4-device-" + index;
+                    clicked => { root.device = index; }
+                    VerticalLayout {
+                        padding: Tokens.space-3;
+                        Text { text: entry.name; color: Tokens.tool(entry.tool).text; font-size: Tokens.font-small; font-weight: Tokens.weight-strong; accessible-role: none; }
+                        Text { text: entry.value; color: Tokens.text; font-size: Tokens.font-block; font-weight: Tokens.weight-strong; accessible-role: none; }
+                    }
+                }
+                for entry[index] in ["Windows", "Processor"]: NavItem {
+                    text: entry;
+                    icon: index == 0 ? Icons.window : Icons.developer-board;
+                    tool: Tool.performance;
+                   
+                    selected: index == 0;
+                    accessible-id: "v4-section-" + index;
+                    clicked => { root.log += "section:" + index + " "; }
+                }
+            }
+            Block {
+                width: 500px;
+                tool: Tool.performance;
+                VerticalLayout {
+                    padding: Tokens.space-4;
+                    spacing: Tokens.space-3;
+                    alignment: start;
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text { text: "CPU"; color: Tokens.text; font-size: Tokens.font-block; font-weight: Tokens.weight-strong; }
+                        Text { text: "26 %"; color: Tokens.text; font-size: Tokens.font-focal; font-weight: Tokens.weight-strong; }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: Tokens.space-2;
+                        Button { text: "Refresh"; icon: Icons.arrow-clockwise; on-block: true; tool: Tool.performance; }
+                        Button { text: "Open Performance"; on-block: true; kind: ButtonKind.primary; tool: Tool.performance; }
+                        Button { text: "End task"; on-block: true; enabled: false; hint: "Select a process first."; accessible-id: "v4-disabled"; clicked => { root.log += "end "; } }
+                        IconButton { icon: Icons.copy; label: "Copy Windows"; on-block: true; tool: Tool.performance; accessible-id: "v4-copy"; clicked => { root.log += "copy "; } }
+                        IconButton { icon: Icons.dismiss; label: "Close details"; hint: "Nothing to close."; on-block: true; enabled: false; tool: Tool.performance; accessible-id: "v4-close"; }
+                    }
+                    HorizontalLayout {
+                        height: 24px;
+                        Heat { text: "0.2 %"; step: transparent; }
+                        Heat { text: "2 %"; step: Tokens.heat1; }
+                        Heat { text: "9 %"; step: Tokens.heat2; }
+                        Heat { text: "26 %"; step: Tokens.heat3; }
+                        Heat { text: "61 %"; step: Tokens.heat4; }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: Tokens.space-3;
+                        for source in [Icons.window, Icons.board, Icons.speaker-2, Icons.camera, Icons.bluetooth,
+                            Icons.weather-snowflake, Icons.desktop, Icons.arrow-clockwise, Icons.app-generic]: Icon {
+                            source: source;
+                            tint: Tokens.tool(Tool.performance).text;
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: Tokens.space-2;
+            Button { text: "Copy all"; icon: Icons.copy; tool: Tool.performance; }
+            IconButton { icon: Icons.arrow-clockwise; label: "Refresh"; tool: Tool.performance; }
+        }
+    }
+    if root.menu-open: ContextMenu {
+        width: parent.width;
+        height: parent.height;
+        at-x: 200px;
+        at-y: 120px;
+        tool: Tool.performance;
+        items: root.menu-items;
+        notice: root.menu-notice;
+        picked(id) => { root.log += "picked:" + id + " "; }
+        closed => { root.menu-open = false; }
+    }
+    if root.dialog-open: Dialog {
+        width: parent.width;
+        height: parent.height;
+        tool: Tool.performance;
+       
+        title: "End Microsoft Edge (12 processes)?";
+        body: "Unsaved work in this app will be lost.";
+        confirm-text: "End all";
+        confirmed => { root.log += "confirmed "; root.dialog-open = false; }
+        cancelled => { root.log += "cancelled "; root.dialog-open = false; }
+    }
+}

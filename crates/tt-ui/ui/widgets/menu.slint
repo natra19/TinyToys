@@ -1,0 +1,287 @@
+// A context menu drawn as the last layer of its window (not a `PopupWindow`, which is clipped
+// and cannot be clamped). The owner places it over the whole window:
+//
+//     if root.menu-open: ContextMenu {
+//         width: parent.width; height: parent.height;
+//         at-x: ..; at-y: ..; items: ..;
+//         closed => { root.menu-open = false; list.focus(); }
+//         picked(id) => { .. }
+//     }
+import { Tokens, Tool } from "../tokens.slint";
+import { MenuRow, MenuPanel } from "menu-row.slint";
+
+export struct MenuSubItem { id: string, label: string, checkable: bool, checked: bool, enabled: bool, reason: string }
+
+/// Ids are unique across both levels; a separator needs none, and two never touch.
+/// A separator with a `label` draws it below the line as a heading.
+/// `reason` says why a disabled item is disabled.
+export struct MenuItem {
+    id: string,
+    label: string,
+    icon: image,
+    shortcut: string,
+    separator: bool,
+    checkable: bool,
+    checked: bool,
+    enabled: bool,
+    reason: string,
+    children: [MenuSubItem],
+}
+
+/// One `FocusScope` owns every key, so focus cannot leave and survives model updates.
+/// The highlight follows the item's id when items move. Picking emits `closed`, then `picked`,
+/// so that what `picked` opens keeps the focus. With `keep-open`, picking emits `picked` alone
+/// and the menu stays; Tab and Backtab then close it.
+export component ContextMenu inherits FocusScope {
+    in property <[MenuItem]> items;
+    /// Where it was asked for, in this layer's coordinates.
+    in property <length> at-x;
+    in property <length> at-y;
+    in property <string> label: "Context menu";
+    in property <Tool> tool;
+    /// Plain text above the items, such as why they are disabled. Empty: nothing.
+    in property <string> notice;
+    in property <string> notice-id: "menu-notice";
+    /// For a menu of options, where several are set in one visit.
+    in property <bool> keep-open;
+    callback picked(string);
+    callback closed();
+
+    property <int> current;
+    property <string> current-id;
+    /// The highlighted child; -1 while the submenu is closed.
+    property <int> sub: -1;
+    property <string> sub-id;
+    property <length> row-y;
+    property <length> sub-row-y;
+
+    property <MenuItem> item: self.items[self.current];
+    property <bool> sub-open: self.sub >= 0 && self.item.id == self.current-id && self.item.children.length > 0;
+    property <MenuSubItem> child: self.item.children[self.sub];
+
+    // Position: at the point, flipped to the other side of it where that does not fit, then clamped.
+    property <length> menu-x: clamp(self.at-x + Tokens.menu-width <= self.width ? self.at-x : self.at-x - Tokens.menu-width,
+        0px, max(0px, self.width - Tokens.menu-width));
+    property <length> menu-y: clamp(self.at-y + menu.height <= self.height ? self.at-y : self.at-y - menu.height,
+        0px, max(0px, self.height - menu.height));
+
+    accessible-role: list;
+    accessible-label: self.label;
+    accessible-description: self.notice;
+    accessible-value: self.sub-open ? self.child.label : self.item.label;
+
+    init => {
+        self.go(self.items[0].separator ? 1 : 0);
+        self.focus();
+    }
+
+    function go(index: int) {
+        self.current = index;
+        self.current-id = self.items[index].id;
+        self.sub = -1;
+    }
+    /// The next row that is not a separator, wrapping.
+    function step(delta: int) {
+        if (self.items.length == 0) { return; }
+        if (self.items[mod(self.current + delta, self.items.length)].separator) {
+            self.go(mod(self.current + 2 * delta, self.items.length));
+        } else {
+            self.go(mod(self.current + delta, self.items.length));
+        }
+    }
+    function go-sub(index: int) {
+        self.sub = index;
+        self.sub-id = self.item.children[index].id;
+    }
+    function move(delta: int) {
+        if (self.sub-open) { self.go-sub(mod(self.sub + delta, self.item.children.length)); }
+        else { self.step(delta); }
+    }
+    function end(last: bool) {
+        if (self.sub-open) {
+            self.go-sub(last ? self.item.children.length - 1 : 0);
+        } else if (last) {
+            self.go(self.items[self.items.length - 1].separator ? self.items.length - 2 : self.items.length - 1);
+        } else {
+            self.go(self.items[0].separator ? 1 : 0);
+        }
+    }
+    function open-sub() {
+        if (self.item.enabled && self.item.children.length > 0 && self.item.id == self.current-id) {
+            self.go-sub(0);
+        }
+    }
+    function pick(chosen: string) {
+        if (!self.keep-open) { self.closed(); }
+        self.picked(chosen);
+    }
+    /// Does nothing when the row under the highlight is not the one that was highlighted.
+    function activate() {
+        if (self.item.id != self.current-id || !self.item.enabled) { return; }
+        if (self.sub-open) {
+            if (self.child.id == self.sub-id && self.child.enabled) { self.pick(self.child.id); }
+        } else if (self.item.children.length > 0) {
+            self.open-sub();
+        } else {
+            self.pick(self.item.id);
+        }
+    }
+
+    key-pressed(event) => {
+        if (event.text == Key.DownArrow) { self.move(1); }
+        else if (event.text == Key.UpArrow) { self.move(-1); }
+        else if (event.text == Key.Home) { self.end(false); }
+        else if (event.text == Key.End) { self.end(true); }
+        else if (event.text == Key.RightArrow) { if (!self.sub-open) { self.open-sub(); } }
+        else if (event.text == Key.LeftArrow) { self.sub = -1; }
+        else if ((event.text == Key.Tab || event.text == Key.Backtab) && self.keep-open) { self.closed(); }
+        else if (event.text == Key.Escape && !event.repeat) {
+            if (self.sub-open) { self.sub = -1; } else { self.closed(); }
+        }
+        else if ((event.text == Key.Return || event.text == " ") && !event.repeat) { self.activate(); }
+        accept
+    }
+
+    TouchArea {
+        pointer-event(event) => { if (event.kind == PointerEventKind.down) { root.closed(); } }
+        scroll-event(event) => { accept }
+    }
+
+    menu := MenuPanel {
+        x: root.menu-x;
+        y: root.menu-y;
+        width: Tokens.menu-width;
+        height: column.preferred-height;
+        column := VerticalLayout {
+            padding: Tokens.space-1;
+            if root.notice != "": VerticalLayout {
+                padding: Tokens.space-2;
+                Text {
+                    text: root.notice;
+                    color: Tokens.text;
+                    font-size: Tokens.font-small;
+                    wrap: word-wrap;
+                    accessible-id: root.notice-id;
+                }
+            }
+            for entry[index] in root.items: VerticalLayout {
+                // follow the highlighted id when rows are replaced or moved
+                property <int> mine: !entry.separator && entry.id == root.current-id ? index : -1;
+                property <length> at: self.mine >= 0 ? self.y : -1px;
+                changed mine => { if (self.mine >= 0) { root.current = self.mine; } }
+                changed at => { if (self.at >= 0px) { root.row-y = self.at; } }
+                init => {
+                    if (self.mine >= 0) {
+                        root.current = self.mine;
+                        root.row-y = self.at;
+                    }
+                }
+                // a heading at the top has nothing to be separated from
+                if entry.separator && (index > 0 || entry.label == ""): Rectangle {
+                    height: Tokens.space-2 + Tokens.hairline;
+                    Rectangle { y: Tokens.space-1; height: Tokens.hairline; background: Tokens.line; }
+                }
+                if entry.separator && entry.label != "": HorizontalLayout {
+                    padding: Tokens.space-1;
+                    padding-left: Tokens.space-2;
+                    Text {
+                        text: entry.label;
+                        color: Tokens.text2;
+                        font-size: Tokens.font-small;
+                        overflow: elide;
+                    }
+                }
+                if !entry.separator: MenuRow {
+                    accessible-id: "menu-" + entry.id;
+                    label: entry.label;
+                    shortcut: entry.shortcut;
+                    icon: entry.icon;
+                    checkable: entry.checkable;
+                    checked: entry.checked;
+                    usable: entry.enabled;
+                    reason: entry.reason;
+                    has-children: entry.children.length > 0;
+                    highlighted: index == root.current;
+                    ringed: index == root.current && !root.sub-open;
+                    tool: root.tool;
+                    entered => {
+                        root.go(index);
+                        if (entry.enabled && entry.children.length > 0) { root.go-sub(0); }
+                    }
+                    chosen => {
+                        root.go(index);
+                        root.activate();
+                    }
+                }
+            }
+        }
+    }
+
+    if root.sub-open: MenuPanel {
+        property <bool> right: root.menu-x + Tokens.menu-width + Tokens.submenu-width <= root.width;
+        x: max(0px, self.right ? root.menu-x + Tokens.menu-width : root.menu-x - Tokens.submenu-width);
+        y: clamp(root.menu-y + root.row-y - Tokens.space-1, 0px, max(0px, root.height - self.height));
+        width: Tokens.submenu-width;
+        height: sub-column.preferred-height;
+        accessible-role: list;
+        accessible-label: root.item.label;
+        sub-column := VerticalLayout {
+            padding: Tokens.space-1;
+            for entry[index] in root.item.children: VerticalLayout {
+                property <int> mine: entry.id == root.sub-id ? index : -1;
+                property <length> at: self.mine >= 0 ? self.y : -1px;
+                changed mine => { if (self.mine >= 0 && root.sub >= 0) { root.sub = self.mine; } }
+                changed at => { if (self.at >= 0px) { root.sub-row-y = self.at; } }
+                init => { if (self.mine >= 0) { root.sub-row-y = self.at; } }
+                MenuRow {
+                    accessible-id: "menu-" + entry.id;
+                    label: entry.label;
+                    checkable: entry.checkable;
+                    checked: entry.checked;
+                    usable: entry.enabled;
+                    reason: entry.reason;
+                    highlighted: index == root.sub;
+                    ringed: index == root.sub;
+                    tool: root.tool;
+                    entered => { root.go-sub(index); }
+                    chosen => {
+                        root.go-sub(index);
+                        root.activate();
+                    }
+                }
+            }
+        }
+    }
+
+    // The reason of the highlighted disabled item, beside its menu: visible by keyboard too.
+    property <bool> explains: self.sub-open
+        ? !self.child.enabled && self.child.reason != ""
+        : !self.item.enabled && self.item.reason != "" && self.item.reason != self.notice;
+    if root.explains: Rectangle {
+        property <length> from: root.sub-open
+            ? (root.menu-x + Tokens.menu-width + Tokens.submenu-width <= root.width
+                ? root.menu-x + Tokens.menu-width : root.menu-x - Tokens.submenu-width)
+            : root.menu-x;
+        property <length> span: root.sub-open ? Tokens.submenu-width : Tokens.menu-width;
+        property <bool> right: self.from + self.span + self.width <= root.width;
+        x: max(0px, self.right ? self.from + self.span + Tokens.space-1 : self.from - self.width - Tokens.space-1);
+        y: clamp(root.menu-y + root.row-y + (root.sub-open ? root.sub-row-y - Tokens.space-1 : 0px),
+            0px, max(0px, root.height - self.height));
+        width: min(Tokens.menu-reason-width, max(root.width - self.from - self.span, self.from) - Tokens.space-1);
+        height: why.preferred-height;
+        background: Tokens.raised;
+        border-width: Tokens.hairline;
+        border-color: Tokens.control-border;
+        border-radius: Tokens.radius-small;
+        why := VerticalLayout {
+            padding: Tokens.space-2;
+            Text {
+                text: root.sub-open ? root.child.reason : root.item.reason;
+                color: Tokens.text;
+                font-size: Tokens.font-small;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+    }
+}

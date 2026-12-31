@@ -1,0 +1,81 @@
+// The "Signal" look of this window: the colours tt-ui lacks, resolved per theme, and the sizes
+// that follow the window. Mixes are sRGB and are made here once, not per row.
+import { Tokens } from "@tt-ui/widgets.slint";
+
+export global Signal {
+    pure function pick(light: color, night: color, contrast: color) -> color {
+        return Tokens.high-contrast ? contrast : Tokens.dark ? night : light;
+    }
+
+    out property <color> page: root.pick(#F5F6F9, #1C1F25, Tokens.hc-background);
+    out property <color> surface: root.pick(#FFFFFF, #252932, Tokens.hc-background);
+    out property <color> quiet: root.pick(#ECEFF4, #20242C, Tokens.hc-background);
+    out property <color> ink: root.pick(#181E2B, #F4F6FC, Tokens.hc-text);
+    out property <color> ink2: root.pick(#515C70, #BDC6D7, Tokens.hc-text);
+    out property <color> edge: root.pick(#7A8496, #838EA2, Tokens.hc-text);
+    out property <color> rule: root.pick(#DCE0E8, #3A404C, Tokens.hc-text);
+    out property <color> accent: root.pick(#82466E, #F3ACD4, Tokens.hc-highlight);
+    out property <color> selection: root.pick(#F3E6EE, #482E43, Tokens.hc-highlight);
+    /// Text and marks on the selection.
+    out property <color> selection-ink: root.pick(#181E2B, #F4F6FC, Tokens.hc-highlight-text);
+    out property <color> selection-ink2: root.pick(#515C70, #BDC6D7, Tokens.hc-highlight-text);
+    out property <color> warning: root.pick(#904009, #FFD499, Tokens.hc-text);
+    out property <color> warning-ground: root.pick(#FFEED4, #493624, Tokens.hc-background);
+
+    out property <color> cpu: root.pick(#245EC3, #8CBAFF, Tokens.hc-text);
+    out property <color> memory: root.pick(#7941AB, #D2A2FF, Tokens.hc-text);
+    out property <color> disk: root.pick(#13765D, #79DBB7, Tokens.hc-text);
+    out property <color> network: root.pick(#955300, #FFCA79, Tokens.hc-text);
+    out property <color> gpu: root.pick(#B24338, #FF9E93, Tokens.hc-text);
+    out property <color> battery: root.pick(#006C7A, #82DEE8, Tokens.hc-text);
+
+    /// By device kind: CPU, memory, disk, network, GPU, battery.
+    public pure function resource(kind: int) -> color {
+        return kind == 0 ? root.cpu : kind == 1 ? root.memory : kind == 2 ? root.disk
+            : kind == 3 ? root.network : kind == 4 ? root.gpu : kind == 5 ? root.battery
+            : root.accent;
+    }
+
+    /// `amount` of a resource colour over the raised surface; nothing in high contrast.
+    public pure function tint(colour: color, amount: float) -> color {
+        return Tokens.high-contrast ? root.surface : colour.mix(root.surface, amount);
+    }
+
+    // By the step of a number: 6 % at step 2, 10 % from step 3.
+    out property <color> cpu-6: root.tint(root.cpu, 0.06);
+    out property <color> cpu-10: root.tint(root.cpu, 0.10);
+    out property <color> memory-6: root.tint(root.memory, 0.06);
+    out property <color> memory-10: root.tint(root.memory, 0.10);
+    out property <color> disk-6: root.tint(root.disk, 0.06);
+    out property <color> disk-10: root.tint(root.disk, 0.10);
+    out property <color> gpu-6: root.tint(root.gpu, 0.06);
+    out property <color> gpu-10: root.tint(root.gpu, 0.10);
+}
+
+/// The window's size, told by the window: compact below 860 wide or 560 high, wide from 1280
+/// by 640, regular between.
+export global Size {
+    in-out property <length> width: 960px;
+    in-out property <length> height: 640px;
+    out property <bool> compact: self.width < 860px || self.height < 560px;
+    out property <bool> wide: !self.compact && self.width >= 1280px && self.height >= 640px;
+    /// Below 860 wide: columns fold and panels lie over the list, whatever the height.
+    out property <bool> narrow: self.width < 860px;
+    /// The tabs lose their icons and the interval its caption.
+    out property <bool> narrower: self.width < 760px;
+
+    out property <length> header: self.compact ? 44px : 54px;
+    out property <length> inset: self.compact ? 9px : self.wide ? 22px : 16px;
+    out property <length> gap: self.compact ? 8px : self.wide ? 18px : 12px;
+    out property <length> rail: self.compact ? 148px : self.wide ? 224px : 192px;
+    // Processes and Connections
+    out property <length> list-top: self.compact ? 8px : self.wide ? 18px : 10px;
+    out property <length> list-side: self.compact ? 8px : self.wide ? 18px : 12px;
+    out property <length> list-gap: self.compact ? 6px : self.wide ? 12px : 8px;
+    out property <length> table-head: self.compact ? 24px : 32px;
+    out property <length> row: self.wide ? 28px : 24px;
+    out property <length> cell-font: self.wide ? 14px : 12px;
+    /// An entry of the System info page list.
+    out property <length> page-row: self.compact ? 30px : 34px;
+    out property <length> details: self.wide ? 400px : self.narrow ? 320px : 300px;
+}

@@ -1,0 +1,93 @@
+import { Tokens, RowList, SettingRow, Switch, Tabs, Button, ButtonKind, InlineMessage, Severity } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { PageBody, PageTitle } from "../components/page.slint";
+
+export component GeneralPage inherits PageBody {
+    property <bool> confirming;
+
+    PageTitle { title: "General"; description: "Changes are saved automatically."; }
+    VerticalLayout {
+        padding-top: Tokens.space-3;
+        RowList {
+            SettingRow {
+                title: "Start with Windows";
+                line: AppState.startup-error == "";
+                Switch {
+                    label: "Start with Windows";
+                    checked: AppState.start-with-windows;
+                    accessible-id: "switch-start-with-windows";
+                    toggled(value) => { AppState.set-start-with-windows(value); }
+                }
+            }
+            if AppState.startup-error != "": InlineMessage { text: AppState.startup-error; severity: Severity.warning; }
+            SettingRow {
+                title: "Theme";
+                Tabs {
+                    label: "Theme";
+                    current: AppState.theme;
+                    items: [
+                        { text: "System", id: "theme-system" },
+                        { text: "Light", id: "theme-light" },
+                        { text: "Dark", id: "theme-dark" },
+                    ];
+                    selection-requested(index) => { AppState.choose-theme(index); }
+                }
+            }
+            SettingRow {
+                title: "Play sounds";
+                Switch {
+                    label: "Play sounds";
+                    checked: AppState.play-sounds;
+                    accessible-id: "switch-play-sounds";
+                    toggled(value) => { AppState.set-play-sounds(value); }
+                }
+            }
+            SettingRow {
+                title: "Settings folder";
+                description: "Holds settings.toml.";
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Open folder";
+                        accessible-id: "open-settings-folder";
+                        clicked => { AppState.open-settings-folder(); }
+                    }
+                }
+            }
+            SettingRow {
+                title: "Reset settings";
+                description: "Puts every setting and shortcut back to default.";
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Reset";
+                        accessible-id: "reset-settings";
+                        clicked => { root.confirming = true; }
+                    }
+                }
+            }
+        }
+        if root.confirming: HorizontalLayout {
+            padding-top: Tokens.space-3;
+            spacing: Tokens.space-2;
+            Text {
+                text: "Reset every setting and shortcut? Your notes and colors stay.";
+                color: Tokens.text;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+            Button {
+                text: "Reset everything";
+                kind: ButtonKind.danger;
+                accessible-id: "reset-confirm";
+                clicked => { root.confirming = false; AppState.reset-settings(); }
+            }
+            Button {
+                text: "Cancel";
+                accessible-id: "reset-cancel";
+                clicked => { root.confirming = false; }
+            }
+        }
+    }
+}

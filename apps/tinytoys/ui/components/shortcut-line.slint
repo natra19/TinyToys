@@ -1,0 +1,19 @@
+import { ShortcutEditor, ShortcutState, Tool } from "@tt-ui/widgets.slint";
+import { AppState, ShortcutRow } from "../state.slint";
+
+// The editor of one action, wired to Rust. Accessible id `shortcut-<action>`.
+export component ShortcutLine inherits ShortcutEditor {
+    in property <ShortcutRow> data;
+
+    keys: self.data.keys;
+    state: self.data.state;
+    label: self.data.label;
+    error-text: self.data.error;
+    accessible-id: "shortcut-" + self.data.action;
+    horizontal-stretch: 0;
+    start => { AppState.record(self.data.action); }
+    clear => { AppState.clear(self.data.action); }
+    reset => { AppState.reset(self.data.action); }
+    cancel => { AppState.cancel-recording(); }
+    capture-changed(on) => { AppState.capture-keys(on); }
+}

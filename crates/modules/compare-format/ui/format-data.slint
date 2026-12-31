@@ -1,0 +1,82 @@
+// What the Format tab shows and what it is told. `window/format.rs` owns every value.
+import { ViewerView, ViewerEvent } from "@tt-ui/viewer/types.slint";
+import { PaneState } from "input-pane.slint";
+
+export struct DuplicateRow { text: string }
+
+export global FormatData {
+    in property <PaneState> input;
+    in property <ViewerView> input-view;
+    in-out property <string> input-text;
+    in-out property <int> input-caret;
+    in-out property <int> input-anchor;
+    in-out property <int> input-focus-done;
+
+    in property <[string]> formats;
+    in property <int> format;
+    // 0 Beautify, 1 Minify
+    in property <int> mode;
+    in property <bool> mode-enabled: true;
+    in property <[string]> indents;
+    in property <int> indent;
+    // 0 Text, 1 Tree
+    in property <int> view;
+    in property <bool> view-enabled: true;
+
+    in property <ViewerView> result-view;
+    in property <ViewerView> tree-view;
+    // 0 nothing to show but the message, 1 the result text, 2 the tree
+    in property <int> result;
+    in property <string> message;
+    in property <string> hint;
+    in property <bool> message-is-error;
+    // Copy and Save
+    in property <bool> ready;
+
+    in property <string> search;
+    in property <string> search-count;
+    in property <int> search-serial;
+    in-out property <int> search-done;
+    in property <bool> has-node;
+
+    // 0 plain, 1 valid, 2 error, 3 warning
+    in property <int> status-kind;
+    in property <string> status;
+    // the verdict as the block shows it, and the line under it
+    in property <string> title;
+    in property <string> detail;
+    // the first duplicate key in full
+    in property <string> duplicate-first;
+    in property <bool> can-go-to-error;
+    in property <string> duplicates;
+    in property <[DuplicateRow]> duplicate-rows;
+    in property <bool> duplicates-open;
+    in property <bool> working;
+    in property <string> size;
+
+    callback edited();
+    callback paste();
+    callback open();
+    callback clear();
+    callback input-event(ViewerEvent) -> bool;
+    callback result-event(ViewerEvent) -> bool;
+    callback tree-event(ViewerEvent) -> bool;
+    callback format-requested(int);
+    callback mode-requested(int);
+    callback indent-requested(int);
+    callback view-requested(int);
+    callback copy-result();
+    callback save-as();
+    callback search-edited(string);
+    callback search-step(int);
+    callback expand-all();
+    callback collapse-all();
+    callback copy-path();
+    callback copy-value();
+    callback go-to-error();
+    callback toggle-duplicates();
+    callback cancel();
+    // the status button with the keyboard: 0 none, 1 go to error, 2 cancel, 3 duplicates
+    in-out property <int> status-focus;
+    callback keyboard-lost();
+}

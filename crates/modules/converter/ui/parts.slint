@@ -1,0 +1,135 @@
+// Parts the tabs share: sizes, keyboard requests, the clock-change banner.
+import { Tokens, Tool, Icons, Icon, Button, Pressable, FocusRing } from "@tt-ui/widgets.slint";
+
+/// Sizes of this window that no shared token covers.
+export global Dim {
+    out property <length> window-width: 760px;
+    out property <length> window-height: 540px;
+    out property <length> window-min-width: 640px;
+    out property <length> window-min-height: 440px;
+    // below this width the rail shows icons only and the time results stack
+    out property <length> narrow-below: 700px;
+    out property <length> strip-height: 44px;
+    out property <length> chip-height: 24px;
+    // the toast sits above the footer of the Time zones tab
+    out property <length> toast-above-footer: 52px;
+
+    // Units
+    out property <length> rail-width: 148px;
+    out property <length> rail-compact: 44px;
+    out property <length> rail-item-min: 26px;
+    out property <length> rail-item-max: 34px;
+    out property <length> input-height: 56px;
+    out property <length> swap-column: 56px;
+    // the right column is this much wider than the left one
+    out property <float> result-stretch: 1.1;
+    out property <length> tile-min: 48px;
+    out property <length> tile-max: 56px;
+
+    // Time
+    out property <length> hero-height: 52px;
+    out property <length> out-row: 28px;
+    out property <length> out-head: 20px;
+    out property <length> out-button: 24px;
+    // label columns of the results: one column, then the two of a timestamp
+    out property <length> out-label: 128px;
+    out property <length> out-label-people: 72px;
+    out property <length> out-label-machines: 112px;
+    out property <float> people-share: 0.528;
+    out property <length> field-caption: 44px;
+}
+
+/// Rust bumps `serial` to put the keyboard into the shown tab's input, and `results` to put it
+/// on the Time tab's result list.
+export global FocusRequest {
+    in property <int> serial;
+    in property <int> results;
+    // false while the keyboard stays on the tab strip or the time mode control
+    in property <bool> follow: true;
+}
+
+export struct ResultRow {
+    label: string,
+    value: string,
+    id: string,
+}
+
+/// A typed time that a clock change skips or repeats: the question and its two answers.
+export component ClockBanner inherits Rectangle {
+    in property <string> text;
+    in property <[string]> options;
+    in property <string> id-prefix: "time-choice-";
+    callback chosen(int);
+
+    border-radius: Tokens.radius-item;
+    border-width: Tokens.hairline;
+    border-color: Tokens.control-border;
+    background: Tokens.warning-fill;
+    accessible-role: groupbox;
+    accessible-label: self.text;
+    accessible-live-region: polite;
+
+    VerticalLayout {
+        padding: Tokens.space-2;
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-3;
+        spacing: Tokens.space-2;
+        HorizontalLayout {
+            spacing: Tokens.space-2;
+            VerticalLayout {
+                alignment: start;
+                Icon { source: Icons.warning; tint: Tokens.warning; }
+            }
+            Text {
+                text: root.text;
+                color: Tokens.text;
+                font-size: Tokens.font-small;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+        if root.options.length > 0: HorizontalLayout {
+            spacing: Tokens.space-2;
+            alignment: start;
+            for option[index] in root.options: Button {
+                text: option;
+                tool: Tool.converter;
+                on-block: true;
+                accessible-id: root.id-prefix + index;
+                clicked => { root.chosen(index); }
+            }
+        }
+    }
+}
+
+/// A `Use <unit>` button.
+export component Chip inherits Pressable {
+    in property <string> text;
+    height: Dim.chip-height;
+    preferred-width: caption.preferred-width + 2 * Tokens.space-2;
+    min-width: self.preferred-width;
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: self.text;
+    accessible-action-default => { self.activated(); }
+
+    Rectangle {
+        border-radius: Tokens.radius-control;
+        border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+        border-color: Tokens.text;
+        background: root.hovered ? Tokens.hover : Tokens.raised;
+        caption := Text {
+            width: parent.width;
+            height: parent.height;
+            text: root.text;
+            color: Tokens.text;
+            font-size: Tokens.font-small;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    if root.ring: FocusRing { tool: Tool.converter; }
+}

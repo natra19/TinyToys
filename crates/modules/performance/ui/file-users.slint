@@ -1,0 +1,154 @@
+// "Who is using this file", in the place of the details panel.
+import { Signal } from "signal.slint";
+import { Tokens, Tool, Button, IconButton, ScrollArea, Icons } from "@tt-ui/widgets.slint";
+import { FileData, FileRow, FileFocus } from "data.slint";
+
+component Action inherits Button {
+    tool: Tool.performance;
+}
+
+component Small inherits Text {
+    color: Signal.ink2;
+    font-size: Tokens.font-small;
+    wrap: word-wrap;
+}
+
+component Entry inherits VerticalLayout {
+    in property <FileRow> item;
+    in property <int> index;
+    in property <bool> raised;
+    spacing: Tokens.space-1;
+    Text {
+        text: root.item.name;
+        color: Signal.ink;
+        font-weight: Tokens.weight-strong;
+        wrap: word-wrap;
+    }
+    Small { text: root.item.detail; }
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        alignment: start;
+        Action {
+            on-raised: root.raised;
+            text: "Show";
+            label: "Show " + root.item.name;
+            clicked => { FileData.show-clicked(root.index); }
+        }
+        Action {
+            on-raised: root.raised;
+            text: "End task";
+            label: "End task " + root.item.name;
+            enabled: root.item.can-end;
+            hint: root.item.reason;
+            clicked => { FileData.end-clicked(root.index); }
+        }
+    }
+    if root.item.reason != "": Small { text: root.item.reason; }
+}
+
+export component FileUsersPanel inherits Rectangle {
+    /// Over the list, on a narrow window.
+    in property <bool> overlay;
+    background: Signal.surface;
+    border-radius: Tokens.radius-block;
+    border-width: root.overlay || Tokens.high-contrast ? Tokens.hairline : 0px;
+    border-color: root.overlay ? Signal.edge : Signal.rule;
+    accessible-role: groupbox;
+    accessible-label: "Who is using this file";
+    accessible-id: "file-users";
+    // a click must not reach the rows behind
+    TouchArea { scroll-event(e) => { accept } }
+
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(e) => {
+            if (e.text == Key.F5) { FileData.again-clicked(); return accept; }
+            reject
+        }
+        VerticalLayout {
+            padding-left: Tokens.space-3;
+            padding-top: Tokens.space-1;
+            spacing: Tokens.space-2;
+            VerticalLayout {
+                vertical-stretch: 0;
+                padding-right: Tokens.space-2;
+                spacing: Tokens.space-1;
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    Text {
+                        text: "Who is using this file";
+                        color: Signal.ink;
+                        font-size: Tokens.font-block;
+                        font-weight: Tokens.weight-strong;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        min-width: 0;
+                        wrap: word-wrap;
+                    }
+                    IconButton {
+                        icon: Icons.dismiss;
+                        label: "Close file users";
+                        tool: Tool.performance;
+                        accessible-id: "file-users-close";
+                        clicked => { FileData.close-clicked(); }
+                    }
+                }
+                Small { text: FileData.path; wrap: char-wrap; accessible-id: "file-users-path"; }
+            }
+            Rectangle { height: Tokens.hairline; background: Signal.rule; }
+            ScrollArea {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    padding-right: Tokens.space-3;
+                    padding-bottom: Tokens.space-2;
+                    spacing: Tokens.space-2;
+                    if FileData.message != "": Text {
+                        text: FileData.message;
+                        color: Signal.ink;
+                        font-size: Tokens.font-small;
+                        wrap: word-wrap;
+                        accessible-id: "file-users-message";
+                    }
+                    for item[i] in FileData.rows: Entry {
+                        item: item;
+                        index: i;
+                        raised: root.overlay;
+                    }
+                }
+            }
+            VerticalLayout {
+                vertical-stretch: 0;
+                padding-right: Tokens.space-2;
+                padding-bottom: Tokens.space-2;
+                spacing: Tokens.space-2;
+                if FileData.note != "": Rectangle { height: Tokens.hairline; background: Signal.rule; }
+                if FileData.note != "": Small { text: FileData.note; accessible-id: "file-users-note"; }
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    alignment: start;
+                    again := Action {
+                        on-raised: root.overlay;
+                        text: "Check again";
+                        accessible-id: "file-users-again";
+                        enabled: FileData.can-again;
+                        clicked => { FileData.again-clicked(); }
+                    }
+                    choose := Action {
+                        on-raised: root.overlay;
+                        text: "Choose another file…";
+                        accessible-id: "file-users-choose";
+                        clicked => { FileData.choose-clicked(); }
+                    }
+                }
+            }
+        }
+        property <int> serial: FileData.focus-serial;
+        function take() {
+            if (FileData.focus == FileFocus.choose) { choose.focus(); } else { again.focus(); }
+        }
+        changed serial => { self.take(); }
+        init => { self.take(); }
+    }
+}

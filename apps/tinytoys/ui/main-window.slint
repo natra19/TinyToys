@@ -1,0 +1,105 @@
+import { Tokens, InlineMessage, Severity, FocusTipLayer } from "@tt-ui/widgets.slint";
+import { AppState } from "state.slint";
+import { Sidebar } from "sidebar.slint";
+import { OverviewPage } from "pages/overview.slint";
+import { AdvancedCopyPage } from "pages/advanced-copy.slint";
+import { AlwaysOnTopPage } from "pages/always-on-top.slint";
+import { ColorPickerPage } from "pages/color-picker.slint";
+import { AwakePage, AwakeState } from "pages/awake.slint";
+import { ConverterPage } from "pages/converter.slint";
+import { CompareFormatPage } from "pages/compare-format.slint";
+import { DeskNotesPage } from "pages/desk-notes.slint";
+import { PerformancePage } from "pages/performance.slint";
+import { ScreenCapturePage } from "pages/screen-capture.slint";
+import { HttpClientPage } from "pages/http-client.slint";
+import { QuickAccessPage } from "pages/quick-access.slint";
+import { QuickSwitchPage } from "pages/quick-switch.slint";
+import { ShortcutsPage } from "pages/shortcuts.slint";
+import { GeneralPage } from "pages/general.slint";
+import { AboutPage } from "pages/about.slint";
+
+export component MainWindow inherits Window {
+    /// 0 Overview, then the tools in order, then Quick Access, Quick Switch, Shortcuts,
+    /// General and About.
+    in-out property <int> page;
+    /// Device scale factor pushed from Rust for one-time cumulative sidebar boundary rounding.
+    in-out property <float> scale-factor: 1.0;
+    /// Relaxed when the monitor work area itself is smaller than 720x480 client.
+    in-out property <length> min-client-width: 720px;
+    in-out property <length> min-client-height: 480px;
+    property <int> tool-count: AppState.tools.length;
+    // the page after the tools, or none while there are no tools yet
+    property <int> app-page: self.tool-count > 0 ? self.page - self.tool-count : 0;
+    // Show decorative header art only when H >= 620 and page width P >= 600.
+    property <bool> narrow: self.height < 620px || (self.width - nav.width - 2 * Tokens.space-4) < 600px;
+
+    title: "TinyToys";
+    preferred-width: 960px;
+    preferred-height: 720px;
+    min-width: self.min-client-width;
+    min-height: self.min-client-height;
+    background: Tokens.bg;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    changed page => { AppState.cancel-recording(); }
+
+    // The Awake countdown: the seconds on its page, on the Overview the minutes left of "Keep
+    // awake for" (mode 2), the only line there that changes.
+    Timer {
+        interval: 1s;
+        running: AwakeState.counting && !AwakeState.minimized
+            && (root.page == 6 || (root.page == 0 && AwakeState.mode == 2));
+        triggered => { AwakeState.tick(); }
+    }
+
+    HorizontalLayout {
+        // sized by the window, so that the sidebar can depend on the width
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        nav := Sidebar {
+            page: root.page;
+            window-width: root.width;
+            scale-factor: root.scale-factor;
+            choose(page) => { root.page = page; }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            background: Tokens.surface;
+            border-top-left-radius: Tokens.radius-block;
+            VerticalLayout {
+                if AppState.save-error != "": VerticalLayout {
+                    padding: Tokens.space-2;
+                    InlineMessage { text: AppState.save-error; severity: Severity.error; }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    if root.page == 0: OverviewPage { window-height: root.height; open-tool(index) => { root.page = index + 1; } }
+                    // the order of `AppState.tools`
+                    if root.page == 1 && root.tool-count > 0: ScreenCapturePage { narrow: root.narrow; }
+                    if root.page == 2: ColorPickerPage { narrow: root.narrow; }
+                    if root.page == 3: AdvancedCopyPage { narrow: root.narrow; }
+                    if root.page == 4: DeskNotesPage { narrow: root.narrow; }
+                    if root.page == 5: AlwaysOnTopPage { narrow: root.narrow; }
+                    if root.page == 6: AwakePage { narrow: root.narrow; }
+                    if root.page == 7: PerformancePage { narrow: root.narrow; }
+                    if root.page == 8: CompareFormatPage { narrow: root.narrow; }
+                    if root.page == 9: ConverterPage { narrow: root.narrow; }
+                    // only with all ten tools, or this is an app page
+                    if root.page == 10 && root.tool-count > 9: HttpClientPage { narrow: root.narrow; }
+                    if root.app-page == 1: QuickAccessPage { narrow: root.narrow; }
+                    if root.app-page == 2: QuickSwitchPage { narrow: root.narrow; }
+                    if root.app-page == 3: ShortcutsPage { }
+                    if root.app-page == 4: GeneralPage { }
+                    if root.app-page == 5: AboutPage { }
+                }
+            }
+        }
+    }
+    FocusTipLayer {
+        width: root.width;
+        height: root.height;
+    }
+}

@@ -1,0 +1,223 @@
+// The window's own one-line field. Pasting is done by the app, which reads the clipboard with
+// the privacy check: Slint's own paste is never reached. A secret is masked until revealed and
+// is never copied from here.
+import { Tokens, Tool } from "@tt-ui/widgets.slint";
+import { HttpData, VarMark } from "data.slint";
+
+export component Field inherits Rectangle {
+    in property <string> value;
+    in property <string> key;
+    in property <string> label;
+    in property <string> placeholder;
+    in property <string> id;
+    in property <bool> mono: true;
+    in property <bool> secret;
+    in property <bool> revealed;
+    in property <bool> quiet;
+    in property <bool> enabled: true;
+    // the variables in the value, highlighted
+    in property <[VarMark]> marks;
+    // whether the caret's place is told to Rust, for the variable card
+    in property <bool> report-caret;
+    // a path: while not edited its end stays in sight, and the whole is in the tooltip
+    in property <bool> tail;
+    property <bool> cut: self.tail && !input.has-focus && input.preferred-width > self.width - 2 * Tokens.space-2;
+    property <length> offset: self.cut ? input.preferred-width + Tokens.stroke - self.width + 2 * Tokens.space-2
+        : input.scroll;
+    out property <bool> has-focus: input.has-focus;
+    callback key-event(KeyEvent) -> EventResult;
+    property <length> caret-x;
+    property <bool> completing: HttpData.comp-key != "" && HttpData.comp-key == root.key;
+    // tells where the list of variables belongs, then what there is to complete
+    function complete(typed: bool) {
+        if (!typed && !self.completing) { return; }
+        HttpData.comp-x = self.absolute-position.x + Tokens.space-2 + max(0px, self.caret-x - self.offset);
+        HttpData.comp-y = self.absolute-position.y + self.height;
+        HttpData.comp-field = self.height;
+        HttpData.complete(root.key, input.text, input.cursor-position-byte-offset, typed);
+    }
+
+    public function focus-all() {
+        input.focus();
+        input.select-all();
+    }
+
+    height: Tokens.control-height;
+    min-width: Tokens.number-width;
+    preferred-width: Tokens.field-width;
+    forward-focus: input;
+    border-radius: Tokens.radius-control;
+    border-width: input.has-focus ? Tokens.stroke : root.quiet ? 0px : Tokens.hairline;
+    border-color: input.has-focus ? Tokens.tool(Tool.http).mid : root.enabled ? Tokens.control-border : Tokens.disabled;
+    background: root.quiet && !input.has-focus ? transparent : Tokens.raised;
+
+    accessible-role: AccessibleRole.text-input;
+    accessible-label: root.label;
+    accessible-id: root.id;
+    accessible-value: root.secret && !root.revealed ? "" : input.text;
+    accessible-placeholder-text: root.placeholder;
+    accessible-enabled: root.enabled;
+    accessible-action-set-value(value) => {
+        if (root.enabled) {
+            input.text = value;
+            HttpData.edited(root.key, value);
+        }
+    }
+
+    property <string> wanted: root.value;
+    function follow() {
+        if (input.text != root.wanted) {
+            input.text = root.wanted;
+            // what was typed was rewritten (an encoded `&`): the caret goes behind it
+            if (input.has-focus) {
+                input.set-selection-offsets(1000000, 1000000);
+            }
+        }
+    }
+    init => { self.follow(); }
+    changed wanted => { self.follow(); }
+    property <int> serial: HttpData.paste-serial;
+    changed serial => {
+        if (HttpData.paste-key == root.key) {
+            input.text = HttpData.paste-text;
+            input.set-selection-offsets(HttpData.paste-caret, HttpData.paste-caret);
+            HttpData.edited(root.key, input.text);
+        }
+    }
+
+    Rectangle {
+        x: Tokens.space-2;
+        width: parent.width - 2 * Tokens.space-2;
+        clip: true;
+        if input.text == "" && input.preedit-text == "": Text {
+            width: parent.width;
+            height: parent.height;
+            text: root.placeholder;
+            color: Tokens.text2;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: AccessibleRole.none;
+        }
+        for mark in root.marks: Rectangle {
+            property <length> size: 13px;
+            property <bool> under: hover.has-hover && hover.mouse-x >= self.x && hover.mouse-x < self.x + self.width;
+            changed under => { HttpData.edited(self.under ? "hover-var" : "hover-end", mark.text); }
+            before := Text {
+                text: mark.prefix;
+                visible: false;
+                font-family: Tokens.mono-font;
+                font-size: parent.size;
+                accessible-role: AccessibleRole.none;
+            }
+            self-text := Text {
+                text: mark.text;
+                visible: false;
+                font-family: Tokens.mono-font;
+                font-size: parent.size;
+                accessible-role: AccessibleRole.none;
+            }
+            // an empty Text still has a width of its own
+            x: (mark.prefix == "" ? 0px : before.preferred-width) - root.offset;
+            y: (parent.height - 20px) / 2;
+            width: self-text.preferred-width;
+            height: 20px;
+            border-radius: Tokens.radius-small;
+            background: mark.missing ? Tokens.warning-fill : Tokens.tool(Tool.http).tint;
+            border-width: mark.missing || Tokens.high-contrast ? Tokens.hairline : 0px;
+            border-color: mark.missing ? Tokens.warning : Tokens.text;
+        }
+        // around the input, so that it sees the pointer without taking it away
+        hover := TouchArea {
+            mouse-cursor: MouseCursor.text;
+            input := TextInput {
+                property <length> scroll;
+                x: -root.offset;
+                width: max(parent.width, self.preferred-width + Tokens.stroke);
+                height: parent.height;
+                single-line: true;
+                wrap: no-wrap;
+                vertical-alignment: center;
+                enabled: root.enabled;
+                input-type: root.secret && !root.revealed ? InputType.password : InputType.text;
+                color: root.enabled ? Tokens.text : Tokens.disabled;
+                font-family: root.mono ? Tokens.mono-font : Tokens.font;
+                font-size: root.mono ? 13px : Tokens.font-body;
+                selection-background-color: Tokens.tool(Tool.http).mid;
+                selection-foreground-color: Tokens.tool(Tool.http).on-mid;
+                accessible-role: AccessibleRole.none;
+                edited => {
+                    HttpData.edited(root.key, self.text);
+                    root.complete(true);
+                }
+                accepted => { HttpData.act(root.key + ":accept", 0); }
+                cursor-position-changed(at) => {
+                    if (root.report-caret && self.has-focus) { HttpData.act("caret", self.cursor-position-byte-offset); }
+                    self.scroll = clamp(self.scroll, max(0px, at.x + Tokens.stroke - parent.width), max(0px, at.x));
+                    root.caret-x = at.x;
+                    root.complete(false);
+                }
+                changed has-focus => {
+                    if (!self.has-focus) {
+                        self.scroll = 0px;
+                        if (root.completing) { HttpData.act("comp-close", 0); }
+                    }
+                }
+                key-pressed(e) => {
+                    // the offered variables; never while a word is being composed
+                    if (root.completing && HttpData.comp-items.length > 0 && self.preedit-text == ""
+                        && !e.modifiers.control && !e.modifiers.alt && !e.modifiers.shift) {
+                        if (e.text == Key.DownArrow) { HttpData.act("comp-move", 1); return accept; }
+                        if (e.text == Key.UpArrow) { HttpData.act("comp-move", -1); return accept; }
+                        if (e.text == Key.Return || e.text == Key.Tab) { HttpData.act("comp-pick", HttpData.comp-at); return accept; }
+                    }
+                    if ((e.modifiers.control && !e.modifiers.shift && !e.modifiers.alt && (e.text == "v" || e.text == "V"))
+                        || (e.modifiers.shift && !e.modifiers.control && e.text == Key.Insert)) {
+                        if (!e.repeat) {
+                            HttpData.paste-requested(root.key, self.text, self.anchor-position-byte-offset, self.cursor-position-byte-offset);
+                        }
+                        return accept;
+                    }
+                    if (root.secret && e.modifiers.control && (e.text == "c" || e.text == "C" || e.text == "x" || e.text == "X")) {
+                        return accept;
+                    }
+                    root.key-event(e)
+                }
+            }
+        }
+        // says that the start is cut off
+        if root.cut: Rectangle {
+            x: 0;
+            width: more.preferred-width + 2px;
+            height: parent.height - 2 * Tokens.stroke;
+            y: Tokens.stroke;
+            background: root.quiet ? Tokens.surface : root.background;
+            more := Text {
+                x: 0;
+                height: parent.height;
+                text: "…";
+                color: Tokens.text2;
+                font-family: Tokens.mono-font;
+                font-size: 13px;
+                vertical-alignment: center;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+    }
+    if root.tail && root.value != "": Tooltip {
+        Rectangle {
+            width: 420px;
+            height: whole.preferred-height + 2 * Tokens.space-1;
+            background: Tokens.text;
+            border-radius: Tokens.radius-control;
+            whole := Text {
+                x: Tokens.space-2;
+                y: Tokens.space-1;
+                width: parent.width - 2 * self.x;
+                text: root.value;
+                color: Tokens.surface;
+                font-size: Tokens.font-small;
+                wrap: char-wrap;
+            }
+        }
+    }
+}

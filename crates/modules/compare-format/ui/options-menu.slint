@@ -1,0 +1,37 @@
+// The Options menu of Compare: four switches and the three ways to treat whitespace. It stays
+// open while they are chosen; Esc, Tab or a click outside closes it.
+import { Tokens, Tool, ContextMenu } from "@tt-ui/widgets.slint";
+import { CompareData } from "compare-data.slint";
+
+export component OptionsMenu inherits ContextMenu {
+    at-x: CompareData.menu-x;
+    at-y: CompareData.menu-y;
+    label: "Options";
+    tool: Tool.compare;
+    keep-open: true;
+    // the ids get the menu's `menu-` in front
+    items: [
+        { id: "as-json", label: "Compare as JSON", checkable: true, checked: CompareData.as-json, enabled: true },
+        { id: "ignore-case", label: "Ignore case", checkable: true, checked: CompareData.ignore-case, enabled: true },
+        { id: "ignore-eol", label: "Ignore line endings", checkable: true, checked: CompareData.ignore-eol, enabled: true },
+        { id: "collapse", label: "Collapse unchanged", checkable: true, checked: CompareData.collapse, enabled: true },
+        { separator: true, label: "Whitespace" },
+        { id: "whitespace-keep", label: "Compare all", checkable: true, checked: CompareData.whitespace == 0, enabled: true },
+        { id: "whitespace-trailing", label: "Ignore trailing", checkable: true, checked: CompareData.whitespace == 1, enabled: true },
+        { id: "whitespace-all", label: "Ignore all", checkable: true, checked: CompareData.whitespace == 2, enabled: true },
+    ];
+    picked(id) => {
+        if (id == "as-json") { CompareData.as-json-requested(!CompareData.as-json); }
+        else if (id == "ignore-case") { CompareData.ignore-case-requested(!CompareData.ignore-case); }
+        else if (id == "ignore-eol") { CompareData.ignore-eol-requested(!CompareData.ignore-eol); }
+        else if (id == "collapse") { CompareData.collapse-requested(!CompareData.collapse); }
+        else {
+            CompareData.whitespace-requested(id == "whitespace-trailing" ? 1 : id == "whitespace-all" ? 2 : 0);
+        }
+    }
+    closed => {
+        CompareData.menu-open = false;
+        // back to the button that opened it
+        CompareData.options-focus-serial += 1;
+    }
+}

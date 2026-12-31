@@ -1,0 +1,134 @@
+import { Tokens, Tool, SettingGroup, RowList, SettingRow, NumberField, Tabs, Button } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { ToolPage } from "../components/tool-page.slint";
+
+// Rust owns every value; the UI only displays it and sends intent.
+export global DeskNotesState {
+    // Straw, Clay, Sage, Mist, Lilac, Paper
+    in property <int> color;
+    in property <int> text-size;
+    in property <int> trash-days;
+
+    // an action id of the tool
+    callback run(string);
+    callback choose-color(int);
+    callback set-text-size(int);
+    callback set-trash-days(int);
+    callback open-folder();
+}
+
+export component DeskNotesPage inherits ToolPage {
+    index: 3;
+    description: "Write notes that stay on your desktop.";
+    property <bool> on: AppState.tools[3].on;
+
+    SettingGroup {
+        title: "Notes";
+        enabled: root.on;
+        HorizontalLayout {
+            alignment: start;
+            spacing: Tokens.space-2;
+            padding-top: Tokens.space-1;
+            padding-bottom: Tokens.space-1;
+            Button {
+                text: "New note";
+                tool: Tool.notes;
+                enabled: root.on;
+                accessible-id: "new-note-button";
+                clicked => { DeskNotesState.run("new-note"); }
+            }
+            Button {
+                text: "New checklist";
+                tool: Tool.notes;
+                enabled: root.on;
+                accessible-id: "new-checklist-button";
+                clicked => { DeskNotesState.run("new-checklist"); }
+            }
+            Button {
+                text: "All notes";
+                tool: Tool.notes;
+                enabled: root.on;
+                accessible-id: "all-notes-button";
+                clicked => { DeskNotesState.run("all-notes"); }
+            }
+        }
+    }
+    SettingGroup {
+        title: "New notes";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Color";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    Tabs {
+                        label: "Color of new notes";
+                        tool: Tool.notes;
+                        enabled: root.on;
+                        items: [
+                            { text: "Straw", id: "note-color-straw" },
+                            { text: "Clay", id: "note-color-clay" },
+                            { text: "Sage", id: "note-color-sage" },
+                            { text: "Mist", id: "note-color-mist" },
+                            { text: "Lilac", id: "note-color-lilac" },
+                            { text: "Paper", id: "note-color-paper" },
+                        ];
+                        current: DeskNotesState.color;
+                        accessible-id: "note-color";
+                        selection-requested(choice) => { DeskNotesState.choose-color(choice); }
+                    }
+                }
+            }
+            SettingRow {
+                title: "Text size";
+                enabled: root.on;
+                NumberField {
+                    label: "Text size of new notes";
+                    tool: Tool.notes;
+                    enabled: root.on;
+                    value: DeskNotesState.text-size;
+                    minimum: 12;
+                    maximum: 24;
+                    accessible-id: "note-text-size";
+                    value-requested(value) => { DeskNotesState.set-text-size(value); }
+                }
+            }
+        }
+    }
+    SettingGroup {
+        title: "Storage";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Keep deleted notes for";
+                enabled: root.on;
+                NumberField {
+                    label: "Days to keep deleted notes";
+                    tool: Tool.notes;
+                    enabled: root.on;
+                    value: DeskNotesState.trash-days;
+                    minimum: 1;
+                    maximum: 365;
+                    unit: "days";
+                    accessible-id: "trash-days";
+                    value-requested(value) => { DeskNotesState.set-trash-days(value); }
+                }
+            }
+            SettingRow {
+                title: "Notes folder";
+                description: "Each note is a Markdown file on this computer.";
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Open folder";
+                        label: "Open notes folder";
+                        tool: Tool.notes;
+                        accessible-id: "open-notes-folder";
+                        clicked => { DeskNotesState.open-folder(); }
+                    }
+                }
+            }
+        }
+    }
+}

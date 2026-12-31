@@ -1,0 +1,398 @@
+// The request's Cookies tab, where cookies are typed or pasted, and its `Paste cookies` dialog.
+import { ListView } from "std-widgets.slint";
+import { Tokens, Tool, Icons, Button, ButtonKind, IconButton } from "@tt-ui/widgets.slint";
+import { FocusReveal } from "@tt-ui/widgets/base.slint";
+import { ScrollArea } from "@tt-ui/widgets/scroll.slint";
+import { HttpData } from "data.slint";
+import { Field } from "field.slint";
+import { Editor } from "editor.slint";
+import { Sheet } from "sheet.slint";
+import { Hint } from "common.slint";
+
+// `kind`: 0 heading, 1 a cookie, 2 the empty new row, 3 `Other hosts`
+export struct CookieLine { kind: int, name: string, value: string, domain: string, path: string, expires: string, revealed: bool, open: bool, note: string }
+export struct CookiePreview { name: string, place: string, note: string, problem: bool }
+
+export global CookieData {
+    in property <string> label: "Cookies";
+    // why nothing of the list is sent
+    in property <string> note;
+    in property <string> host;
+    in property <int> count;
+    in property <[CookieLine]> lines;
+    in property <bool> paste-open;
+    in property <string> paste-text;
+    // the text is shown only after `Show input`; else this line stands for it
+    in property <bool> paste-shown;
+    in property <string> paste-count;
+    in property <int> paste-rehidden;
+    in property <string> paste-host;
+    in property <[CookiePreview]> preview;
+    in property <string> add-label: "Add cookies";
+    in property <bool> can-add;
+}
+
+component Column inherits Text {
+    color: Tokens.text2;
+    font-size: Tokens.font-small;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component Cell inherits Field {
+    quiet: true;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    min-width: 0px;
+}
+
+export component CookieEditor inherits VerticalLayout {
+    // the header and the rows share these widths
+    property <length> expires-width: 148px;
+    property <length> buttons: 2 * Tokens.control-height + Tokens.space-1;
+    property <length> free: self.width - self.expires-width - self.buttons - 5 * Tokens.space-1
+        - Tokens.space-3 - Tokens.space-2;
+    property <length> name-width: self.free * 0.24;
+    property <length> value-width: self.free * 0.34;
+    property <length> domain-width: self.free * 0.28;
+    property <length> path-width: self.free * 0.14;
+    accessible-role: AccessibleRole.table;
+    accessible-label: "Cookies";
+
+    HorizontalLayout {
+        height: 32px;
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-2;
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: CookieData.host == "" ? "Cookies" : "Cookies for " + CookieData.host;
+            color: Tokens.text;
+            font-weight: Tokens.weight-strong;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Button {
+            text: "Paste cookies…";
+            label: "Paste cookies…";
+            icon: Icons.clipboard-paste;
+            tool: Tool.http;
+            height: 32px;
+            accessible-id: "http-cookie-paste";
+            clicked => { HttpData.act("cookie-paste", 0); }
+        }
+    }
+    HorizontalLayout {
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-3;
+        Hint { text: "Paste a Cookie header or rows from your browser’s developer tools."; }
+    }
+    if CookieData.note != "": Rectangle {
+        height: told.preferred-height + 2 * Tokens.space-1;
+        background: Tokens.warning-fill;
+        told := Text {
+            x: Tokens.space-3;
+            width: parent.width - 2 * self.x;
+            height: parent.height;
+            text: CookieData.note;
+            color: Tokens.text;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+    HorizontalLayout {
+        height: 24px;
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-1;
+        Column { width: root.name-width; text: "  Name"; }
+        Column { width: root.value-width; text: "  Value"; }
+        Column { width: root.domain-width; text: "  Domain"; }
+        Column { width: root.path-width; text: "  Path"; }
+        Column { width: root.expires-width; text: "  Expires"; }
+        Rectangle { }
+    }
+    Rectangle { height: Tokens.hairline; background: Tokens.line; }
+    ListView {
+        vertical-stretch: 1;
+        for line[index] in CookieData.lines: Rectangle {
+            height: Tokens.control-height + 2px + (line.note != "" ? 16px : 0px);
+            if line.kind == 0: Text {
+                x: Tokens.space-3;
+                width: parent.width - 2 * self.x;
+                height: parent.height;
+                text: line.name;
+                color: Tokens.text;
+                font-weight: Tokens.weight-strong;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if line.kind == 3: HorizontalLayout {
+                padding-left: Tokens.space-2;
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: line.name;
+                        icon: line.open ? Icons.chevron-down : Icons.chevron-right;
+                        tool: Tool.http;
+                        accessible-id: "http-cookies-others";
+                        clicked => { HttpData.act("cookie-others", index); }
+                    }
+                }
+            }
+            if line.kind == 1 || line.kind == 2: VerticalLayout {
+                alignment: start;
+                HorizontalLayout {
+                    height: Tokens.control-height;
+                    padding-left: Tokens.space-3;
+                    padding-right: Tokens.space-2;
+                    spacing: Tokens.space-1;
+                    Cell {
+                        width: root.name-width;
+                        key: "cookie:" + index + ":name";
+                        label: "Cookie name " + (index + 1);
+                        placeholder: line.kind == 2 ? "Name" : "";
+                        value: line.name;
+                        changed has-focus => {
+                            if (self.has-focus) { FocusReveal.reveal(self.absolute-position.x, self.absolute-position.y, self.height); }
+                        }
+                    }
+                    Cell {
+                        width: root.value-width;
+                        key: "cookie:" + index + ":value";
+                        label: "Cookie value " + (index + 1);
+                        placeholder: line.kind == 2 ? "Value" : "";
+                        secret: line.kind == 1;
+                        revealed: line.revealed;
+                        value: line.value;
+                    }
+                    Cell {
+                        width: root.domain-width;
+                        key: "cookie:" + index + ":domain";
+                        label: "Cookie domain " + (index + 1);
+                        placeholder: line.kind == 2 ? CookieData.host : "";
+                        value: line.domain;
+                    }
+                    Cell {
+                        width: root.path-width;
+                        key: "cookie:" + index + ":path";
+                        label: "Cookie path " + (index + 1);
+                        placeholder: line.kind == 2 ? "/" : "";
+                        value: line.path;
+                    }
+                    Cell {
+                        width: root.expires-width;
+                        key: "cookie:" + index + ":expires";
+                        label: "Cookie expires " + (index + 1);
+                        placeholder: line.kind == 2 ? "Session" : "";
+                        value: line.expires;
+                    }
+                    if line.kind == 1: IconButton {
+                        icon: line.revealed ? Icons.eye-off : Icons.eye;
+                        label: line.revealed ? "Hide value" : "Show value";
+                        tool: Tool.http;
+                        clicked => { HttpData.act("cookie-reveal", index); }
+                    }
+                    if line.kind == 1: IconButton {
+                        icon: Icons.dismiss;
+                        label: "Delete cookie " + line.name;
+                        hint: "Delete cookie";
+                        tool: Tool.http;
+                        clicked => { HttpData.act("cookie-remove", index); }
+                    }
+                    if line.kind == 2: Rectangle { width: root.buttons; }
+                }
+                if line.note != "": HorizontalLayout {
+                    padding-left: Tokens.space-5;
+                    Hint { text: line.note; }
+                }
+            }
+            if line.kind != 3: Rectangle {
+                y: parent.height - self.height;
+                height: Tokens.hairline;
+                background: Tokens.line;
+            }
+        }
+    }
+    HorizontalLayout {
+        padding: Tokens.space-1;
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-3;
+        spacing: Tokens.space-2;
+        height: Tokens.control-height + 2 * Tokens.space-1;
+        Button {
+            text: "Clear all";
+            label: HttpData.cookies-clear;
+            hint: HttpData.cookies-clear;
+            tool: Tool.http;
+            enabled: CookieData.count > 0;
+            accessible-id: "http-cookies-clear-all";
+            clicked => { HttpData.act("cookies-clear", 0); }
+        }
+        Hint {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: "Cookies are kept per environment, on this PC.";
+            vertical-alignment: center;
+        }
+    }
+}
+
+// What stands where the input is while it is hidden: it takes the paste, and shows none of it.
+component HiddenPaste inherits FocusScope {
+    callback wanted();
+    function paste() { HttpData.paste-requested("cookie-paste", "", 0, 0); }
+    key-pressed(e) => {
+        if ((e.modifiers.control && !e.modifiers.shift && !e.modifiers.alt && (e.text == "v" || e.text == "V"))
+            || (e.modifiers.shift && !e.modifiers.control && e.text == Key.Insert)) {
+            if (!e.repeat) { self.paste(); }
+            return accept;
+        }
+        reject
+    }
+    Rectangle {
+        background: Tokens.raised;
+        border-width: root.has-focus ? Tokens.stroke : Tokens.hairline;
+        border-color: root.has-focus ? Tokens.tool(Tool.http).mid : Tokens.control-border;
+        border-radius: Tokens.radius-control;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "Cookies. " + CookieData.paste-count;
+        accessible-id: "http-cookie-hidden";
+    }
+    TouchArea { clicked => { root.focus(); } }
+    VerticalLayout {
+        alignment: center;
+        spacing: Tokens.space-3;
+        padding: Tokens.space-3;
+        Text {
+            text: CookieData.paste-count;
+            color: Tokens.text2;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.none;
+        }
+        HorizontalLayout {
+            alignment: center;
+            Button {
+                text: "Show input";
+                tool: Tool.http;
+                height: 32px;
+                accessible-id: "http-cookie-show";
+                clicked => { root.wanted(); }
+            }
+        }
+    }
+}
+
+export component CookiePasteSheet inherits Sheet {
+    title: "Paste cookies";
+    panel-width: 640px;
+    tabs-inside: true;
+    cancelled => { HttpData.act("cookie-cancel", 0); }
+    submitted => { HttpData.act("cookie-add", 0); }
+    function hold() {
+        if (CookieData.paste-shown) { box.focus(); } else { hidden.focus(); }
+    }
+    first-wanted => { self.hold(); }
+    last-wanted => { cancel.focus(); }
+    init => { self.hold(); }
+    property <int> rehidden: CookieData.paste-rehidden;
+    changed rehidden => { hidden.focus(); }
+    Hint {
+        text: "A Cookie header, Set-Cookie lines, rows copied from the browser's developer tools, or the JSON of a cookie exporter.";
+        wrap: word-wrap;
+    }
+    Rectangle {
+        height: max(112px, min(120px, root.height * 0.22));
+        box := Editor {
+            width: parent.width;
+            height: parent.height;
+            visible: CookieData.paste-shown;
+            key: "cookie-paste";
+            label: "Cookies";
+            id: "http-cookie-text";
+            source: CookieData.paste-text;
+            lines: "";
+            indent: false;
+            left => { if (CookieData.paste-shown) { HttpData.act("cookie-hide", 0); } }
+        }
+        hidden := HiddenPaste {
+            width: parent.width;
+            height: parent.height;
+            visible: !CookieData.paste-shown;
+            wanted => {
+                HttpData.act("cookie-show", 0);
+                box.focus();
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: Tokens.space-3;
+        height: Tokens.control-height;
+        Text { text: "For"; color: Tokens.text; vertical-alignment: center; }
+        Field {
+            horizontal-stretch: 1;
+            key: "cookie-for";
+            id: "http-cookie-for";
+            label: "For";
+            placeholder: "Host, for example api.example.com";
+            value: CookieData.paste-host;
+        }
+    }
+    ScrollArea {
+        height: max(Tokens.control-height, min(self.natural-height, root.height - 380px));
+        drag-scroll: false;
+        if CookieData.preview.length == 0: Hint { text: "Nothing to add yet."; }
+        for row in CookieData.preview: HorizontalLayout {
+            height: 24px;
+            spacing: Tokens.space-3;
+            padding-right: Tokens.space-3;
+            accessible-role: AccessibleRole.text;
+            accessible-label: row.name + " " + row.place + " " + row.note;
+            if row.problem: Text {
+                horizontal-stretch: 1;
+                text: "⚠ " + row.name;
+                color: Tokens.text;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if !row.problem: Text {
+                width: 180px;
+                text: row.name;
+                color: Tokens.text;
+                font-family: Tokens.mono-font;
+                font-size: 13px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if !row.problem: Text {
+                horizontal-stretch: 1;
+                text: row.place;
+                color: Tokens.text2;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if !row.problem: Hint { text: row.note; vertical-alignment: center; }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: Tokens.space-2;
+        cancel := Button {
+            text: "Cancel";
+            tool: Tool.http;
+            accessible-id: "http-dlg-cancel";
+            clicked => { HttpData.act("cookie-cancel", 0); }
+        }
+        Button {
+            text: CookieData.add-label;
+            kind: ButtonKind.primary;
+            tool: Tool.http;
+            enabled: CookieData.can-add;
+            accessible-id: "http-dlg-add";
+            clicked => { HttpData.act("cookie-add", 0); }
+        }
+    }
+}

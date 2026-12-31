@@ -1,0 +1,336 @@
+// Every colour, size and duration of TinyToys lives here (style v4).
+// `dark`, the accent and the high-contrast values are pushed from Rust with `tt_ui::apply_theme!`.
+// Keep one colour definition per line: the contrast test parses them.
+
+export enum Tool { app, copy, pin, color, awake, notes, converter, compare, performance, capture, http }
+export enum NoteColor { straw, clay, sage, mist, lilac, paper }
+
+export struct ToolColors { tint: color, tint2: color, mid: color, on-mid: color, text: color }
+export struct NotePaper { paper: color, strip: color }
+
+export global Tokens {
+    in property <bool> dark;
+    in property <color> accent: #005FB8;
+    in property <color> on-accent: #FFFFFF;
+    in property <bool> high-contrast;
+    in property <color> hc-background: #000000;
+    in property <color> hc-text: #FFFFFF;
+    in property <color> hc-highlight: #8EE3F0;
+    in property <color> hc-highlight-text: #263B50;
+    in property <color> hc-disabled: #A6A6A6;
+    // a popup has a backdrop behind it; set per window from Rust (`tt_win::backdrop`)
+    in property <bool> glass;
+
+    pure function pick(light: color, night: color) -> color { return root.dark ? night : light; }
+    pure function hc(normal: color, contrast: color) -> color { return root.high-contrast ? contrast : normal; }
+
+    // Neutrals
+    out property <color> bg: root.hc(root.pick(#F1F3F6, #191B20), root.hc-background);
+    out property <color> surface: root.hc(root.pick(#FBFCFD, #202329), root.hc-background);
+    out property <color> raised: root.hc(root.pick(#FFFFFF, #2B2F37), root.hc-background);
+    out property <color> line: root.hc(root.pick(#E1E5EA, #353A43), root.hc-text);
+    out property <color> control-border: root.hc(root.pick(#7E8794, #89919E), root.hc-text);
+    out property <color> text: root.hc(root.pick(#22262E, #ECEEF2), root.hc-text);
+    out property <color> text2: root.hc(root.pick(#59616E, #B0B7C3), root.hc-text);
+    // Popups: the window background over the backdrop, and the text colours used directly on it
+    out property <color> popup-surface: root.glass ? root.surface.with-alpha(0.6) : root.surface;
+    out property <color> text2-on-popup: root.glass ? root.text : root.text2;
+    out property <color> warning-on-popup: root.glass ? root.text : root.warning;
+    out property <color> off: root.hc(root.pick(#ECEEF1, #262A31), root.hc-background);
+    out property <color> off-text: root.hc(root.pick(#59616E, #B0B7C3), root.hc-text);
+    out property <color> off-art: root.hc(root.pick(#D5D9E0, #3B414C), root.hc-disabled);
+    out property <color> hover: root.hc(root.pick(#E6E9EE, #343944), root.hc-background);
+    out property <color> disabled: root.hc(root.pick(#929AA6, #666E7B), root.hc-disabled);
+    out property <color> disabled-bg: root.hc(root.pick(#F1F3F6, #23262D), root.hc-background);
+    out property <color> danger: root.hc(root.pick(#A8352D, #F0A8A0), root.hc-text);
+    out property <color> warning: root.hc(root.pick(#7E5200, #E2C07E), root.hc-text);
+
+    // the neutral fill of a button; under the pointer it is `hover`
+    out property <color> quiet: root.hc(root.pick(#ECEEF1, #2B2F37), root.hc-background);
+    // v4, Performance heat cells: the mid tone over `surface`; no tint in high contrast
+    out property <color> heat1: root.hc(root.pick(#F2EFF3, #2E2D35), root.hc-background);
+    out property <color> heat2: root.hc(root.pick(#ECE5EB, #39343E), root.hc-background);
+    out property <color> heat3: root.hc(root.pick(#E5DCE3, #433C47), root.hc-background);
+    out property <color> heat4: root.hc(root.pick(#DCCFD9, #514653), root.hc-background);
+
+    // Tools: tint, tint2, mid, on-mid, text
+    out property <ToolColors> copy: {
+        tint: root.pick(#E8EDF6, #242C3A), tint2: root.pick(#B9C8E2, #3E4F6D),
+        mid: root.pick(#4F6D9E, #93AEDB), on-mid: root.pick(#FFFFFF, #141B28), text: root.pick(#3D5985, #AFC4E8),
+    };
+    out property <ToolColors> pin: {
+        tint: root.pick(#F5E9E8, #352828), tint2: root.pick(#E2BDB9, #644443),
+        mid: root.pick(#A25A55, #D89D97), on-mid: root.pick(#FFFFFF, #2A1513), text: root.pick(#8A4540, #E6B5B0),
+    };
+    out property <ToolColors> color-picker: {
+        tint: root.pick(#E5EFEB, #22302C), tint2: root.pick(#B2D0C5, #3A594F),
+        mid: root.pick(#467A69, #8ABFAD), on-mid: root.pick(#FFFFFF, #10211B), text: root.pick(#356354, #A6D2C3),
+    };
+    out property <ToolColors> awake: {
+        tint: root.pick(#F4EEDD, #332E20), tint2: root.pick(#E2CF9C, #615331),
+        mid: root.pick(#8A6A24, #D3B56C), on-mid: root.pick(#FFFFFF, #241B06), text: root.pick(#6F541A, #E2CA8E),
+    };
+    out property <ToolColors> notes: {
+        tint: root.pick(#EEEAF3, #2D2836), tint2: root.pick(#CBBFDC, #524766),
+        mid: root.pick(#75609A, #B9A6D8), on-mid: root.pick(#FFFFFF, #1F1830), text: root.pick(#5F4C80, #CDBEE6),
+    };
+
+    out property <ToolColors> converter: {
+        tint: root.pick(#E4EEF2, #213036), tint2: root.pick(#B3CFD9, #38535E),
+        mid: root.pick(#3F7386, #8CBBCD), on-mid: root.pick(#FFFFFF, #0D222B), text: root.pick(#2F5A6A, #AACFDD),
+    };
+
+    out property <ToolColors> compare: {
+        tint: root.pick(#EEF0E3, #2C3021), tint2: root.pick(#CDD3B0, #4C5433),
+        mid: root.pick(#647038, #B2BF80), on-mid: root.pick(#FFFFFF, #1B2008), text: root.pick(#4E582B, #CAD59D),
+    };
+
+    out property <ToolColors> performance: {
+        tint: root.pick(#F4E9F0, #362A32), tint2: root.pick(#DDC3D4, #5F4356),
+        mid: root.pick(#8E5A7C, #CF9FBF), on-mid: root.pick(#FFFFFF, #29101F), text: root.pick(#724763, #DEBBD2),
+    };
+
+    out property <ToolColors> screen-capture: {
+        tint: root.pick(#F5ECE4, #352A22), tint2: root.pick(#E0C4AC, #634A37),
+        mid: root.pick(#935C35, #D9A780), on-mid: root.pick(#FFFFFF, #2A1708), text: root.pick(#784828, #E8C0A2),
+    };
+
+    out property <ToolColors> http-client: {
+        tint: root.pick(#EBECF7, #292B3C), tint2: root.pick(#C3C6E6, #474B6E),
+        mid: root.pick(#5B60A6, #A9ADE2), on-mid: root.pick(#FFFFFF, #171A38), text: root.pick(#484D8A, #C2C5EE),
+    };
+
+    // Quick Access groups without a hue of their own: grey
+    out property <ToolColors> neutral: {
+        tint: root.pick(#ECEEF1, #2A2E36), tint2: root.pick(#D5D9E0, #454C58),
+        mid: root.pick(#4A5058, #B7BDC8), on-mid: root.pick(#FFFFFF, #171A20), text: root.pick(#4A5058, #C9CED8),
+    };
+
+    /// Colours of one tool; `Tool.app` (no tool) uses the Advanced Copy hue.
+    public pure function tool(which: Tool) -> ToolColors {
+        if (root.high-contrast) {
+            return {
+                tint: root.hc-background, tint2: root.hc-text, mid: root.hc-highlight,
+                on-mid: root.hc-highlight-text, text: root.hc-text,
+            };
+        }
+        return which == Tool.pin ? root.pin
+            : which == Tool.color ? root.color-picker
+            : which == Tool.awake ? root.awake
+            : which == Tool.notes ? root.notes
+            : which == Tool.converter ? root.converter
+            : which == Tool.compare ? root.compare
+            : which == Tool.performance ? root.performance
+            : which == Tool.capture ? root.screen-capture
+            : which == Tool.http ? root.http-client
+            : root.copy;
+    }
+
+    // Behind a dialog: black at 45 %
+    out property <color> backdrop: #00000073;
+
+    // Converter, Time zones: working and night cells, the fill of the clock-change banner
+    out property <color> zone-work: root.hc(root.pick(#B3CFD9, #406373), root.hc-highlight);
+    out property <color> zone-night: root.hc(root.pick(#CDD2DB, #191B20), root.hc-background);
+    out property <color> zone-awake: root.hc(root.pick(#F4EEDD, #48402A), root.hc-background);
+    out property <color> warning-fill: root.hc(root.pick(#F6EFDC, #332E20), root.hc-background);
+
+    // Compare & Format text viewer: line and word backgrounds, selection (its text is always `text`)
+    out property <color> viewer-removed: root.hc(root.pick(#FBECEB, #402A2C), root.hc-background);
+    out property <color> viewer-added: root.hc(root.pick(#E9F4E6, #263626), root.hc-background);
+    out property <color> viewer-removed-word: root.hc(root.pick(#F3CBC8, #6B3739), root.hc-background);
+    out property <color> viewer-added-word: root.hc(root.pick(#C6E4BF, #39572F), root.hc-background);
+    out property <color> viewer-selection: root.hc(root.pick(#DCE1C4, #4C5433), root.hc-highlight);
+    out property <color> viewer-selection-text: root.hc(root.text, root.hc-highlight-text);
+    out property <color> syntax-key: root.hc(root.pick(#2C5688, #AFCBF2), root.hc-text);
+    out property <color> syntax-string: root.hc(root.pick(#2F6236, #ADD8A6), root.hc-text);
+    out property <color> syntax-number: root.hc(root.pick(#864700, #F2C28B), root.hc-text);
+    out property <color> syntax-literal: root.hc(root.pick(#763A8A, #DDB9ED), root.hc-text);
+    out property <color> syntax-comment: root.hc(root.pick(#56606C, #B0B7C3), root.hc-text);
+
+    // Note colours: paper, title strip
+    out property <NotePaper> straw: { paper: root.pick(#FBF5DF, #37321F), strip: root.pick(#F1E7C2, #453E27) };
+    out property <NotePaper> clay: { paper: root.pick(#F9ECE9, #392A28), strip: root.pick(#EED7D2, #493532) };
+    out property <NotePaper> sage: { paper: root.pick(#EAF3EC, #26332A), strip: root.pick(#D4E5D8, #304136) };
+    out property <NotePaper> mist: { paper: root.pick(#E9F0F7, #263039), strip: root.pick(#D3E0ED, #303D49) };
+    out property <NotePaper> lilac: { paper: root.pick(#F0ECF6, #2E2938), strip: root.pick(#E0D8EC, #3B3548) };
+    out property <NotePaper> paper: { paper: root.pick(#FFFFFF, #2B2F37), strip: root.pick(#ECEFF3, #363B45) };
+
+    public pure function note(which: NoteColor) -> NotePaper {
+        if (root.high-contrast) { return { paper: root.hc-background, strip: root.hc-background }; }
+        return which == NoteColor.clay ? root.clay
+            : which == NoteColor.sage ? root.sage
+            : which == NoteColor.mist ? root.mist
+            : which == NoteColor.lilac ? root.lilac
+            : which == NoteColor.paper ? root.paper
+            : root.straw;
+    }
+
+    // The magnifier's outline of its centre pixel: black with a white edge, visible on any colour.
+    out property <color> loupe-ring: #000000;
+    out property <color> loupe-ring-edge: #FFFFFF;
+
+    // Type. Slint has no font fallback list; an unknown family falls back to the system UI font (Segoe UI).
+    out property <string> font: "Segoe UI Variable Text";
+    out property <string> mono-font: "Cascadia Mono";
+    // v4: the single focal number of a tool window
+    out property <length> font-focal: 40px;
+    out property <length> font-title: 24px;
+    out property <length> font-live: 28px;
+    out property <length> font-block: 16px;
+    out property <length> font-body: 14px;
+    out property <length> font-small: 12px;
+    out property <length> font-key: 12px;
+    out property <int> weight-normal: 400;
+    out property <int> weight-strong: 600;
+
+    // Spacing
+    out property <length> space-1: 4px;
+    out property <length> space-2: 8px;
+    out property <length> space-3: 12px;
+    out property <length> space-4: 16px;
+    out property <length> space-5: 24px;
+    out property <length> space-group: 32px;
+
+    // Radii and lines
+    out property <length> radius-small: 4px;
+    out property <length> radius-control: 6px;
+    out property <length> radius-item: 8px;
+    out property <length> radius-window: 8px;
+    out property <length> radius-block: 12px;
+    out property <length> hairline: 1px;
+    out property <length> stroke: 2px;
+
+    // Sizes
+    out property <length> control-height: 32px;
+    out property <length> row-height: 48px;
+    out property <length> list-row-height: 36px;
+    out property <length> list-row-tall: 44px;
+    // v4: the bar of a selected entry of a vertical list
+    out property <length> nav-bar: 3px;
+    // the dot of a marked button
+    out property <length> mark-size: 8px;
+    out property <length> keycap-size: 26px;
+    out property <length> digit-size: 22px;
+    out property <length> switch-width: 44px;
+    out property <length> switch-height: 24px;
+    out property <length> switch-knob: 14px;
+    out property <length> radio-size: 18px;
+    out property <length> check-size: 18px;
+    out property <length> icon-small: 16px;
+    out property <length> icon-size: 20px;
+    out property <length> icon-large: 24px;
+    // Quick Access: an app's tile, and the TinyToys rail at its side
+    out property <length> icon-app: 40px;
+    out property <length> rail-width: 52px;
+    out property <length> rail-open: 170px;
+    // the pause before the rail opens under the pointer, and before it closes again
+    out property <duration> rail-delay: 120ms;
+    out property <duration> rail-linger: 200ms;
+    out property <length> field-width: 200px;
+    out property <length> number-width: 88px;
+    out property <length> header-height: 108px;
+    out property <length> sidebar-width: 236px;
+    out property <length> sidebar-narrow: 204px;
+    out property <length> sidebar-compact: 52px;
+    out property <length> block-height: 164px;
+    // Overview from six tools on: short blocks in two columns, sharing the height left by
+    // the page title and the warning
+    out property <length> block-short-min: 112px;
+    out property <length> block-short-max: 132px;
+    out property <length> overview-chrome: 124px;
+    out property <length> overview-warning: 48px;
+    out property <length> overview-art-from: 640px;
+    // Overview with more than eight tools: five rows of short blocks, tighter
+    out property <length> overview-gap-dense: 8px;
+    out property <length> block-dense-min: 94px;
+    out property <length> block-dense-max: 100px;
+    out property <length> overview-chrome-dense: 88px;
+    out property <length> notice-width: 380px;
+    out property <length> status-width: 64px;
+    out property <length> art-width: 208px;
+    // the longest open list of a select; the compact tool windows are 440 high
+    out property <length> list-max-height: 296px;
+    // the autocomplete dropdown
+    out property <length> dropdown-width: 440px;
+    out property <length> dropdown-height: 420px;
+    out property <length> dropdown-header-height: 26px;
+    out property <length> dropdown-empty-height: 64px;
+    out property <length> dropdown-note-width: 76px;
+    out property <length> dropdown-value-width: 40px;
+    out property <length> scrollbar: 6px;
+    out property <length> scrollbar-min: 32px;
+    out property <length> tooltip-offset: 4px;
+
+    // In-window context menu and dialog
+    out property <length> menu-width: 248px;
+    out property <length> menu-row-height: 32px;
+    out property <length> submenu-width: 200px;
+    out property <length> menu-reason-width: 240px;
+    out property <length> dialog-width: 420px;
+    // everything of a dialog but its scrolling body, and the margin around it
+    out property <length> dialog-chrome: 200px;
+
+    // Color Picker: magnifier box, its picture, the gap to the cursor; the details window
+    out property <length> loupe-width: 208px;
+    out property <length> loupe-height: 236px;
+    out property <length> loupe-image: 192px;
+    out property <length> loupe-gap: 16px;
+    out property <length> swatch-size: 20px;
+    out property <length> swatch-large: 56px;
+    out property <length> recent-width: 90px;
+    out property <length> details-width: 340px;
+    out property <length> details-height: 256px;
+    out property <length> format-name-width: 48px;
+
+    // The glass family (Quick Access and the window switcher) has three full sets, chosen
+    // here and nowhere else: on glass (`tt_win::backdrop` decides at each opening), solid
+    // without it, and high contrast. A value reads: glass light, glass dark, solid light,
+    // solid dark, contrast. The other popups do not use these.
+    pure function family(light: color, night: color, solid-light: color, solid-night: color, contrast: color) -> color {
+        return root.high-contrast ? contrast
+            : root.glass ? root.pick(light, night) : root.pick(solid-light, solid-night);
+    }
+    out property <color> glass-ink: root.family(#111827, #FFFFFF, #191D25, #FAFBFF, root.hc-text);
+    /// Secondary words: the header buttons, hints, subtitles.
+    out property <color> glass-ink2: root.family(#111827, #FFFFFF, #4B5666, #CAD0DB, root.hc-text);
+    out property <color> glass-accent: root.family(#005887, #99E4FF, #4456A7, #B6C6FF, root.hc-highlight);
+    out property <color> glass-line: root.family(#19254928, #FFFFFF28, #DADDE6, #414550, root.hc-text);
+    out property <color> glass-selected: root.family(#FFFFFF66, #FFFFFF0E, #E3E9FF, #353E60, root.hc-highlight);
+    /// Text and marks on the selection.
+    out property <color> glass-selected-ink: root.family(#111827, #FFFFFF, #191D25, #FAFBFF, root.hc-highlight-text);
+    out property <color> glass-selected-rim: root.family(#00588789, #FFFFFF80, #586BBB, #91A6ED, root.hc-highlight);
+    /// The pixel of light under an upper edge; solid only.
+    out property <color> glass-glint: root.family(transparent, transparent, #FFFFFF, #FFFFFF20, transparent);
+    out property <color> glass-hover: root.family(#FFFFFF59, #FFFFFF0B, #E4E7F0, #353842, transparent);
+    out property <color> glass-control-hover: root.family(#FFFFFF45, #FFFFFF12, #E4E7F0, #353842, transparent);
+    out property <color> glass-halo: root.family(#FFFFFFAD, #0509179C, transparent, transparent, transparent);
+    /// Behind the window's content: nothing on light glass, one even tint on dark glass (so
+    /// that white text keeps 4.5:1 over a white window), the ground when solid.
+    out property <color> glass-back: root.family(transparent, #0A0E1847, #F4F5F8, #212329, root.hc-background);
+    /// The search end of the solid ground.
+    out property <color> glass-ground-top: root.family(#F4F5F8, #212329, #FFFFFF, #2C2E35, root.hc-background);
+    out property <color> glass-opaque: root.family(#EDF1F8, #202532, #F4F5F8, #212329, root.hc-background);
+    out property <color> glass-rim: root.family(#FFFFFF50, #FFFFFF50, #A9AFB9, #565D68, root.hc-text);
+    out property <color> glass-rim-top: root.family(#FFFFFF86, #FFFFFF86, #FFFFFF, #FFFFFF20, root.hc-text);
+    /// Floating parts above the board: the open rail, panels.
+    out property <color> glass-panel: root.family(#F6F9FFFA, #1B2030FA, #FFFFFF, #30323B, root.hc-background);
+    out property <color> glass-rail: root.family(#FFFFFF28, #0A102025, #EAECF1, #1B1D23, root.hc-background);
+    /// The inset plate under a preview.
+    out property <color> glass-plate: root.family(transparent, transparent, #FAFBFC, #272930, root.hc-background);
+    /// The well of a minimized or waiting window.
+    out property <color> glass-well: root.family(#FFFFFF59, #FFFFFF0B, #EAECF1, #1B1D23, root.hc-background);
+
+    // Motion (Slint drops animations when Windows turns them off)
+    out property <duration> fade: 160ms;
+    out property <duration> quick: 120ms;
+    // v4: hover and selection fades, the tab marker
+    out property <duration> hover-move: 100ms;
+    out property <duration> move: 130ms;
+    // Quick Access: the board rising as it opens, one block after another; filtering; opening an item
+    out property <duration> rise: 150ms;
+    out property <duration> rise-step: 16ms;
+    out property <duration> regroup: 140ms;
+    out property <duration> drag: 160ms;
+    out property <duration> pulse: 90ms;
+}

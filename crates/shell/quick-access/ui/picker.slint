@@ -1,0 +1,307 @@
+// The add picker: a layer inside the popup. Tab stays inside it.
+import { ListView } from "std-widgets.slint";
+import { Tokens, Button, Icon, Icons, TextField, Select } from "@tt-ui/widgets.slint";
+import { SelectionBar } from "@tt-ui/widgets/base.slint";
+import { Qa, Hue } from "data.slint";
+
+export struct PickRow {
+    heading: bool,
+    name: string,
+    note: string,
+    added: bool,
+    icon: image,
+    ink: Hue,
+    colorize: bool,
+    /// Position among the rows that can be chosen.
+    index: int,
+}
+
+export global Pk {
+    in property <bool> shown;
+    in property <[PickRow]> rows;
+    in property <int> selected;
+    /// The same among all rows, headings included.
+    in property <int> selected-row;
+    in property <[string]> groups;
+    in property <int> target;
+    /// Choosing the new app of an item.
+    in property <bool> locating;
+    /// Reading the app list, or why there is none.
+    in property <string> status;
+    in property <string> nothing;
+    in property <string> nothing-body;
+
+    callback searched(string);
+    callback step(bool);
+    callback accept();
+    callback row-clicked(int);
+    callback target-chosen(int);
+    callback browse(bool);
+    callback done();
+}
+
+component PickLine inherits Rectangle {
+    in property <PickRow> data;
+    property <bool> chosen: !self.data.heading && self.data.index == Pk.selected;
+    height: Tokens.list-row-height;
+
+    accessible-role: list-item;
+    accessible-label: self.data.name + (self.data.added ? ", Added" : "")
+        + (self.data.note != "" ? ", " + self.data.note : "");
+    accessible-id: self.data.heading ? "" : "qa-picker-row-" + self.data.index;
+    accessible-item-selectable: !self.data.heading;
+    accessible-item-selected: self.chosen;
+    accessible-action-default => { if (!self.data.heading) { Pk.row-clicked(self.data.index); } }
+
+    if self.data.heading: Text {
+        x: Tokens.space-2;
+        height: parent.height;
+        text: root.data.name;
+        color: Tokens.text2-on-popup;
+        font-size: Tokens.font-small;
+        font-weight: Tokens.weight-strong;
+        vertical-alignment: bottom;
+        accessible-role: none;
+    }
+    if !self.data.heading: line := Rectangle {
+        // without a fill of its own the row lies on the window
+        property <color> quiet-ink: root.chosen || touch.has-hover ? Tokens.text2 : Tokens.text2-on-popup;
+        border-radius: Tokens.radius-item;
+        background: root.chosen ? Qa.colors(lilac).tint : touch.has-hover ? Tokens.hover : transparent;
+        if root.chosen: SelectionBar {
+            x: 0;
+            width: parent.width;
+            height: parent.height;
+            tool: notes;
+        }
+        HorizontalLayout {
+            padding-left: Tokens.space-3;
+            // clear of the scroll bar
+            padding-right: Tokens.space-4;
+            spacing: Tokens.space-2;
+            VerticalLayout {
+                alignment: center;
+                Image {
+                    width: Tokens.icon-size;
+                    height: Tokens.icon-size;
+                    source: root.data.icon;
+                    colorize: !root.data.colorize ? transparent
+                        : root.data.ink == Hue.neutral ? Tokens.text2 : Qa.colors(root.data.ink).text;
+                    accessible-role: none;
+                }
+            }
+            Text {
+                text: root.data.name;
+                color: Tokens.text;
+                font-weight: root.chosen ? Tokens.weight-strong : Tokens.weight-normal;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+            if root.data.note != "": Text {
+                text: root.data.note;
+                color: line.quiet-ink;
+                font-size: Tokens.font-small;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            if root.data.added: HorizontalLayout {
+                spacing: Tokens.space-1;
+                VerticalLayout { alignment: center; Icon { source: Icons.checkmark; size: Tokens.icon-small; } }
+                Text { text: "Added"; color: line.quiet-ink; font-size: Tokens.font-small; vertical-alignment: center; accessible-role: none; }
+            }
+        }
+        touch := TouchArea { clicked => { Pk.row-clicked(root.data.index); } }
+    }
+}
+
+/// The bar of the shared `ScrollArea`, for a list it cannot virtualise.
+component ScrollThumb inherits Rectangle {
+    in property <length> track-y;
+    in property <length> track;
+    in property <length> content;
+    in-out property <length> offset;
+    property <length> overflow: max(1px, self.content - self.track);
+
+    width: Tokens.scrollbar;
+    height: max(Tokens.scrollbar-min, self.track * (self.track / self.content));
+    y: self.track-y + (self.track - self.height) * clamp(-self.offset / self.overflow, 0, 1);
+    border-radius: self.width / 2;
+    background: thumb.pressed || thumb.has-hover ? Tokens.control-border : Tokens.off-art;
+    accessible-role: none;
+    thumb := TouchArea {
+        property <length> start;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) { self.start = root.offset; }
+        }
+        moved => {
+            if (self.pressed) {
+                root.offset = clamp(
+                    self.start - (self.mouse-y - self.pressed-y) * (root.content / root.track),
+                    -root.overflow, 0px);
+            }
+        }
+    }
+}
+
+export component Picker inherits FocusScope {
+    property <length> pad: Tokens.space-3;
+    property <length> line: Tokens.list-row-height;
+    out property <length> footer: Tokens.control-height + 2 * Tokens.space-2;
+
+    function focus-stop(at: int) {
+        if (at == 0) { search.focus(); }
+        if (at == 1) { target.focus(); }
+        if (at == 2) { browse-file.focus(); }
+        if (at == 3) { browse-folder.focus(); }
+        if (at == 4) { done.focus(); }
+    }
+    function step-focus(by: int) {
+        self.focus-stop(mod((search.has-focus ? 0 : target.has-focus ? 1 : browse-file.has-focus ? 2
+            : browse-folder.has-focus ? 3 : 4) + by, 5));
+    }
+    /// The selected row stays in view.
+    property <int> follow: Pk.selected-row;
+    changed follow => {
+        if (self.follow >= 0) {
+            list.content-y = max(min(list.content-y, -max(0, self.follow - 1) * self.line),
+                list.visible-height - (self.follow + 1) * self.line);
+            list.content-y = min(0px, list.content-y);
+        }
+    }
+
+    capture-key-pressed(event) => {
+        if (event.text == Key.Escape) {
+            if (!event.repeat) { Pk.done(); }
+            return accept;
+        }
+        if (event.text == Key.Tab) { self.step-focus(1); return accept; }
+        if (event.text == Key.Backtab) { self.step-focus(-1); return accept; }
+        reject
+    }
+    // what the focused control did not use goes no further
+    key-pressed(event) => { accept }
+
+    // under glass the window's own background is enough: the board is hidden
+    Rectangle { background: Tokens.glass-panel; }
+    search := TextField {
+        x: root.pad;
+        y: root.pad;
+        width: parent.width - 3 * root.pad - done.width;
+        label: "Search tool actions and apps";
+        placeholder: "Search tool actions and apps";
+        icon: Icons.search;
+        tool: notes;
+        accessible-id: "qa-picker-search";
+        edited(text) => { Pk.searched(text); }
+        accepted(text) => { Pk.accept(); }
+        key(event) => {
+            if (event.text == Key.DownArrow) { Pk.step(true); return accept; }
+            if (event.text == Key.UpArrow) { Pk.step(false); return accept; }
+            reject
+        }
+        init => { self.focus(); }
+    }
+    done := Button {
+        x: parent.width - self.width - root.pad;
+        y: root.pad;
+        width: self.min-width;
+        height: Tokens.control-height;
+        text: "Done";
+        accessible-id: "qa-picker-done";
+        clicked => { Pk.done(); }
+    }
+    Text {
+        x: root.pad;
+        y: search.y + search.height + Tokens.space-2;
+        height: Tokens.control-height;
+        text: Pk.locating ? "Choose the app" : "Add to";
+        color: Tokens.text;
+        vertical-alignment: center;
+    }
+    target := Select {
+        x: root.pad + Tokens.field-width / 3;
+        y: search.y + search.height + Tokens.space-2;
+        width: Tokens.field-width;
+        visible: !Pk.locating;
+        label: "Add to";
+        options: Pk.groups;
+        current: Pk.target;
+        tool: notes;
+        accessible-id: "qa-picker-target";
+        selection-requested(index) => { Pk.target-chosen(index); }
+    }
+    Text {
+        x: target.x + target.width + Tokens.space-3;
+        y: target.y;
+        width: max(0px, parent.width - self.x - root.pad);
+        height: Tokens.control-height;
+        text: Pk.status;
+        color: Tokens.text2-on-popup;
+        font-size: Tokens.font-small;
+        vertical-alignment: center;
+        horizontal-alignment: right;
+        overflow: elide;
+        accessible-live-region: polite;
+    }
+    list := ListView {
+        x: root.pad;
+        y: target.y + target.height + Tokens.space-2;
+        width: parent.width - 2 * root.pad;
+        height: parent.height - self.y - root.footer;
+        // std-widgets' bar is not ours; the one below stands in for it
+        vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+        horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+        for data in Pk.rows: PickLine { data: data; }
+    }
+    if list.content-height > list.visible-height: ScrollThumb {
+        x: list.x + list.width - self.width;
+        track-y: list.y;
+        track: list.visible-height;
+        content: list.content-height;
+        offset <=> list.content-y;
+    }
+    if Pk.nothing != "": VerticalLayout {
+        x: root.pad;
+        y: list.y;
+        width: list.width;
+        height: list.height;
+        alignment: center;
+        spacing: Tokens.space-1;
+        Text { text: Pk.nothing; color: Tokens.text; font-size: Tokens.font-block; font-weight: Tokens.weight-strong; horizontal-alignment: center; wrap: word-wrap; }
+        Text { text: Pk.nothing-body; color: Tokens.text2-on-popup; horizontal-alignment: center; wrap: word-wrap; }
+    }
+    Rectangle {
+        y: parent.height - root.footer;
+        height: Tokens.hairline;
+        background: Tokens.line;
+    }
+    HorizontalLayout {
+        x: root.pad;
+        y: parent.height - root.footer + Tokens.space-2;
+        width: parent.width - 2 * root.pad;
+        height: Tokens.control-height;
+        spacing: Tokens.space-2;
+        browse-file := Button {
+            text: "Browse file";
+            icon: Icons.document;
+            accessible-id: "qa-browse-file";
+            clicked => { Pk.browse(false); }
+        }
+        browse-folder := Button {
+            text: "Browse folder";
+            icon: Icons.folder-open;
+            accessible-id: "qa-browse-folder";
+            clicked => { Pk.browse(true); }
+        }
+        Text {
+            text: "Enter to add";
+            color: Tokens.text2-on-popup;
+            font-size: Tokens.font-small;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+}

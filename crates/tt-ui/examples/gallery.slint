@@ -1,0 +1,307 @@
+// Every widget in its states. Also the fixture of the component tests (by accessible-id).
+import {
+    Tokens, Tool, NoteColor, Icons, Icon, Button, ButtonKind, IconButton, Switch, RadioGroup, Checkbox,
+    ChoiceItem, TextField, NumberField, Select, Tabs, KeyCaps, ShortcutEditor, ShortcutState,
+    SettingRow, SettingGroup, Disclosure, NavItem, ToolHeader, InlineMessage, NoticeView, Severity,
+    ListRow, ScrollArea, FocusReveal, FocusTip, FocusTipLayer, AutocompleteDropdown, DropdownButton, DropdownRow, Toast,
+} from "@tt-ui/widgets.slint";
+import { StatesPage } from "states.slint";
+export { Tokens, Tool, ShortcutState, DropdownRow }
+
+component Column inherits VerticalLayout {
+    horizontal-stretch: 1;
+    alignment: start;
+    spacing: Tokens.space-2;
+}
+component Line inherits HorizontalLayout {
+    spacing: Tokens.space-2;
+    alignment: start;
+}
+component Caption inherits Text {
+    color: Tokens.text2;
+    font-size: Tokens.font-small;
+}
+
+export component Gallery inherits Window {
+    in-out property <int> page;
+    in-out property <bool> switch-on: true;
+    in-out property <int> radio: 0;
+    in-out property <bool> check: true;
+    in-out property <int> tab: 0;
+    in-out property <int> choice: 1;
+    in-out property <string> typed;
+    in-out property <int> number: 500;
+    in-out property <ShortcutState> shortcut: ShortcutState.idle;
+    in-out property <bool> expanded;
+    in-out property <string> last;
+    // the dropdown's owner is the test or the example
+    in property <[DropdownRow]> places;
+    in-out property <int> place-highlight;
+    in-out property <string> place-query;
+    in-out property <int> unit: 0;
+    in property <[string]> units;
+    in-out property <string> toast;
+    in-out property <string> toast-action;
+    callback place-queried(string);
+    in-out property <bool> adding;
+    /// Where the last keyboard focus landed; the tests follow Tab with it.
+    out property <Point> focused-at: { x: FocusReveal.x, y: FocusReveal.y };
+    out property <string> focus-tip: FocusTip.text;
+
+    background: Tokens.surface;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    if root.page == 0: ScrollArea {
+        HorizontalLayout {
+            padding: Tokens.space-5;
+            spacing: Tokens.space-group;
+            Column {
+                Caption { text: "Buttons"; }
+                Line {
+                    Button { text: "Primary"; kind: primary; accessible-id: "primary"; clicked => { root.last = "primary"; } }
+                    Button { text: "Secondary"; icon: Icons.copy; }
+                    Button { text: "Quiet"; kind: quiet; }
+                    Button { text: "Delete"; kind: danger; }
+                }
+                Line {
+                    Button { text: "Primary"; kind: primary; enabled: false; }
+                    Button { text: "Secondary"; enabled: false; accessible-id: "disabled-button"; clicked => { root.last = "disabled"; } }
+                    Button { text: "Quiet"; kind: quiet; enabled: false; }
+                }
+                Line {
+                    Button { text: "Pin"; kind: primary; tool: pin; }
+                    Button { text: "Color"; kind: primary; tool: color; }
+                    Button { text: "Awake"; kind: primary; tool: awake; }
+                    Button { text: "Notes"; kind: primary; tool: notes; }
+                }
+                Line {
+                    IconButton { icon: Icons.delete; label: "Delete"; accessible-id: "trash"; }
+                    IconButton { icon: Icons.pin; label: "Pin on top"; checkable: true; checked: true; tool: notes; }
+                    IconButton { icon: Icons.more-horizontal; label: "More"; }
+                    IconButton { icon: Icons.copy; label: "Copy"; enabled: false; }
+                }
+                Caption { text: "Switches"; }
+                Line {
+                    Switch { label: "Sample"; checked: root.switch-on; accessible-id: "switch"; toggled(v) => { root.switch-on = v; } }
+                    Switch { label: "Off"; tool: pin; }
+                    Switch { label: "Disabled on"; checked: true; enabled: false; }
+                    Switch { label: "Disabled off"; enabled: false; accessible-id: "disabled-switch"; toggled(v) => { root.last = "disabled"; } }
+                }
+                Caption { text: "Radio group"; }
+                RadioGroup {
+                    label: "Mode";
+                    tool: awake;
+                    accessible-id: "radio";
+                    selected: root.radio;
+                    items: [
+                        { text: "Follow the power plan", id: "mode-plan" },
+                        { text: "Keep awake indefinitely", id: "mode-forever" },
+                        { text: "Keep awake for", id: "mode-timed", note: "30 min" },
+                    ];
+                    selection-requested(i) => { root.radio = i; }
+                }
+                RadioGroup {
+                    label: "Disabled mode";
+                    enabled: false;
+                    selected: 0;
+                    items: [{ text: "Disabled selected" }, { text: "Disabled other" }];
+                }
+                Line {
+                    Checkbox { text: "Checked"; checked: root.check; accessible-id: "check"; toggled(v) => { root.check = v; } }
+                    Checkbox { text: "Unchecked"; }
+                    Checkbox { text: "Disabled"; checked: true; enabled: false; }
+                }
+                Caption { text: "Segmented tabs"; }
+                Tabs {
+                    label: "Format";
+                    tool: color;
+                    accessible-id: "tabs";
+                    current: root.tab;
+                    items: [{ text: "HEX", id: "tab-hex" }, { text: "RGB", id: "tab-rgb" }, { text: "HSL", id: "tab-hsl" }];
+                    selection-requested(i) => { root.tab = i; }
+                }
+                Tabs { label: "Disabled"; enabled: false; current: 0; items: [{ text: "Light" }, { text: "Dark" }]; }
+            }
+            Column {
+                Caption { text: "Fields"; }
+                Line {
+                    TextField { label: "Name"; placeholder: "Filter history"; icon: Icons.search; accessible-id: "text"; text <=> root.typed; }
+                    TextField { label: "Disabled"; text: "Disabled"; enabled: false; }
+                }
+                Line {
+                    NumberField { label: "Restore delay"; unit: "ms"; minimum: 0; maximum: 5000; step: 100; accessible-id: "number"; value: root.number; value-requested(v) => { root.number = v; } }
+                    NumberField { label: "Disabled"; unit: "ms"; value: 1000; enabled: false; }
+                }
+                Line {
+                    Select { label: "Separator"; accessible-id: "select"; options: ["New line", "Blank line", "Space", "Custom"]; current: root.choice; selection-requested(i) => { root.choice = i; } }
+                    Select { label: "Disabled"; options: ["System"]; enabled: false; }
+                }
+                Caption { text: "Keycaps and shortcut editor"; }
+                Line {
+                    KeyCaps { keys: ["Win", "Alt", "V"]; }
+                    KeyCaps { keys: ["Ctrl", "Alt", "F12"]; enabled: false; }
+                }
+                ShortcutEditor {
+                    label: "Open paste menu";
+                    keys: ["Win", "Alt", "V"];
+                    accessible-id: "shortcut";
+                    state: root.shortcut;
+                    error-text: "Alt+Shift+V is in use. Choose another.";
+                    start => { root.shortcut = ShortcutState.recording; }
+                    cancel => { root.shortcut = ShortcutState.idle; root.last = "cancel"; }
+                    clear => { root.shortcut = ShortcutState.idle; root.last = "clear"; }
+                    reset => { root.shortcut = ShortcutState.idle; root.last = "reset"; }
+                }
+                ShortcutEditor { label: "Append copy"; keys: []; state: recording; tool: pin; }
+                ShortcutEditor { label: "Pick a color"; keys: ["Win", "Shift", "X"]; state: error; tool: color; error-text: "Win+Shift+X is in use. Choose another."; }
+                Line {
+                    ShortcutEditor { label: "Markdown"; keys: []; }
+                    ShortcutEditor { label: "Disabled"; keys: ["Win", "T"]; enabled: false; }
+                }
+            }
+        }
+    }
+
+    if root.page == 1: ScrollArea {
+        HorizontalLayout {
+            padding: Tokens.space-5;
+            spacing: Tokens.space-group;
+            VerticalLayout {
+                width: Tokens.art-width;
+                alignment: start;
+                spacing: Tokens.stroke;
+                NavItem { text: "Overview"; icon: Icons.home; accessible-id: "nav-overview"; clicked => { root.last = "overview"; } }
+                NavItem { text: "Advanced Copy"; icon: Icons.clipboard-paste; tool: copy; state-text: "On"; selected: true; }
+                NavItem { text: "Always On Top"; icon: Icons.pin; tool: pin; state-text: "On"; }
+                NavItem { text: "Color Picker"; icon: Icons.eyedropper; tool: color; state-text: "On"; }
+                NavItem { text: "Awake"; icon: Icons.drink-coffee; tool: awake; state-text: "Off"; off: true; }
+                NavItem { text: "Desk Notes"; icon: Icons.note; tool: notes; state-text: "On"; }
+                NavItem { text: "About"; icon: Icons.info; compact: true; }
+                Rectangle { height: Tokens.space-4; }
+                Image { source: Icons.logo; width: Tokens.icon-large; height: Tokens.icon-large; }
+            }
+            Column {
+                ToolHeader {
+                    title: "Always On Top";
+                    description: "Keep a window above the others.";
+                    icon: Icons.pin-24;
+                    tool: pin;
+                    on: root.switch-on;
+                    status: "2 windows pinned";
+                    switch-id: "header-switch";
+                    toggled(v) => { root.switch-on = v; }
+                    Icon { source: Icons.pin-24; size: Tokens.row-height; tint: Tokens.tool(pin).mid; }
+                }
+                ToolHeader { title: "Awake"; description: "Off. Shortcuts released."; icon: Icons.drink-coffee-24; tool: awake; status: "Off"; }
+                SettingGroup {
+                    title: "Clipboard";
+                    SettingRow {
+                        title: "Restore previous clipboard after pasting";
+                        description: "Puts back what you had copied before.";
+                        Switch { label: "Restore previous clipboard"; checked: true; }
+                    }
+                    SettingRow { title: "Restore delay"; enabled: false; NumberField { label: "Delay"; unit: "ms"; value: 500; enabled: false; } }
+                }
+            }
+        }
+    }
+
+    if root.page == 2: ScrollArea {
+        HorizontalLayout {
+            padding: Tokens.space-5;
+            Column {
+                Disclosure { text: root.expanded ? "Hide paste shortcuts" : "More paste shortcuts"; open: root.expanded; accessible-id: "more"; toggled(v) => { root.expanded = v; } }
+                if root.expanded: SettingRow { title: "Markdown"; ShortcutEditor { label: "Markdown"; keys: []; } }
+                InlineMessage { text: "Alt+Shift+V is in use."; severity: warning; action-text: "Fix"; action-id: "fix"; action => { root.last = "fix"; } }
+                InlineMessage { text: "Your current clipboard can't be restored after this paste."; }
+                InlineMessage { text: "Can't read clipboard history."; severity: error; }
+                Line {
+                    NoticeView { text: "Pinned: main.rs"; icon: Icons.pin; tool: pin; }
+                    NoticeView { text: "Note deleted"; icon: Icons.delete; action-text: "Undo"; }
+                }
+                VerticalLayout {
+                    ListRow { digit: "1"; icon: Icons.text-t; title: "Plain text"; selected: true; chevron: true; chevron-label: "Formats"; accessible-id: "row-1"; clicked => { root.last = "row"; } }
+                    ListRow { digit: "2"; icon: Icons.code; title: "HTML"; }
+                    ListRow { icon: Icons.image; title: "Image, 1280 x 720"; trailing: "2 min"; tall: true; }
+                    ListRow { title: "main.rs - Editor"; subtitle: "Code"; icon: Icons.document; Button { text: "Unpin"; } }
+                    ListRow { title: "Disabled row"; trailing: "Yesterday"; enabled: false; }
+                }
+                Line {
+                    for c in [NoteColor.straw, NoteColor.clay, NoteColor.sage, NoteColor.mist, NoteColor.lilac, NoteColor.paper]: Rectangle {
+                        width: Tokens.row-height;
+                        height: Tokens.row-height;
+                        border-radius: Tokens.radius-item;
+                        border-width: Tokens.hairline;
+                        border-color: Tokens.control-border;
+                        background: Tokens.note(c).paper;
+                        Rectangle { y: 0px; height: Tokens.space-3; background: Tokens.note(c).strip; }
+                    }
+                }
+            }
+        }
+    }
+    if root.page == 3: Rectangle {
+        VerticalLayout {
+            padding: Tokens.space-4;
+            spacing: Tokens.space-3;
+            alignment: start;
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                alignment: start;
+                Select { label: "Unit"; tool: converter; accessible-id: "long-select"; options: root.units; current: root.unit; selection-requested(i) => { root.unit = i; } }
+            }
+            HorizontalLayout {
+                add := DropdownButton {
+                    text: "Add city or time zone";
+                    tool: converter;
+                    accessible-id: "place-add";
+                    expanded: root.adding;
+                    open-requested(typed) => {
+                        root.place-query = typed;
+                        root.place-queried(typed);
+                        root.adding = true;
+                    }
+                }
+                Button { text: "Now"; }
+            }
+        }
+        if root.adding: AutocompleteDropdown {
+            width: parent.width;
+            height: parent.height;
+            anchor-x: add.absolute-position.x;
+            anchor-y: add.absolute-position.y + add.height + Tokens.space-1;
+            label: "Filter places";
+            placeholder: "City, country, CET or +7";
+            empty-text: "No place found.";
+            tool: converter;
+            filter-id: "place-filter";
+            rows: root.places;
+            highlight <=> root.place-highlight;
+            query <=> root.place-query;
+            query-edited(q) => { root.place-queried(q); }
+            accepted(i) => { root.last = "place " + i; }
+            closed(refocus) => {
+                root.adding = false;
+                if (refocus) { add.focus(); }
+            }
+        }
+        Toast {
+            x: parent.width - self.width - Tokens.space-4;
+            y: parent.height - self.height - Tokens.space-4;
+            text: root.toast;
+            action-text: root.toast-action;
+            action-id: "toast-undo";
+            tool: converter;
+            action => { root.last = "undo"; root.toast = ""; }
+            expired => { root.toast = ""; }
+        }
+    }
+    if root.page == 4: StatesPage { }
+    FocusTipLayer { width: root.width; height: root.height; }
+}
+
+export { MenuItem, MenuSubItem } from "@tt-ui/widgets.slint";
+export { Overlays } from "overlays.slint";
+export { V4Fixture } from "v4.slint";
+export { StatesFixture } from "states.slint";

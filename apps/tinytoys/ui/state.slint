@@ -1,0 +1,97 @@
+import { Tool, ShortcutState } from "@tt-ui/widgets.slint";
+
+export struct ShortcutRow {
+    action: string,
+    label: string,
+    keys: [string],
+    state: ShortcutState,
+    error: string,
+    // "OK", "In use", "Not set" or "Tool off"
+    status: string,
+    // behind the "More" disclosure on the tool page
+    extra: bool,
+    // passes the search and filter of the Shortcuts page
+    shown: bool,
+}
+
+export struct ToolState {
+    slug: string,
+    name: string,
+    // the sidebar heading this tool opens, empty inside a group
+    group: string,
+    // always the tool's group name, for accessible descriptions
+    group-name: string,
+    // the headings at or above this tool
+    headings: int,
+    hue: Tool,
+    on: bool,
+    failed: bool,
+    status: string,
+    main-keys: [string],
+    // shown instead of the keys when there are none that work
+    main-note: string,
+    // really registered main shortcut (fallback included), empty when off or not registered
+    shortcut: string,
+    rows: [ShortcutRow],
+    // the group has at least one row that passes the search
+    any-shown: bool,
+}
+
+export struct ToolGroup {
+    name: string,
+    // first index in `AppState.tools`, and number of tools in this group
+    start: int,
+    count: int,
+}
+
+export struct ShellFeatureState {
+    slug: string,
+    name: string,
+    on: bool,
+    status: string,
+    main-keys: [string],
+    main-note: string,
+    shortcut: string,
+}
+
+// Rust owns every value here; the UI only displays it and sends intent.
+export global AppState {
+    // in the order of the sidebar: Screen Capture, Color Picker, Advanced Copy, Desk Notes,
+    // Always On Top, Awake, Performance, Compare & Format, Converter, HTTP Client
+    in property <[ToolState]> tools;
+    // the groups of the sidebar and the Overview, in the same order
+    in property <[ToolGroup]> groups;
+    // Quick Access, then Quick Switch
+    in property <[ShellFeatureState]> shell-features;
+    // Open Quick Access, then Open Quick Switch
+    in property <[ShortcutRow]> shell-rows;
+    in property <bool> shell-any-shown;
+    // text of the Overview message and the tool it points to
+    in property <string> attention;
+    in property <int> attention-tool;
+    in property <string> save-error;
+    in property <string> search;
+    in property <bool> attention-only;
+    in property <bool> nothing-found;
+    in property <int> theme;
+    in property <bool> start-with-windows;
+    in property <string> startup-error;
+    in property <bool> play-sounds;
+    in property <string> version;
+
+    callback toggle-tool(int, bool);
+    callback toggle-shell(int, bool);
+    callback record(string);
+    callback clear(string);
+    callback reset(string);
+    callback cancel-recording();
+    callback capture-keys(bool);
+    callback search-edited(string);
+    callback filter-attention(bool);
+    callback choose-theme(int);
+    callback set-start-with-windows(bool);
+    callback set-play-sounds(bool);
+    callback open-settings-folder();
+    callback reset-settings();
+    callback open-source();
+}

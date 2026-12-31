@@ -1,0 +1,44 @@
+// The data of the Performance page, apart so that its groups can import it.
+
+// Rust owns every value; the UI only displays it and sends intent.
+export global PerformanceState {
+    // 0 one second, 1 two, 2 five
+    in property <int> interval;
+    in property <bool> group-by-app;
+
+    callback open();
+    callback choose-interval(int);
+    callback set-group-by-app(bool);
+    in property <bool> thermal-zones;
+    callback set-thermal-zones(bool);
+    in property <bool> vendor-disks;
+    callback set-vendor-disks(bool);
+
+    // 0 waiting, 1 off, 2 refused, 3 sign-out needed, 4 active, 5 active without a game,
+    // 6 blocked, 7 already had, 8 removed until sign-out, 9 unsupported account,
+    // 10 access not read, 11 not saved, 12 MSIX package without access
+    in property <int> fps-view;
+    // TinyToys added the account, so it offers to remove it
+    in property <bool> fps-added;
+    // what went wrong with the capture; empty when nothing did
+    in property <string> fps-message;
+
+    callback fps-check();
+    callback fps-turn-on();
+    callback fps-remove();
+    callback fps-retry();
+
+    in property <bool> record-history;
+    // 0 one day, 1 seven, 2 thirty
+    in property <int> history-days: 1;
+    // `Using 12 MB on this PC`, read when the page opens
+    in property <string> history-size: "Using 0 KB on this PC";
+    in property <bool> history-failed;
+    // how the last clear went; empty otherwise
+    in property <string> history-message;
+
+    callback history-opened();
+    callback set-record-history(bool);
+    callback choose-history-days(int);
+    callback clear-history();
+}

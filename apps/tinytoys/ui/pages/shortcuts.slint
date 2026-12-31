@@ -1,0 +1,109 @@
+import { Tokens, Icon, Icons, TextField, Checkbox, Tool, RowList } from "@tt-ui/widgets.slint";
+import { AppState, ShortcutRow } from "../state.slint";
+import { ToolIcons } from "../components/icons.slint";
+import { PageBody, PageTitle } from "../components/page.slint";
+import { ShortcutLine } from "../components/shortcut-line.slint";
+
+component GroupTitle inherits HorizontalLayout {
+    in property <string> text;
+    in property <image> icon;
+    in property <color> tint;
+
+    padding-top: Tokens.space-4 + Tokens.space-1;
+    padding-bottom: Tokens.space-1;
+    spacing: Tokens.space-2 + Tokens.stroke;
+    alignment: start;
+    Icon { source: root.icon; tint: root.tint; }
+    Text { text: root.text; color: Tokens.text; font-weight: Tokens.weight-strong; vertical-alignment: center; }
+}
+
+component Line inherits Rectangle {
+    in property <ShortcutRow> data;
+    in property <Tool> hue;
+    in property <bool> on;
+
+    min-height: max(Tokens.row-height, line.min-height);
+    line := HorizontalLayout {
+        padding-top: Tokens.space-1;
+        padding-bottom: Tokens.space-1;
+        spacing: Tokens.space-3;
+        Text {
+            text: root.data.label;
+            color: root.on ? Tokens.text : Tokens.disabled;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            wrap: word-wrap;
+        }
+        ShortcutLine { data: root.data; tool: root.hue; enabled: root.on; }
+        Text {
+            width: Tokens.status-width;
+            text: root.data.status;
+            color: root.data.status == "In use" ? Tokens.warning : Tokens.text2;
+            font-size: Tokens.font-small;
+            font-weight: root.data.status == "In use" ? Tokens.weight-strong : Tokens.weight-normal;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            accessible-id: "shortcut-" + root.data.action + "-status";
+        }
+    }
+    Rectangle { y: parent.height - self.height; height: Tokens.hairline; background: Tokens.line; }
+}
+
+export component ShortcutsPage inherits PageBody {
+    PageTitle { title: "Shortcuts"; description: "Select a shortcut to change it."; }
+    HorizontalLayout {
+        padding-top: Tokens.space-3;
+        spacing: Tokens.space-3;
+        TextField {
+            label: "Search shortcuts";
+            placeholder: "Search action or keys";
+            icon: Icons.search;
+            text: AppState.search;
+            horizontal-stretch: 1;
+            accessible-id: "shortcut-search";
+            edited(value) => { AppState.search-edited(value); }
+        }
+        Checkbox {
+            text: "Needs attention";
+            checked: AppState.attention-only;
+            accessible-id: "needs-attention";
+            toggled(value) => { AppState.filter-attention(value); }
+        }
+    }
+    if AppState.shell-rows.length > 0 && AppState.shell-rows[0].shown: VerticalLayout {
+        GroupTitle {
+            text: "Quick Access";
+            icon: Icons.apps-list;
+            tint: Tokens.text2;
+        }
+        RowList {
+            Line { data: AppState.shell-rows[0]; hue: Tool.app; on: AppState.shell-rows[0].status != "Tool off"; }
+        }
+    }
+    if AppState.shell-rows.length > 1 && AppState.shell-rows[1].shown: VerticalLayout {
+        GroupTitle {
+            text: "Quick Switch";
+            icon: Icons.window;
+            tint: Tokens.text2;
+        }
+        RowList {
+            Line { data: AppState.shell-rows[1]; hue: Tool.app; on: AppState.shell-rows[1].status != "Tool off"; }
+        }
+    }
+    for tool in AppState.tools: VerticalLayout {
+        if tool.any-shown: GroupTitle {
+            text: tool.name;
+            icon: ToolIcons.small(tool.hue);
+            tint: tool.on ? Tokens.tool(tool.hue).mid : Tokens.text2;
+        }
+        RowList {
+            for row in tool.rows: VerticalLayout {
+                if row.shown: Line { data: row; hue: tool.hue; on: tool.on; }
+            }
+        }
+    }
+    if AppState.nothing-found: Text {
+        text: AppState.attention-only && AppState.search == "" ? "Nothing needs attention." : "No shortcuts match.";
+        color: Tokens.text2;
+    }
+}

@@ -1,0 +1,69 @@
+import { Tokens, Tool } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Pressable, FocusRing, Icon } from "base.slint";
+
+/// The closed field. Click, Enter, Space, Down or typing asks for the dropdown; a typed
+/// character is passed on as the start of the filter.
+export component DropdownButton inherits Pressable {
+    in property <string> text;
+    in property <image> icon: Icons.add;
+    in property <Tool> tool;
+    /// The dropdown is showing; the owner sets it.
+    in property <bool> expanded;
+    callback open-requested(string);
+
+    height: Tokens.control-height;
+    preferred-width: Tokens.field-width;
+    min-width: Tokens.number-width;
+    horizontal-stretch: 1;
+
+    accessible-role: combobox;
+    accessible-label: self.text;
+    accessible-enabled: self.enabled;
+    accessible-expandable: true;
+    accessible-expanded: self.expanded;
+    accessible-action-default => { if (self.enabled) { self.open-requested(""); } }
+    accessible-action-expand => { if (self.enabled) { self.open-requested(""); } }
+    activated => { self.open-requested(""); }
+
+    capture-key-pressed(event) => {
+        if (!self.enabled) { return reject; }
+        if (event.text == Key.DownArrow) { self.open-requested(""); return accept; }
+        // letters, digits and the sign of an offset
+        if (!event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta
+            && (event.text.to-lowercase() != event.text.to-uppercase() || event.text.is-float() || event.text == "+" || event.text == "-" || event.text == "−")) {
+            self.open-requested(event.text);
+            return accept;
+        }
+        reject
+    }
+
+    Rectangle {
+        border-radius: Tokens.radius-control;
+        border-width: Tokens.hairline;
+        border-color: root.enabled ? Tokens.control-border : Tokens.line;
+        background: !root.enabled ? Tokens.disabled-bg : root.hovered ? Tokens.hover : Tokens.raised;
+        HorizontalLayout {
+            padding-left: Tokens.space-2;
+            padding-right: Tokens.space-2;
+            spacing: Tokens.space-2;
+            VerticalLayout {
+                alignment: center;
+                Icon { source: root.icon; size: Tokens.icon-small; tint: root.enabled ? Tokens.text2 : Tokens.disabled; }
+            }
+            Text {
+                text: root.text;
+                color: root.enabled ? Tokens.text : Tokens.disabled;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+                accessible-role: none;
+            }
+            VerticalLayout {
+                alignment: center;
+                Icon { source: Icons.chevron-down; size: Tokens.icon-small; tint: root.enabled ? Tokens.text2 : Tokens.disabled; }
+            }
+        }
+    }
+    if root.ring: FocusRing { tool: root.tool; }
+}

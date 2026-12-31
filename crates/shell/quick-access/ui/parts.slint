@@ -1,0 +1,242 @@
+// The card layer and the error bar at the bottom.
+import { GlassButton } from "look.slint";
+import { Tokens, Button, ButtonKind, Icon, IconButton, Icons, Badge, Pressable, FocusRing } from "@tt-ui/widgets.slint";
+import { Qa, WindowRow } from "data.slint";
+
+component WindowChoice inherits Pressable {
+    in property <WindowRow> data;
+    in property <image> icon;
+    in property <bool> colorize;
+    in property <int> index;
+    in property <bool> current;
+    height: Tokens.list-row-height;
+    accessible-role: button;
+    accessible-label: self.data.title + (self.data.minimized ? ", Minimized" : "");
+    accessible-id: "qa-card-window-" + self.index;
+    accessible-action-default => { Qa.card-window(self.index); }
+    activated => { Qa.card-window(self.index); }
+    changed current => { if (self.current) { self.focus(); } }
+    init => { if (self.current) { self.focus(); } }
+    Rectangle {
+        border-radius: Tokens.radius-item;
+        background: root.has-focus ? Qa.colors(lilac).tint : root.hovered ? Tokens.hover : transparent;
+        HorizontalLayout {
+            padding-left: Tokens.space-2;
+            padding-right: Tokens.space-2;
+            spacing: Tokens.space-2;
+            VerticalLayout {
+                alignment: center;
+                Image {
+                    width: Tokens.icon-size;
+                    height: Tokens.icon-size;
+                    source: root.icon;
+                    colorize: root.colorize ? Tokens.text2 : transparent;
+                    accessible-role: none;
+                }
+            }
+            Text {
+                text: root.data.title;
+                color: Tokens.text;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+            if root.data.minimized: VerticalLayout {
+                alignment: center;
+                Badge { text: "Minimized"; }
+            }
+        }
+    }
+    if root.ring: FocusRing { inset: true; tool: notes; }
+}
+
+/// Covers the popup. Tab and the arrows move inside it, so the keyboard cannot leave.
+export component Card inherits FocusScope {
+    /// Over the whole popup, behind the card.
+    in property <color> backing;
+    property <int> rows: Qa.card.windows.length;
+    property <bool> has-remove: Qa.card.remove != "";
+    property <bool> has-primary: Qa.card.primary != "";
+    property <int> cancel-at: self.rows;
+    property <int> remove-at: self.cancel-at + 1;
+    property <int> primary-at: self.cancel-at + 1 + (self.has-remove ? 1 : 0);
+    property <int> count: self.primary-at + (self.has-primary ? 1 : 0);
+    property <int> at: 0;
+
+    function step(by: int) { self.at = mod(self.at + by, self.count); }
+
+    capture-key-pressed(event) => {
+        if (event.text == Key.Escape) {
+            if (!event.repeat) { Qa.card-cancel(); }
+            return accept;
+        }
+        if (event.text == Key.Tab || event.text == Key.RightArrow || event.text == Key.DownArrow) {
+            self.step(1);
+            return accept;
+        }
+        if (event.text == Key.Backtab || event.text == Key.LeftArrow || event.text == Key.UpArrow) {
+            self.step(-1);
+            return accept;
+        }
+        reject
+    }
+    // what the focused control did not use goes no further
+    key-pressed(event) => { accept }
+
+    Rectangle { background: root.backing; }
+    TouchArea { scroll-event(event) => { accept } }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(Tokens.dialog-width, root.width - 2 * Tokens.space-5);
+        height: content.preferred-height;
+        background: Tokens.glass-panel;
+        border-width: Tokens.hairline;
+        border-color: Tokens.glass-line;
+        border-radius: Tokens.radius-block;
+        accessible-role: groupbox;
+        accessible-live-region: polite;
+        accessible-label: Qa.card.title;
+        accessible-description: Qa.card.body;
+        accessible-id: "qa-card";
+
+        content := VerticalLayout {
+            padding: Tokens.space-4;
+            spacing: Tokens.space-2;
+            Text {
+                text: Qa.card.title;
+                color: Tokens.text;
+                font-size: Tokens.font-block;
+                font-weight: Tokens.weight-strong;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            if Qa.card.body != "": Text {
+                text: Qa.card.body;
+                color: Tokens.text2;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            if root.rows > 0: Flickable {
+                height: min(root.rows, 6) * (Tokens.list-row-height + Tokens.stroke);
+                // the focused row stays in view
+                content-y: -max(0, min(root.at, root.rows - 1) - 5) * (Tokens.list-row-height + Tokens.stroke);
+                content-height: root.rows * (Tokens.list-row-height + Tokens.stroke);
+                VerticalLayout {
+                    spacing: Tokens.stroke;
+                    for row[index] in Qa.card.windows: WindowChoice {
+                        data: row;
+                        icon: Qa.card.icon;
+                        colorize: Qa.card.colorize;
+                        index: index;
+                        current: root.at == index;
+                    }
+                }
+            }
+            HorizontalLayout {
+                padding-top: Tokens.space-2;
+                spacing: Tokens.space-2;
+                alignment: end;
+                Button {
+                    property <bool> current: root.at == root.cancel-at;
+                    changed current => { if (self.current) { self.focus(); } }
+                    init => { if (self.current) { self.focus(); } }
+                    text: "Cancel";
+                    on-raised: true;
+                    tool: notes;
+                    accessible-id: "qa-card-cancel";
+                    clicked => { Qa.card-cancel(); }
+                }
+                if root.has-remove: Button {
+                    property <bool> current: root.at == root.remove-at;
+                    changed current => { if (self.current) { self.focus(); } }
+                    text: Qa.card.remove;
+                    on-raised: true;
+                    tool: notes;
+                    accessible-id: "qa-card-remove";
+                    clicked => { Qa.card-remove(); }
+                }
+                if root.has-primary: Button {
+                    property <bool> current: root.at == root.primary-at;
+                    changed current => { if (self.current) { self.focus(); } }
+                    text: Qa.card.primary;
+                    kind: root.rows > 0 ? ButtonKind.secondary : ButtonKind.primary;
+                    on-raised: true;
+                    tool: notes;
+                    accessible-id: "qa-card-primary";
+                    clicked => { Qa.card-primary(); }
+                }
+            }
+        }
+    }
+}
+
+component Bar inherits Rectangle {
+    in property <string> text;
+    in property <bool> danger;
+    in property <string> id;
+    min-height: Tokens.row-height - Tokens.space-1;
+    border-radius: Tokens.radius-item;
+    border-width: Tokens.hairline;
+    border-color: Tokens.glass-line;
+    background: Tokens.glass-panel;
+    accessible-role: groupbox;
+    accessible-label: self.text;
+    accessible-live-region: self.danger ? assertive : polite;
+    accessible-id: self.id;
+    HorizontalLayout {
+        padding: Tokens.space-1;
+        padding-left: Tokens.space-3;
+        spacing: Tokens.space-2;
+        if root.danger: VerticalLayout {
+            alignment: center;
+            Icon { source: Icons.error-circle; tint: Tokens.danger; size: Tokens.icon-small; }
+        }
+        Text {
+            text: root.text;
+            color: root.danger ? Tokens.danger : Tokens.text;
+            font-size: Tokens.font-small;
+            font-weight: root.danger ? Tokens.weight-strong : Tokens.weight-normal;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+        @children
+    }
+}
+
+export component Bars inherits VerticalLayout {
+    /// What just happened, for a layer that covers the line beside the views.
+    in property <bool> message;
+    spacing: Tokens.space-1;
+    alignment: end;
+    if root.message && Qa.status != "": Bar {
+        text: Qa.status;
+        id: "qa-message";
+        if Qa.undo-shown: VerticalLayout {
+            alignment: center;
+            GlassButton {
+                text: "Undo";
+                id: "qa-undo";
+                height: 30px;
+                clicked => { Qa.undo(); }
+            }
+        }
+    }
+    if Qa.error != "": Bar {
+        text: Qa.error;
+        danger: true;
+        id: "qa-error";
+        if Qa.error-dismissable: VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.dismiss;
+                label: "Dismiss message";
+                clicked => { Qa.dismiss-error(); }
+            }
+        }
+    }
+}

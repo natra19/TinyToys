@@ -1,0 +1,340 @@
+// The Overlay group of the Performance page.
+import { Tokens, Tool, SettingGroup, RowList, SettingRow, Switch, Tabs, Select, NumberField, Checkbox, InlineMessage, Severity } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { ShortcutLine } from "../components/shortcut-line.slint";
+
+export struct OverlayMetricRow {
+    id: string,
+    name: string,
+    checked: bool,
+    // why this PC cannot give it; empty when it can
+    reason: string,
+}
+
+export struct OverlayPreviewField {
+    label: string,
+    value: string,
+}
+
+// Rust owns every value; the UI only displays it and sends intent.
+export global PerformanceOverlayState {
+    in property <bool> shown;
+    // 0 compact, 1 expanded
+    in property <int> layout;
+    // top left, top right, bottom left, bottom right
+    in property <int> corner;
+    in property <[string]> monitor-names;
+    // "active" or a device path, in the order of the names
+    in property <[string]> monitor-values;
+    in property <int> monitor;
+    in property <int> opacity: 85;
+    // 0 small, 1 medium, 2 large
+    in property <int> size;
+    // 0 always, 1 only over full-screen apps
+    in property <int> show;
+    in property <[OverlayMetricRow]> metrics;
+    // some row needs room for its reason
+    in property <bool> any-reason;
+    in property <[OverlayPreviewField]> preview;
+    in property <string> preview-text;
+    in property <string> message;
+
+    callback check-metrics();
+    callback set-shown(bool);
+    callback choose-layout(int);
+    callback choose-corner(int);
+    callback choose-monitor(int);
+    callback set-opacity(int);
+    callback choose-size(int);
+    callback choose-show(int);
+    callback set-metric(string, bool);
+}
+
+// The overlay's own colors, the same in both themes, and a neutral scene to show it on.
+global Look {
+    out property <color> scene: #3a3f47;
+    out property <color> panel: #14161a;
+    out property <color> text: #f2f3f5;
+    out property <color> label: #d5d9e0;
+}
+
+component Word inherits Text {
+    color: Look.text;
+    wrap: no-wrap;
+    vertical-alignment: center;
+    accessible-role: none;
+}
+
+component Preview inherits Rectangle {
+    property <length> size: PerformanceOverlayState.size == 0 ? 12px : PerformanceOverlayState.size == 2 ? 18px : 14px;
+    property <bool> expanded: PerformanceOverlayState.layout == 1;
+    property <bool> right: mod(PerformanceOverlayState.corner, 2) == 1;
+    property <bool> bottom: PerformanceOverlayState.corner >= 2;
+
+    height: max(200px, panel.height + 2 * Tokens.space-3);
+    border-radius: Tokens.radius-item;
+    background: Look.scene;
+    clip: true;
+
+    accessible-role: image;
+    accessible-id: "set-perf-overlay-preview";
+    accessible-label: "Preview: " + PerformanceOverlayState.preview-text;
+
+    panel := Rectangle {
+        x: root.right ? parent.width - self.width - Tokens.space-3 : Tokens.space-3;
+        y: root.bottom ? parent.height - self.height - Tokens.space-3 : Tokens.space-3;
+        width: min(body.preferred-width, parent.width - 2 * Tokens.space-3);
+        height: body.preferred-height;
+        border-radius: Tokens.radius-item;
+        background: Look.panel;
+        opacity: PerformanceOverlayState.opacity / 100;
+        clip: true;
+
+        body := HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-top: 8px;
+            padding-bottom: 8px;
+            spacing: root.expanded ? 16px : 12px;
+            alignment: start;
+
+            if !root.expanded: HorizontalLayout {
+                spacing: 12px;
+                for field in PerformanceOverlayState.preview: HorizontalLayout {
+                    spacing: 4px;
+                    if field.label != "": Word { text: field.label; color: Look.label; font-size: root.size; }
+                    Word { text: field.value; font-size: root.size; }
+                }
+            }
+            if root.expanded: VerticalLayout {
+                spacing: 4px;
+                for field in PerformanceOverlayState.preview: Word { text: field.label; color: Look.label; font-size: root.size; }
+            }
+            if root.expanded: VerticalLayout {
+                spacing: 4px;
+                min-width: 80px;
+                for field in PerformanceOverlayState.preview: Word {
+                    text: field.value;
+                    horizontal-alignment: TextHorizontalAlignment.right;
+                    font-size: root.size;
+                }
+            }
+        }
+    }
+}
+
+component Metric inherits VerticalLayout {
+    in property <OverlayMetricRow> item;
+    in property <bool> on;
+
+    horizontal-stretch: 1;
+    // both columns get the same width, whatever their names need
+    min-width: 0px;
+    preferred-width: 0px;
+    alignment: start;
+
+    HorizontalLayout {
+        alignment: start;
+        Checkbox {
+            text: root.item.name;
+            label: root.item.reason == "" ? root.item.name : root.item.name + ", Not available: " + root.item.reason;
+            tool: Tool.performance;
+            enabled: root.on && root.item.reason == "";
+            checked: root.item.checked && root.item.reason == "";
+            accessible-id: "set-perf-overlay-metric-" + root.item.id;
+            toggled(value) => { PerformanceOverlayState.set-metric(root.item.id, value); }
+        }
+    }
+    // under the name, past the box
+    if root.item.reason != "": HorizontalLayout {
+        padding-left: Tokens.check-size + Tokens.space-2;
+        Text {
+            text: "Not available: " + root.item.reason;
+            color: root.on ? Tokens.text2 : Tokens.disabled;
+            font-size: Tokens.font-small;
+            wrap: word-wrap;
+        }
+    }
+}
+
+/// Two to a row, in the fixed order.
+component Metrics inherits VerticalLayout {
+    in property <bool> on;
+
+    accessible-role: groupbox;
+    accessible-label: "Metrics";
+
+    // by row, so that only the row with a reason grows; a value change recreates nothing
+    for line in ceil(PerformanceOverlayState.metrics.length / 2): HorizontalLayout {
+        spacing: Tokens.space-2;
+        Metric { item: PerformanceOverlayState.metrics[2 * line]; on: root.on; }
+        if 2 * line + 1 < PerformanceOverlayState.metrics.length: Metric {
+            item: PerformanceOverlayState.metrics[2 * line + 1];
+            on: root.on;
+        }
+        if 2 * line + 1 >= PerformanceOverlayState.metrics.length: Rectangle {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
+        }
+    }
+}
+
+export component OverlayGroup inherits SettingGroup {
+    in property <bool> on;
+
+    title: "Overlay";
+    enabled: root.on;
+    // one read of what this PC can give, each time the page is opened
+    init => { if (root.on) { PerformanceOverlayState.check-metrics(); } }
+    changed on => { if (root.on) { PerformanceOverlayState.check-metrics(); } }
+
+    RowList {
+        SettingRow {
+            title: "Show overlay";
+            description: "Hidden again after a restart of TinyToys.";
+            enabled: root.on;
+            Switch {
+                label: "Show overlay";
+                tool: Tool.performance;
+                enabled: root.on;
+                checked: PerformanceOverlayState.shown;
+                accessible-id: "set-perf-overlay-show";
+                toggled(value) => { PerformanceOverlayState.set-shown(value); }
+            }
+        }
+        for row in AppState.tools[6].rows: VerticalLayout {
+            if row.action == "toggle-overlay": SettingRow {
+                title: "Show or hide shortcut";
+                enabled: root.on;
+                ShortcutLine { data: row; tool: Tool.performance; enabled: root.on; }
+            }
+        }
+        SettingRow {
+            title: "Layout";
+            enabled: root.on;
+            VerticalLayout {
+                alignment: center;
+                Tabs {
+                    label: "Layout";
+                    tool: Tool.performance;
+                    enabled: root.on;
+                    accessible-id: "set-perf-overlay-layout";
+                    items: [
+                        { text: "Compact", id: "set-perf-overlay-layout-compact" },
+                        { text: "Expanded", id: "set-perf-overlay-layout-expanded" },
+                    ];
+                    current: PerformanceOverlayState.layout;
+                    selection-requested(index) => { PerformanceOverlayState.choose-layout(index); }
+                }
+            }
+        }
+        SettingRow {
+            title: "Corner";
+            enabled: root.on;
+            VerticalLayout {
+                alignment: center;
+                Select {
+                    label: "Corner";
+                    tool: Tool.performance;
+                    enabled: root.on;
+                    accessible-id: "set-perf-overlay-corner";
+                    options: ["Top left", "Top right", "Bottom left", "Bottom right"];
+                    current: PerformanceOverlayState.corner;
+                    selection-requested(index) => { PerformanceOverlayState.choose-corner(index); }
+                }
+            }
+        }
+        SettingRow {
+            title: "Monitor";
+            enabled: root.on;
+            VerticalLayout {
+                alignment: center;
+                Select {
+                    width: 280px;
+                    label: "Monitor";
+                    tool: Tool.performance;
+                    enabled: root.on;
+                    accessible-id: "set-perf-overlay-monitor";
+                    options: PerformanceOverlayState.monitor-names;
+                    current: PerformanceOverlayState.monitor;
+                    selection-requested(index) => { PerformanceOverlayState.choose-monitor(index); }
+                }
+            }
+        }
+        SettingRow {
+            title: "Opacity";
+            description: "70 to 100 percent.";
+            enabled: root.on;
+            VerticalLayout {
+                alignment: center;
+                NumberField {
+                    label: "Opacity in percent";
+                    unit: "%";
+                    tool: Tool.performance;
+                    enabled: root.on;
+                    minimum: 70;
+                    maximum: 100;
+                    step: 5;
+                    value: PerformanceOverlayState.opacity;
+                    accessible-id: "set-perf-overlay-opacity";
+                    value-requested(value) => { PerformanceOverlayState.set-opacity(value); }
+                }
+            }
+        }
+        SettingRow {
+            title: "Size";
+            enabled: root.on;
+            VerticalLayout {
+                alignment: center;
+                Tabs {
+                    label: "Size";
+                    tool: Tool.performance;
+                    enabled: root.on;
+                    accessible-id: "set-perf-overlay-size";
+                    items: [
+                        { text: "Small", id: "set-perf-overlay-size-small" },
+                        { text: "Medium", id: "set-perf-overlay-size-medium" },
+                        { text: "Large", id: "set-perf-overlay-size-large" },
+                    ];
+                    current: PerformanceOverlayState.size;
+                    selection-requested(index) => { PerformanceOverlayState.choose-size(index); }
+                }
+            }
+        }
+        SettingRow {
+            title: "Show";
+            enabled: root.on;
+            VerticalLayout {
+                alignment: center;
+                Tabs {
+                    label: "Show";
+                    tool: Tool.performance;
+                    enabled: root.on;
+                    accessible-id: "set-perf-overlay-when";
+                    items: [
+                        { text: "Always", id: "set-perf-overlay-when-always" },
+                        { text: "Only over full-screen apps", id: "set-perf-overlay-when-fullscreen" },
+                    ];
+                    current: PerformanceOverlayState.show;
+                    selection-requested(index) => { PerformanceOverlayState.choose-show(index); }
+                }
+            }
+        }
+    }
+    Rectangle { height: Tokens.space-3; }
+    Metrics { on: root.on; }
+    Rectangle { height: Tokens.space-3; }
+    Preview { }
+    Rectangle { height: Tokens.space-2; }
+    Text {
+        text: "Some games or anti-cheat tools may not allow overlays.";
+        color: root.on ? Tokens.text2 : Tokens.disabled;
+        font-size: Tokens.font-small;
+        wrap: word-wrap;
+    }
+    if PerformanceOverlayState.message != "": InlineMessage {
+        text: PerformanceOverlayState.message;
+        severity: Severity.warning;
+    }
+}

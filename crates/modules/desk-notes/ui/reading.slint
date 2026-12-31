@@ -1,0 +1,226 @@
+// The note when it is not being edited: one element per line. Only visible lines exist.
+import { ListView } from "std-widgets.slint";
+import { Tokens, Tool, Focusable, Pressable, FocusRing, Icon, Icons } from "@tt-ui/widgets.slint";
+
+export enum LineKind { blank, paragraph, heading, bullet, numbered, check }
+
+export struct NoteLink {
+    text: string,
+    url: string,
+}
+
+export struct NoteLine {
+    index: int,
+    kind: LineKind,
+    depth: int,
+    label: string,
+    done: bool,
+    text: styled-text,
+    // the line without marks, for screen readers
+    name: string,
+    links: [NoteLink],
+}
+
+component CheckBox inherits Pressable {
+    in property <bool> done;
+    in property <string> name;
+    callback toggled();
+
+    width: 32px;
+    height: 32px;
+    accessible-role: checkbox;
+    accessible-label: self.name == "" ? "Checklist item" : self.name;
+    accessible-checkable: true;
+    accessible-checked: self.done;
+    accessible-action-default => { self.toggled(); }
+    activated => { self.toggled(); }
+
+    Rectangle {
+        width: Tokens.check-size;
+        height: Tokens.check-size;
+        border-radius: Tokens.radius-small;
+        border-width: Tokens.hairline;
+        border-color: root.done ? Tokens.notes.mid : Tokens.control-border;
+        background: root.done ? Tokens.notes.mid : root.hovered ? Tokens.hover : transparent;
+        if root.done: Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: Icons.checkmark;
+            size: 14px;
+            tint: Tokens.notes.on-mid;
+        }
+    }
+    if root.ring: FocusRing { tool: Tool.notes; inset: true; }
+}
+
+// The keyboard route to the links of a line: Left and Right choose, Enter opens.
+component LinkStop inherits Focusable {
+    in property <[NoteLink]> links;
+    in property <length> size;
+    callback open(string);
+
+    property <int> at;
+    property <int> chosen: min(self.at, self.links.length - 1);
+    property <NoteLink> link: self.links[self.chosen];
+    property <string> place: self.links.length > 1 ? (self.chosen + 1) + "/" + self.links.length : "";
+    out property <length> tag-height: self.ring ? self.size * 1.5 : 0px;
+
+    function step(by: int) {
+        self.at = mod(self.chosen + by + self.links.length, self.links.length);
+    }
+
+    changed has-focus => { if (!self.has-focus) { self.at = 0; } }
+    key-pressed(event) => {
+        if (event.modifiers.control || event.modifiers.alt) { return reject; }
+        if (event.text == Key.Return) {
+            if (!event.repeat) { self.open(self.link.url); }
+            return accept;
+        }
+        if (self.links.length > 1 && event.text == Key.LeftArrow) { self.step(-1); return accept; }
+        if (self.links.length > 1 && event.text == Key.RightArrow) { self.step(1); return accept; }
+        reject
+    }
+
+    accessible-role: button;
+    accessible-id: "note-link";
+    accessible-label: "Link" + (self.place == "" ? "" : " " + (self.chosen + 1) + " of " + self.links.length)
+        + ": " + self.link.text + (self.link.text == self.link.url ? "" : ", " + self.link.url);
+    accessible-action-default => { self.open(self.link.url); }
+
+    if root.ring: Text {
+        x: Tokens.space-3;
+        y: parent.height - self.height;
+        width: parent.width - 2 * Tokens.space-3;
+        height: root.tag-height;
+        text: (root.place == "" ? "" : root.place + "  ") + root.link.text
+            + (root.link.text == root.link.url ? "" : "  " + root.link.url);
+        color: Tokens.notes.text;
+        font-size: root.size - 2px;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    if root.ring: FocusRing { tool: Tool.notes; inset: true; }
+}
+
+component LineView inherits Rectangle {
+    in property <NoteLine> line;
+    in property <length> size;
+    in property <bool> ctrl;
+    callback edit();
+    callback toggle();
+    callback link(string);
+
+    property <length> line-height: self.size * 1.5;
+    property <length> indent: Tokens.space-3 + self.line.depth * Tokens.space-4;
+    property <length> marker: self.line.kind == LineKind.check ? 26px
+        : self.line.kind == LineKind.bullet ? Tokens.space-4
+        : self.line.kind == LineKind.numbered ? number.preferred-width + Tokens.space-2 : 0px;
+    property <color> ink: self.line.done ? Tokens.text2 : Tokens.text;
+    property <length> gap: self.line.kind == LineKind.heading ? Tokens.space-1 : 0px;
+
+    property <length> tag: self.line.links.length > 0 ? stop-height : 0px;
+    property <length> stop-height;
+
+    height: max(self.line-height, body.preferred-height + 2px) + self.gap + self.tag;
+
+    accessible-role: text;
+    accessible-label: self.line.name;
+    accessible-action-default => { self.edit(); }
+
+    body := StyledText {
+        x: root.indent + root.marker;
+        y: root.gap + (root.height - root.gap - root.tag - self.preferred-height) / 2;
+        width: root.width - self.x - Tokens.space-3;
+        height: self.preferred-height;
+        text: root.line.kind == LineKind.heading ? @markdown("**\{root.line.text}**")
+            : root.line.done ? @markdown("~~\{root.line.text}~~")
+            : root.line.text;
+        default-color: root.ink;
+        default-font-family: Tokens.font;
+        default-font-size: root.line.kind == LineKind.heading ? root.size + 2px : root.size;
+        link-color: Tokens.notes.text;
+        link-clicked(url) => { root.link(url); }
+    }
+    // above the text: it would swallow the click. While Ctrl is down the text gets it (links).
+    TouchArea {
+        enabled: !root.ctrl;
+        mouse-cursor: text;
+        clicked => { root.edit(); }
+    }
+    if root.line.kind == LineKind.bullet: Rectangle {
+        x: root.indent + Tokens.space-1;
+        y: root.gap + root.line-height / 2 - self.height / 2;
+        width: 5px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.ink;
+    }
+    number := Text {
+        x: root.indent;
+        y: root.gap + (root.line-height - self.preferred-height) / 2;
+        visible: root.line.kind == LineKind.numbered;
+        text: root.line.label;
+        color: root.ink;
+        font-size: root.size;
+        accessible-role: none;
+    }
+    if root.line.kind == LineKind.check: CheckBox {
+        x: root.indent - 7px;
+        y: root.gap + root.line-height / 2 - self.height / 2;
+        done: root.line.done;
+        name: root.line.name;
+        toggled => { root.toggle(); }
+    }
+    // after the box, so that Tab reaches the box first
+    if root.line.links.length > 0: LinkStop {
+        width: parent.width;
+        height: parent.height;
+        links: root.line.links;
+        size: root.size;
+        open(url) => { root.link(url); }
+        changed tag-height => { root.stop-height = self.tag-height; }
+    }
+}
+
+export component ReadingView inherits Rectangle {
+    in property <[NoteLine]> lines;
+    in property <length> size;
+    in property <bool> ctrl;
+    in property <bool> empty;
+    callback edit(int);
+    callback edit-end();
+    callback toggle(int);
+    callback link(string);
+
+    property <length> below: max(0px, list.content-height + list.content-y);
+
+    list := ListView {
+        width: parent.width;
+        height: parent.height;
+        for line in root.lines: LineView {
+            line: line;
+            size: root.size;
+            ctrl: root.ctrl;
+            width: list.visible-width;
+            edit => { root.edit(line.index); }
+            toggle => { root.toggle(line.index); }
+            link(url) => { root.link(url); }
+        }
+    }
+    // the free space under the text edits at the end
+    TouchArea {
+        y: min(root.below, root.height);
+        height: root.height - self.y;
+        mouse-cursor: text;
+        clicked => { root.edit-end(); }
+    }
+    if root.empty: Text {
+        x: Tokens.space-3;
+        y: Tokens.space-1;
+        text: "Click to write.";
+        color: Tokens.text2;
+        font-size: root.size;
+        accessible-role: none;
+    }
+}

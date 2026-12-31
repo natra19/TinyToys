@@ -1,0 +1,74 @@
+import { Tokens, Tool } from "@tt-ui/widgets.slint";
+
+// The magnifier. It never takes the focus and the mouse goes through it.
+export component LoupeWindow inherits Window {
+    in property <image> picture;
+    // the side of `picture` in physical pixels: it is shown 1:1
+    in property <int> picture-pixels;
+    in property <color> swatch;
+    in property <string> code;
+
+    title: "TinyToys color picker";
+    no-frame: true;
+    always-on-top: true;
+    width: Tokens.loupe-width;
+    height: Tokens.loupe-height;
+    background: Tokens.surface;
+    default-font-family: Tokens.font;
+
+    Rectangle {
+        border-width: Tokens.stroke;
+        border-color: Tokens.tool(Tool.color).mid;
+    }
+    // the edge is behind the picture, so that no pixel of it is covered
+    Rectangle {
+        x: Tokens.space-2 - Tokens.hairline;
+        y: self.x;
+        width: root.picture-pixels * 1phx + 2 * Tokens.hairline;
+        height: self.width;
+        background: Tokens.control-border;
+    }
+    Image {
+        x: Tokens.space-2;
+        y: self.x;
+        width: root.picture-pixels * 1phx;
+        height: self.width;
+        source: root.picture;
+        image-rendering: pixelated;
+        image-fit: fill;
+        accessible-role: none;
+    }
+    Rectangle {
+        x: Tokens.space-2;
+        y: Tokens.space-2 + Tokens.loupe-image + Tokens.space-2;
+        width: Tokens.loupe-image;
+        height: Tokens.swatch-size;
+
+        accessible-role: text;
+        accessible-id: "loupe-code";
+        accessible-label: root.code;
+        accessible-value: root.code;
+
+        HorizontalLayout {
+            alignment: start;
+            spacing: Tokens.space-2;
+            Rectangle {
+                width: Tokens.swatch-size;
+                height: Tokens.swatch-size;
+                border-radius: Tokens.radius-control;
+                border-width: Tokens.hairline;
+                border-color: Tokens.control-border;
+                background: root.swatch;
+            }
+            Text {
+                text: root.code;
+                color: Tokens.text;
+                font-family: Tokens.mono-font;
+                font-size: Tokens.font-small;
+                font-weight: Tokens.weight-strong;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+}

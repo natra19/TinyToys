@@ -1,0 +1,28 @@
+import { Icons, Tool } from "@tt-ui/widgets.slint";
+
+export global ToolIcons {
+    public pure function small(hue: Tool) -> image {
+        return hue == Tool.pin ? Icons.pin
+            : hue == Tool.color ? Icons.eyedropper
+            : hue == Tool.awake ? Icons.drink-coffee
+            : hue == Tool.notes ? Icons.note
+            : hue == Tool.converter ? Icons.arrow-swap
+            : hue == Tool.compare ? Icons.braces
+            : hue == Tool.performance ? Icons.pulse
+            : hue == Tool.capture ? Icons.screenshot
+            : hue == Tool.http ? Icons.globe-arrow-up
+            : Icons.clipboard-paste;
+    }
+    public pure function large(hue: Tool) -> image {
+        return hue == Tool.pin ? Icons.pin-24
+            : hue == Tool.color ? Icons.eyedropper-24
+            : hue == Tool.awake ? Icons.drink-coffee-24
+            : hue == Tool.notes ? Icons.note-24
+            : hue == Tool.converter ? Icons.arrow-swap-24
+            : hue == Tool.compare ? Icons.braces
+            : hue == Tool.performance ? Icons.pulse-24
+            : hue == Tool.capture ? Icons.screenshot
+            : hue == Tool.http ? Icons.globe-arrow-up
+            : Icons.clipboard-paste-24;
+    }
+}

@@ -1,0 +1,161 @@
+import { Tokens, Tool, SettingGroup, RowList, SettingRow, Switch, Tabs, Dialog } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { ToolPage } from "../components/tool-page.slint";
+import { ShortcutLine } from "../components/shortcut-line.slint";
+import { OverlayGroup } from "performance-overlay.slint";
+import { FpsGroup } from "performance-fps.slint";
+import { HistoryGroup } from "performance-history.slint";
+import { PerformanceState } from "performance-state.slint";
+
+export { PerformanceState }
+
+// A wrapper, so that the FPS dialog is a sibling of the scrolling page and not part of it.
+export component PerformancePage inherits Rectangle {
+    in property <bool> narrow;
+    // 0 none, 1 the FPS explanation, 2 the FPS removal question, 3 clear history
+    property <int> asking;
+    // so that the keyboard goes back to an FPS button after a dialog
+    property <int> back;
+    property <bool> refocus;
+    // moves when the history dialog closes
+    property <int> history-back;
+
+    page := ToolPage {
+        narrow: root.narrow;
+        index: 6;
+        description: "See what is running, watch the hardware, pin metrics in a corner.";
+        own-shortcuts: true;
+        open-label: "Open Performance";
+        open-id: "open-performance";
+        open-art: true;
+        open => { PerformanceState.open(); }
+        property <bool> on: AppState.tools[6].on;
+
+        SettingGroup {
+            title: "Window";
+            enabled: page.on;
+            RowList {
+                for row in AppState.tools[6].rows: VerticalLayout {
+                    if row.action == "open-performance": SettingRow {
+                        title: "Open shortcut";
+                        description: "Press again to close the window.";
+                        enabled: page.on;
+                        ShortcutLine { data: row; tool: Tool.performance; enabled: page.on; }
+                    }
+                }
+                SettingRow {
+                    title: "Update every";
+                    enabled: page.on;
+                    VerticalLayout {
+                        alignment: center;
+                        Tabs {
+                            label: "Update every";
+                            tool: Tool.performance;
+                            enabled: page.on;
+                            accessible-id: "set-perf-interval";
+                            items: [
+                                { text: "1 s", id: "set-perf-interval-1" },
+                                { text: "2 s", id: "set-perf-interval-2" },
+                                { text: "5 s", id: "set-perf-interval-5" },
+                            ];
+                            current: PerformanceState.interval;
+                            selection-requested(index) => { PerformanceState.choose-interval(index); }
+                        }
+                    }
+                }
+                SettingRow {
+                    title: "Group processes by app";
+                    description: "One row for the processes of one program.";
+                    enabled: page.on;
+                    Switch {
+                        label: "Group processes by app";
+                        tool: Tool.performance;
+                        enabled: page.on;
+                        checked: PerformanceState.group-by-app;
+                        accessible-id: "set-perf-group";
+                        toggled(value) => { PerformanceState.set-group-by-app(value); }
+                    }
+                }
+                SettingRow {
+                    title: "Firmware temperature";
+                    description: "May slow the processor until a restart on some laptops.";
+                    enabled: page.on;
+                    Switch {
+                        label: "Firmware temperature";
+                        tool: Tool.performance;
+                        enabled: page.on;
+                        checked: PerformanceState.thermal-zones;
+                        accessible-id: "set-perf-thermal";
+                        toggled(value) => { PerformanceState.set-thermal-zones(value); }
+                    }
+                }
+                SettingRow {
+                    title: "Disk temperature on vendor drivers";
+                    description: "Asks drivers such as Intel RST and VMD. Rarely, such a driver may hang the PC.";
+                    enabled: page.on;
+                    Switch {
+                        label: "Disk temperature on vendor drivers";
+                        tool: Tool.performance;
+                        enabled: page.on;
+                        checked: PerformanceState.vendor-disks;
+                        accessible-id: "set-perf-vendor-disks";
+                        toggled(value) => { PerformanceState.set-vendor-disks(value); }
+                    }
+                }
+            }
+        }
+        OverlayGroup { on: page.on; }
+        FpsGroup {
+            on: page.on;
+            back: root.back;
+            refocus <=> root.refocus;
+            ask-turn-on => { root.asking = 1; }
+            ask-remove => { root.asking = 2; }
+        }
+        HistoryGroup {
+            on: page.on;
+            back: root.history-back;
+            ask-clear => { root.asking = 3; }
+        }
+    }
+    // over the whole window, the sidebar too
+    if root.asking != 0: Dialog {
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: root.width + root.absolute-position.x;
+        height: root.height + root.absolute-position.y;
+        tool: Tool.performance;
+        title: root.asking == 1 ? "Turn on FPS" : root.asking == 2 ? "Remove FPS access?" : "Clear all history?";
+        body: root.asking == 3 ? "The recorded data on this PC is deleted. This can't be undone."
+            : root.asking == 1
+            ? "TinyToys will add your account to the Windows group \"Performance Log Users\". Windows asks for administrator approval once. The change stays until you remove it, and it lets every program you run read system-wide performance events. FPS shows after you next sign in to Windows."
+            : "Remove your account from \"Performance Log Users\"? Other tools that rely on it will lose access too.";
+        primary-text: root.asking == 1 ? "Continue" : "";
+        confirm-text: root.asking == 2 ? "Remove access" : root.asking == 3 ? "Clear history" : "";
+        title-id: "set-perf-fps-dialog-title";
+        body-id: "set-perf-fps-dialog-body";
+        cancel-id: root.asking == 3 ? "dlg-cancel" : "set-perf-fps-dialog-cancel";
+        primary-id: "set-perf-fps-dialog-continue";
+        confirm-id: root.asking == 3 ? "dlg-confirm" : "set-perf-fps-dialog-remove";
+        primary => {
+            root.asking = 0;
+            root.refocus = true;
+            PerformanceState.fps-turn-on();
+        }
+        confirmed => {
+            if (root.asking == 3) {
+                root.asking = 0;
+                root.history-back += 1;
+                PerformanceState.clear-history();
+            } else {
+                root.asking = 0;
+                root.refocus = true;
+                PerformanceState.fps-remove();
+            }
+        }
+        cancelled => {
+            if (root.asking == 3) { root.history-back += 1; } else { root.back += 1; }
+            root.asking = 0;
+        }
+    }
+}

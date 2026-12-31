@@ -1,0 +1,122 @@
+// The History view, in the place of the whole main column.
+import { ListView } from "std-widgets.slint";
+import { Tokens, Tool, Button, IconButton, Icons, FocusRing } from "@tt-ui/widgets.slint";
+import { HttpData } from "data.slint";
+import { Field } from "field.slint";
+import { Hint, Ink } from "common.slint";
+
+component Cell inherits Text {
+    color: Tokens.text;
+    vertical-alignment: center;
+    overflow: elide;
+    accessible-role: AccessibleRole.none;
+}
+
+export component HistoryView inherits Rectangle {
+    background: Tokens.surface;
+    public function focus-list() { list.focus(); }
+
+    VerticalLayout {
+        padding: Tokens.space-3;
+        spacing: Tokens.space-2;
+        HorizontalLayout {
+            height: Tokens.control-height;
+            spacing: Tokens.space-2;
+            Text {
+                text: "History";
+                color: Tokens.text;
+                font-size: Tokens.font-block;
+                font-weight: Tokens.weight-strong;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Field {
+                width: 220px;
+                key: "history-filter";
+                label: "Filter history";
+                placeholder: "Filter";
+                value: HttpData.history-filter;
+            }
+            Button {
+                text: "Clear history";
+                tool: Tool.http;
+                enabled: HttpData.history.length > 0;
+                accessible-id: "http-clear-history";
+                clicked => { HttpData.act("clear-history", 0); }
+            }
+            IconButton {
+                icon: Icons.dismiss;
+                label: "Close history";
+                tool: Tool.http;
+                clicked => { HttpData.act("history", 0); }
+            }
+        }
+        HorizontalLayout {
+            height: 20px;
+            padding-left: Tokens.space-2;
+            padding-right: Tokens.space-2;
+            spacing: Tokens.space-3;
+            Hint { width: 108px; text: "When"; }
+            Hint { width: 56px; text: "Method"; }
+            Hint { horizontal-stretch: 1; text: "URL"; }
+            Hint { width: 84px; text: "Status"; }
+            Hint { width: 56px; text: "Time"; horizontal-alignment: right; }
+        }
+        list := FocusScope {
+            vertical-stretch: 1;
+            accessible-role: AccessibleRole.list;
+            accessible-label: "History";
+            key-pressed(e) => {
+                if (e.text == Key.DownArrow) { HttpData.act("history-move", 1); return accept; }
+                if (e.text == Key.UpArrow) { HttpData.act("history-move", -1); return accept; }
+                if (e.text == Key.Return) { HttpData.act("history-open", HttpData.history-selected); return accept; }
+                reject
+            }
+            ListView {
+                for line[index] in HttpData.history: Rectangle {
+                    height: Tokens.list-row-height;
+                    background: index == HttpData.history-selected ? Tokens.tool(Tool.http).tint
+                        : area.has-hover ? Tokens.hover : transparent;
+                    border-radius: Tokens.radius-item;
+                    accessible-role: AccessibleRole.list-item;
+                    accessible-label: line.method + " " + line.url + ", " + line.status + ", " + line.when;
+                    accessible-item-selectable: true;
+                    accessible-item-selected: index == HttpData.history-selected;
+                    accessible-item-index: index;
+                    accessible-action-default => { HttpData.act("history-open", index); }
+                    area := TouchArea { clicked => { HttpData.act("history-open", index); } }
+                    HorizontalLayout {
+                        padding-left: Tokens.space-2;
+                        padding-right: Tokens.space-2;
+                        spacing: Tokens.space-3;
+                        Cell { width: 108px; text: line.when; color: Tokens.text2; }
+                        Cell { width: 56px; text: line.method; color: Ink.method(line.method); font-weight: Tokens.weight-strong; font-size: Tokens.font-small; }
+                        Cell { horizontal-stretch: 1; text: line.url; font-family: Tokens.mono-font; font-size: 13px; }
+                        Cell { width: 84px; text: line.status; }
+                        Cell { width: 56px; text: line.time; horizontal-alignment: right; }
+                    }
+                }
+            }
+            if HttpData.history.length == 0: Hint {
+                text: HttpData.history-filter == "" ? "No history yet." : "Nothing matches.";
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            if list.has-focus: Rectangle { border-width: Tokens.stroke; border-color: Tokens.tool(Tool.http).mid; }
+        }
+        if HttpData.history-on: VerticalLayout {
+            padding-top: Tokens.space-2;
+            padding-bottom: Tokens.space-2;
+            Hint {
+                text: "Request body text can be saved as typed. Use secret variables for passwords.";
+                wrap: word-wrap;
+            }
+        }
+        Hint {
+            text: "Authorization, cookies and API keys are hidden. "
+                + (HttpData.history-bodies ? "Response bodies up to 1 MB are kept." : "Response bodies are not kept.")
+                + " Enter opens an entry as a new unsaved request.";
+            wrap: word-wrap;
+        }
+    }
+}

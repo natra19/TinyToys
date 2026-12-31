@@ -1,0 +1,569 @@
+// Screen recording: the setup bar, the bar and frame of a running recording and its card.
+import { Tokens, Tool, Icons, Icon, Button, ButtonKind, IconButton, InlineMessage, Severity, FocusTipLayer, Tabs, Focusable, FocusRing } from "@tt-ui/widgets.slint";
+import { ChromeWindow, KeyScope, Floating, BarButton, BarSeparator, Tips } from "overlay.slint";
+
+export component RecordSetupWindow inherits ChromeWindow {
+    in property <bool> gif;
+    // an MP4 needs Media Foundation
+    in property <bool> can-record: true;
+    in property <bool> system-sound;
+    in property <bool> microphone;
+    in property <bool> clicks;
+    in property <string> countdown;
+    in property <string> hint;
+    callback act(string);
+    callback key(string, bool, bool);
+    out property <length> natural-width: max(500px, column.preferred-width);
+    out property <length> natural-height: column.preferred-height;
+    width: self.natural-width;
+    height: self.natural-height;
+
+    // the sound buttons take no focus while a GIF is chosen
+    public function focus-bar() { scope.focus(); if (!root.gif) { first.focus(); } }
+
+    scope := KeyScope {
+        key(text, shift, control) => { root.key(text, shift, control); }
+        Floating {
+            column := VerticalLayout {
+                padding: 5px;
+                spacing: Tokens.stroke;
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: Tokens.stroke;
+                    Tabs {
+                        label: "Format";
+                        tool: Tool.capture;
+                        items: [
+                            { id: "rec-format-mp4", text: "MP4" },
+                            { id: "rec-format-gif", text: "GIF" },
+                        ];
+                        current: root.gif ? 1 : 0;
+                        selection-requested(choice) => { root.act(choice == 1 ? "rec-format-gif" : "rec-format-mp4"); }
+                    }
+                    VerticalLayout { alignment: center; BarSeparator { } }
+                    first := BarButton {
+                        enabled: !root.gif;
+                        icon: root.system-sound ? Icons.speaker-2 : @image-url("record-icons/speaker-mute.svg");
+                        label: "System sound"; tip: root.gif ? "A GIF has no sound" : "System sound  S";
+                        checkable: true; checked: root.system-sound; solid: true;
+                        accessible-id: "rec-system";
+                        clicked => { root.act("rec-system"); }
+                    }
+                    BarButton {
+                        enabled: !root.gif;
+                        icon: root.microphone ? @image-url("record-icons/mic.svg") : @image-url("record-icons/mic-off.svg");
+                        label: "Microphone"; tip: root.gif ? "A GIF has no sound" : "Microphone  M";
+                        checkable: true; checked: root.microphone; solid: true;
+                        accessible-id: "rec-mic";
+                        clicked => { root.act("rec-mic"); }
+                    }
+                    BarButton {
+                        icon: @image-url("record-icons/cursor-click.svg");
+                        label: "Show cursor and clicks"; tip: "Cursor and clicks  C";
+                        checkable: true; checked: root.clicks; solid: true;
+                        accessible-id: "rec-clicks";
+                        clicked => { root.act("rec-clicks"); }
+                    }
+                    VerticalLayout { alignment: center; BarSeparator { } }
+                    BarButton {
+                        text: root.countdown; icon: Icons.timer; tip: "Countdown  D";
+                        accessible-id: "rec-countdown";
+                        clicked => { root.act("rec-countdown"); }
+                    }
+                    Rectangle { horizontal-stretch: 1; min-width: Tokens.space-4; }
+                    BarButton {
+                        text: "Record"; icon: @image-url("record-icons/record.svg"); tip: "Record  Enter"; primary: true;
+                        enabled: root.can-record;
+                        accessible-id: "rec-start";
+                        clicked => { root.act("rec-start"); }
+                    }
+                    BarButton {
+                        icon: Icons.dismiss; label: "Back"; tip: "Back  Esc";
+                        accessible-id: "rec-back";
+                        clicked => { root.act("cancel"); }
+                    }
+                }
+                Rectangle { height: Tokens.hairline; background: Tokens.line; }
+                Text {
+                    text: root.hint;
+                    color: Tokens.text2;
+                    font-size: Tokens.font-small;
+                    horizontal-alignment: center;
+                    accessible-id: "rec-hint";
+                }
+            }
+        }
+    }
+}
+
+export component RecordBarWindow inherits ChromeWindow {
+    // "starting", "recording", "paused", "saving" or "confirm"
+    in property <string> phase: "recording";
+    in property <string> time: "00:00";
+    in property <bool> system-sound;
+    in property <bool> microphone;
+    in property <string> sound-label;
+    // lost devices and other things that are wrong
+    in property <string> hint;
+    // how to stop, or what the question means
+    in property <string> footer;
+    in property <string> pause-tip;
+    in property <string> stop-tip;
+    in property <string> discard-tip;
+    in property <string> tip;
+    callback act(string);
+    /// The pointer dragged the bar by so much.
+    callback drag(length, length);
+    property <bool> live: self.phase == "recording" || self.phase == "paused";
+    property <string> heading: self.phase == "paused" ? "Paused"
+        : self.phase == "saving" ? "Saving\u{2026}"
+        : self.phase == "starting" ? "Starting\u{2026}" : "Recording";
+    // a warning first, then the tooltip
+    out property <string> line: self.hint != "" ? self.hint : self.tip != "" ? self.tip : self.footer;
+    out property <length> natural-width: max(320px, row.preferred-width + 10px);
+    out property <length> natural-height: column.preferred-height;
+    width: self.natural-width;
+    height: self.natural-height;
+    title: "TinyToys screen recording";
+
+    public function focus-keep() { scope.focus(); keep.focus(); }
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape && root.phase == "confirm") { root.act("keep"); return accept; }
+            reject
+        }
+        Floating {
+            accessible-role: groupbox;
+            accessible-label: "Recording controls";
+            accessible-id: "rec-bar";
+            TouchArea {
+                mouse-cursor: move;
+                moved => {
+                    if (self.pressed) {
+                        root.drag(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+                    }
+                }
+            }
+            column := VerticalLayout {
+                padding: 5px;
+                spacing: Tokens.stroke;
+                row := HorizontalLayout {
+                    alignment: center;
+                    spacing: Tokens.stroke;
+                    if root.phase == "confirm": HorizontalLayout {
+                        padding-left: Tokens.space-2;
+                        padding-right: Tokens.space-2;
+                        Text {
+                            text: "Discard this recording?";
+                            color: Tokens.text;
+                            font-weight: Tokens.weight-strong;
+                            vertical-alignment: center;
+                            accessible-id: "rec-question";
+                        }
+                    }
+                    // Not `if`: the focus is given to it as soon as the question shows.
+                    keep := BarButton {
+                        visible: root.phase == "confirm";
+                        width: self.visible ? self.preferred-width : 0px;
+                        preferred-width: 64px;
+                        text: "Keep"; primary: true; tip: "";
+                        enabled: root.phase == "confirm";
+                        accessible-id: "rec-keep";
+                        clicked => { root.act("keep"); }
+                    }
+                    if root.phase == "confirm": BarButton {
+                        text: "Discard"; icon: Icons.delete; filled: true;
+                        accessible-id: "rec-confirm";
+                        clicked => { root.act("confirm"); }
+                    }
+                    if root.phase != "confirm": HorizontalLayout {
+                        spacing: Tokens.stroke;
+                        HorizontalLayout {
+                            padding-left: Tokens.space-2;
+                            padding-right: Tokens.space-2;
+                            spacing: Tokens.space-2;
+                            // shape and word, not only colour
+                            VerticalLayout {
+                                alignment: center;
+                                if root.phase != "paused": Rectangle {
+                                    width: 12px;
+                                    height: 12px;
+                                    border-radius: 6px;
+                                    background: root.phase == "recording" ? Tokens.danger : Tokens.text2;
+                                }
+                                if root.phase == "paused": Rectangle {
+                                    width: 12px;
+                                    height: 12px;
+                                    Rectangle { x: 0px; width: 4px; height: 12px; background: Tokens.text; }
+                                    Rectangle { x: 8px; width: 4px; height: 12px; background: Tokens.text; }
+                                }
+                            }
+                            Text {
+                                text: root.heading;
+                                color: Tokens.text;
+                                font-weight: Tokens.weight-strong;
+                                vertical-alignment: center;
+                                accessible-id: "rec-state";
+                                accessible-live-region: polite;
+                            }
+                            Text {
+                                text: root.time;
+                                width: max(48px, self.preferred-width);
+                                color: Tokens.text;
+                                font-size: Tokens.font-title;
+                                font-weight: Tokens.weight-strong;
+                                vertical-alignment: center;
+                                accessible-id: "rec-time";
+                                accessible-role: text;
+                                accessible-label: self.text;
+                            }
+                        }
+                        VerticalLayout { alignment: center; BarSeparator { } }
+                        BarButton {
+                            icon: root.phase == "paused" ? Icons.play : Icons.pause;
+                            label: root.phase == "paused" ? "Resume" : "Pause";
+                            tip: root.pause-tip;
+                            enabled: root.live;
+                            accessible-id: "rec-pause";
+                            clicked => { root.act("pause"); }
+                        }
+                        BarButton {
+                            text: "Stop"; icon: @image-url("record-icons/stop.svg"); tip: root.stop-tip; primary: true;
+                            enabled: root.phase != "saving";
+                            accessible-id: "rec-stop";
+                            clicked => { root.act("stop"); }
+                        }
+                        Rectangle {
+                            width: 56px;
+                            accessible-role: text;
+                            accessible-id: "rec-sound";
+                            accessible-label: root.sound-label;
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: Tokens.space-1;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Icon {
+                                        source: root.system-sound ? Icons.speaker-2 : @image-url("record-icons/speaker-mute.svg");
+                                        tint: root.system-sound ? Tokens.text : Tokens.text2;
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Icon {
+                                        source: root.microphone ? @image-url("record-icons/mic.svg") : @image-url("record-icons/mic-off.svg");
+                                        tint: root.microphone ? Tokens.text : Tokens.text2;
+                                    }
+                                }
+                            }
+                        }
+                        VerticalLayout { alignment: center; BarSeparator { } }
+                        BarButton {
+                            icon: Icons.delete; label: "Discard recording"; tip: root.discard-tip;
+                            enabled: root.phase != "saving";
+                            accessible-id: "rec-discard";
+                            clicked => { root.act("discard"); }
+                        }
+                    }
+                }
+                // Always there, so that a tooltip does not change the height.
+                Text {
+                    text: root.line;
+                    min-width: 0px;
+                    height: 16px;
+                    color: root.hint != "" ? Tokens.warning : Tokens.text2;
+                    font-size: Tokens.font-small;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                    accessible-id: "rec-hint";
+                    accessible-live-region: polite;
+                }
+            }
+        }
+    }
+}
+
+// One side of the frame around the recorded area: 4 logical px saturated red in both light and
+// dark themes with a 1 logical px white line on its inner side so it stays obvious on red or dark
+// pictures. High contrast keeps the system colour; paused keeps the tool colour.
+export component RecordEdgeWindow inherits Window {
+    in property <bool> paused;
+    /// "top", "bottom", "left" or "right"
+    in property <string> side: "top";
+    title: "TinyToys screen recording";
+    no-frame: true;
+    always-on-top: true;
+    background: Tokens.high-contrast ? Tokens.hc-highlight
+        : root.paused ? Tokens.tool(Tool.capture).mid : #E5342B;
+
+    if !root.paused && !Tokens.high-contrast && root.side == "top": Rectangle {
+        x: 3px;
+        y: parent.height - 1px;
+        width: max(0px, parent.width - 6px);
+        height: 1px;
+        background: #FFFFFF;
+    }
+    if !root.paused && !Tokens.high-contrast && root.side == "bottom": Rectangle {
+        x: 3px;
+        y: 0px;
+        width: max(0px, parent.width - 6px);
+        height: 1px;
+        background: #FFFFFF;
+    }
+    if !root.paused && !Tokens.high-contrast && root.side == "left": Rectangle {
+        x: parent.width - 1px;
+        y: 0px;
+        width: 1px;
+        height: parent.height;
+        background: #FFFFFF;
+    }
+    if !root.paused && !Tokens.high-contrast && root.side == "right": Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 1px;
+        height: parent.height;
+        background: #FFFFFF;
+    }
+}
+
+export component RecordCardWindow inherits Window {
+    in property <image> thumbnail;
+    in property <string> info;
+    in property <string> path;
+    in property <[string]> warnings;
+    in property <string> error;
+    // an MP4 can be cut
+    in property <bool> trimmable;
+    /// Shrinks on short work areas so the buttons stay whole.
+    in property <length> picture-height: 144px;
+    out property <bool> hovered: area.has-hover;
+    out property <length> wanted-height: layout.preferred-height;
+
+    callback play();
+    callback copy();
+    callback folder();
+    callback trim();
+    callback dismiss();
+    callback hover-changed();
+    callback pressed-card();
+    public function grab-focus() { open.focus(); }
+
+    title: "Last recording";
+    no-frame: true;
+    always-on-top: true;
+    width: 272px;
+    preferred-height: layout.preferred-height;
+    background: Tokens.raised;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    changed hovered => { root.hover-changed(); }
+
+    FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.dismiss(); return accept; }
+            if (event.text == Key.Return) { root.play(); return accept; }
+            if (event.modifiers.control && (event.text == "c" || event.text == "C")) { root.copy(); return accept; }
+            if (event.text == "f" || event.text == "F") { root.folder(); return accept; }
+            if (root.trimmable && (event.text == "t" || event.text == "T")) { root.trim(); return accept; }
+            reject
+        }
+        Rectangle {
+            border-width: Tokens.hairline;
+            border-color: Tokens.control-border;
+            accessible-role: groupbox;
+            accessible-label: "Last recording";
+            accessible-id: "rec-card";
+        }
+        area := TouchArea {
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) { root.pressed-card(); }
+            }
+            layout := VerticalLayout {
+                padding: Tokens.space-2;
+                spacing: Tokens.space-2;
+                if root.trimmable: Focusable {
+                    visible: root.picture-height > 0px;
+                    height: root.picture-height;
+                    focus-tip: "Trim";
+                    accessible-role: button;
+                    accessible-label: "Trim recording, " + root.info;
+                    accessible-description: "Trim";
+                    accessible-id: "rec-card-picture";
+                    accessible-action-default => { root.trim(); }
+                    key-pressed(event) => {
+                        if (event.text == Key.Return || event.text == " ") {
+                            if (!event.repeat) { root.trim(); }
+                            return accept;
+                        }
+                        reject
+                    }
+                    Rectangle {
+                        border-radius: Tokens.radius-control;
+                        border-width: rec-thumb-area.has-hover ? Tokens.stroke : Tokens.hairline;
+                        border-color: rec-thumb-area.has-hover ? Tokens.tool(Tool.capture).mid : Tokens.line;
+                        background: Tokens.bg;
+                        clip: true;
+                        Image {
+                            width: 100%;
+                            height: 100%;
+                            source: root.thumbnail;
+                            image-fit: preserve;
+                        }
+                        Rectangle {
+                            width: 40px;
+                            height: 40px;
+                            border-radius: 20px;
+                            background: Tokens.text;
+                            Icon { source: Icons.play; tint: Tokens.surface; }
+                        }
+                    }
+                    rec-thumb-area := TouchArea {
+                        mouse-cursor: pointer;
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.down) { root.pressed-card(); }
+                        }
+                        clicked => { root.trim(); }
+                    }
+                    if self.ring: FocusRing { tool: Tool.capture; inset: true; }
+                    Tooltip {
+                        Rectangle {
+                            background: Tokens.text;
+                            border-radius: Tokens.radius-small;
+                            width: trim-tip.preferred-width + 2 * Tokens.space-2;
+                            height: trim-tip.preferred-height + 2 * Tokens.space-1;
+                            trim-tip := Text {
+                                text: "Trim";
+                                color: Tokens.surface;
+                                font-size: Tokens.font-small;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+                if !root.trimmable: Rectangle {
+                    visible: root.picture-height > 0px;
+                    height: root.picture-height;
+                    border-radius: Tokens.radius-control;
+                    border-width: Tokens.hairline;
+                    border-color: Tokens.line;
+                    background: Tokens.bg;
+                    clip: true;
+                    accessible-role: image;
+                    accessible-label: "Recording, " + root.info;
+                    Image {
+                        width: 100%;
+                        height: 100%;
+                        source: root.thumbnail;
+                        image-fit: preserve;
+                    }
+                    // the play mark
+                    Rectangle {
+                        width: 40px;
+                        height: 40px;
+                        border-radius: 20px;
+                        background: Tokens.text;
+                        Icon { source: Icons.play; tint: Tokens.surface; }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    padding-left: Tokens.space-1;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon { source: Icons.checkmark; tint: Tokens.text; size: Tokens.icon-small; }
+                    }
+                    Text {
+                        text: "Saved";
+                        color: Tokens.text;
+                        font-weight: Tokens.weight-strong;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: root.info;
+                        color: Tokens.text2;
+                        font-size: Tokens.font-small;
+                        vertical-alignment: center;
+                        accessible-id: "rec-info";
+                    }
+                    IconButton {
+                        icon: Icons.dismiss;
+                        label: "Dismiss";
+                        hint: "Dismiss  Esc";
+                        tool: Tool.capture;
+                        accessible-id: "rec-dismiss";
+                        clicked => { root.dismiss(); }
+                    }
+                }
+                Text {
+                    text: root.path;
+                    color: Tokens.text2;
+                    font-size: Tokens.font-small;
+                    overflow: elide;
+                    accessible-id: "rec-path";
+                }
+                if root.error != "": InlineMessage {
+                    text: root.error;
+                    severity: Severity.error;
+                    tool: Tool.capture;
+                }
+                for warning in root.warnings: InlineMessage {
+                    text: warning;
+                    severity: Severity.warning;
+                    tool: Tool.capture;
+                }
+                HorizontalLayout {
+                    spacing: Tokens.space-1;
+                    open := Button {
+                        text: "Play";
+                        icon: Icons.play;
+                        kind: ButtonKind.primary;
+                        tool: Tool.capture;
+                        on-raised: true;
+                        horizontal-stretch: 1;
+                        hint: "Play  Enter";
+                        accessible-id: "rec-play";
+                        clicked => { root.play(); }
+                    }
+                    if root.trimmable: Button {
+                        text: "Trim";
+                        icon: @image-url("record-icons/cut.svg");
+                        tool: Tool.capture;
+                        on-raised: true;
+                        horizontal-stretch: 1;
+                        hint: "Trim  T";
+                        accessible-id: "rec-trim";
+                        clicked => { root.trim(); }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: Tokens.space-1;
+                    Button {
+                        text: "Copy file";
+                        icon: Icons.copy;
+                        tool: Tool.capture;
+                        on-raised: true;
+                        horizontal-stretch: 1;
+                        hint: "Copy file  Ctrl+C";
+                        accessible-id: "rec-copy";
+                        clicked => { root.copy(); }
+                    }
+                    Button {
+                        text: "Show folder";
+                        icon: Icons.folder-open;
+                        tool: Tool.capture;
+                        on-raised: true;
+                        horizontal-stretch: 1;
+                        hint: "Show folder  F";
+                        accessible-id: "rec-folder";
+                        clicked => { root.folder(); }
+                    }
+                }
+            }
+        }
+    }
+    FocusTipLayer { }
+}

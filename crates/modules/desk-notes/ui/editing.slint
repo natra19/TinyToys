@@ -1,0 +1,135 @@
+// The Markdown source and the formatting toolbar. Keys and undo belong to Rust.
+import { Tokens, Tool, Icons, IconButton, NotePaper } from "@tt-ui/widgets.slint";
+
+export component SourceEditor inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <length> size;
+    out property <int> anchor: input.anchor-position-byte-offset;
+    out property <int> cursor: input.cursor-position-byte-offset;
+    out property <bool> has-focus: input.has-focus;
+    callback edited();
+    callback key(KeyEvent) -> bool;
+
+    public function select(from: int, to: int) { input.set-selection-offsets(from, to); }
+    public function take-focus() { input.focus(); }
+
+    property <length> overflow: max(0px, flick.content-height - flick.height);
+    property <length> caret-y;
+    function show-caret() {
+        if (self.caret-y + flick.content-y < 0px) {
+            flick.content-y = -self.caret-y;
+        } else if (self.caret-y + root.size * 1.6 + flick.content-y > flick.height) {
+            flick.content-y = min(0px, flick.height - self.caret-y - root.size * 1.6);
+        }
+    }
+    changed height => { self.show-caret(); }
+    clip: true;
+
+    flick := Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-height: max(self.height, input.preferred-height);
+        // a drag selects text
+        mouse-drag-pan-enabled: false;
+        input := TextInput {
+            x: Tokens.space-3;
+            width: flick.width - 2 * Tokens.space-3;
+            height: max(flick.height, self.preferred-height);
+            single-line: false;
+            wrap: word-wrap;
+            color: Tokens.text;
+            font-family: Tokens.font;
+            font-size: root.size;
+            selection-background-color: Tokens.notes.mid;
+            selection-foreground-color: Tokens.notes.on-mid;
+            accessible-role: text-input;
+            accessible-id: "note-editor";
+            accessible-label: "Note text";
+            accessible-value: self.text;
+            edited => { root.edited(); }
+            key-pressed(event) => { root.key(event) ? EventResult.accept : EventResult.reject }
+            cursor-position-changed(at) => {
+                root.caret-y = at.y;
+                root.show-caret();
+            }
+        }
+    }
+    if root.overflow > 0px: Rectangle {
+        x: parent.width - self.width - Tokens.stroke;
+        width: Tokens.scrollbar;
+        height: max(Tokens.scrollbar-min, parent.height * (flick.height / flick.content-height));
+        y: (parent.height - self.height) * clamp(-flick.content-y / root.overflow, 0, 1);
+        border-radius: self.width / 2;
+        background: Tokens.off-art;
+    }
+}
+
+struct Tool-button {
+    id: string,
+    label: string,
+    icon: image,
+}
+
+export component Toolbar inherits Rectangle {
+    in property <NotePaper> paper;
+    /// The buttons that do not fit are the last ones; the menu opens at this x.
+    callback format(int);
+    callback more(length, int);
+
+    property <[Tool-button]> buttons: [
+        { id: "note-format-bold", label: "Bold (Ctrl+B)", icon: Icons.text-bold },
+        { id: "note-format-italic", label: "Italic (Ctrl+I)", icon: Icons.text-italic },
+        { id: "note-format-strikethrough", label: "Strikethrough (Ctrl+Shift+X)", icon: Icons.text-strikethrough },
+        { id: "note-format-heading", label: "Heading (Ctrl+Shift+H)", icon: Icons.text-header },
+        { id: "note-format-bulleted", label: "Bulleted list (Ctrl+Shift+8)", icon: Icons.text-bullet-list-ltr },
+        { id: "note-format-numbered", label: "Numbered list (Ctrl+Shift+7)", icon: Icons.text-number-list-ltr },
+        { id: "note-format-checklist", label: "Checklist (Ctrl+Shift+C)", icon: Icons.task-list-square-ltr },
+        { id: "note-format-link", label: "Link (Ctrl+K)", icon: Icons.link },
+        { id: "note-format-code", label: "Inline code (Ctrl+E)", icon: Icons.code },
+    ];
+    property <length> button: 28px;
+    // room on the right for the resize corner
+    property <bool> all: self.width >= 9 * self.button + 2 * Tokens.space-2 + 2 * Tokens.space-1;
+    property <int> shown: self.all ? 9 : clamp(floor((self.width - self.button - 2 * Tokens.space-2) / self.button), 1, 8);
+
+    height: 36px;
+    background: self.paper.strip;
+    accessible-role: groupbox;
+    accessible-label: "Formatting";
+
+    for item[at] in root.buttons: IconButton {
+        x: Tokens.space-1 + at * root.button
+            + (root.all ? (at >= 3 ? Tokens.space-2 : 0px) + (at >= 7 ? Tokens.space-2 : 0px) : 0px);
+        y: (parent.height - self.height) / 2;
+        width: root.button;
+        height: root.button;
+        on-block: true;
+        visible: at < root.shown;
+        enabled: at < root.shown;
+        icon: item.icon;
+        label: item.label;
+        tool: Tool.notes;
+        accessible-id: item.id;
+        clicked => { root.format(at); }
+    }
+    for place in [3, 7]: Rectangle {
+        x: Tokens.space-1 + place * root.button + (place == 3 ? Tokens.space-1 : Tokens.space-2 + Tokens.space-1);
+        y: 10px;
+        width: Tokens.hairline;
+        height: parent.height - 20px;
+        visible: root.all;
+        background: Tokens.control-border;
+    }
+    if !root.all: IconButton {
+        x: Tokens.space-1 + root.shown * root.button;
+        y: (parent.height - self.height) / 2;
+        width: root.button;
+        height: root.button;
+        on-block: true;
+        icon: Icons.more-horizontal;
+        label: "More formatting";
+        tool: Tool.notes;
+        accessible-id: "note-format-more";
+        clicked => { root.more(self.x, root.shown); }
+    }
+}

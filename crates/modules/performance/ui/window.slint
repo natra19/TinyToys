@@ -1,0 +1,286 @@
+// The Performance window: the strip of tabs, the window's keys, the pages, and the menu and
+// dialog drawn as its last layers.
+import {
+    Tokens, Tool, TabStrip, Tabs, Button, IconButton, Toast, ContextMenu, Dialog, FocusTipLayer, Icons,
+} from "@tt-ui/widgets.slint";
+import { Command, OverlayData, ProcData, PerfData, Hue } from "data.slint";
+import { StateBadge } from "badges.slint";
+import { ConnectionsPage } from "connections.slint";
+import { ProcessesPage } from "processes.slint";
+import { PerformancePage } from "performance.slint";
+import { HistData } from "history.slint";
+import { Signal, Size } from "signal.slint";
+import { SystemPage, SystemActions } from "system.slint";
+import { SysData } from "system-data.slint";
+
+/// The buttons of the Performance tab at the right of the strip.
+component SamplingControls inherits HorizontalLayout {
+    in property <bool> narrower;
+    // the History view samples nothing: no interval and no Pause
+    in property <bool> history;
+    spacing: Tokens.space-2;
+    if PerfData.frozen: VerticalLayout {
+        alignment: center;
+        StateBadge { text: "Frozen"; icon: Icons.weather-snowflake; accessible-id: "perf-frozen"; }
+    }
+    if PerfData.paused: VerticalLayout {
+        alignment: center;
+        StateBadge { text: "Paused"; icon: Icons.pause; }
+    }
+    // no room for the words when narrow or with both badges
+    if !root.history && !root.narrower && !(PerfData.frozen && PerfData.paused): Text {
+        text: "Update every";
+        color: Signal.ink2;
+        font-size: Tokens.font-small;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    if !root.history: VerticalLayout {
+        alignment: center;
+        Tabs {
+            label: "Update every";
+            tool: Tool.performance;
+            accessible-id: "perf-interval";
+            items: [
+                { text: "1 s", id: "perf-interval-1" },
+                { text: "2 s", id: "perf-interval-2" },
+                { text: "5 s", id: "perf-interval-5" },
+            ];
+            current: PerfData.interval;
+            selection-requested(i) => { PerfData.interval-chosen(i); }
+        }
+    }
+    if !root.history && root.narrower: VerticalLayout {
+        alignment: center;
+        IconButton {
+            label: PerfData.paused ? "Resume" : "Pause";
+            icon: PerfData.paused ? Icons.play : Icons.pause;
+            tool: Tool.performance;
+            accessible-id: "perf-pause";
+            clicked => { PerfData.pause-clicked(); }
+        }
+    }
+    if !root.history && !root.narrower: VerticalLayout {
+        alignment: center;
+        Button {
+            text: PerfData.paused ? "Resume" : "Pause";
+            icon: PerfData.paused ? Icons.play : Icons.pause;
+            tool: Tool.performance;
+            accessible-id: "perf-pause";
+            clicked => { PerfData.pause-clicked(); }
+        }
+    }
+}
+
+export component PerfWindow inherits Window {
+    // 0 Processes, 1 Performance, 2 System info, 3 Connections
+    in property <int> tab;
+    in property <string> toast;
+    in property <int> toast-serial;
+    callback tab-requested(int);
+    callback command(Command) -> bool;
+    callback toast-expired();
+
+    // The colours Rust draws the graphs with.
+    /// Under the smaller graphs, the sparklines and the History card.
+    out property <color> card: Signal.surface;
+    out property <color> grid: Signal.rule;
+    /// Under the columns of History that have a record.
+    out property <color> plot-ground: Signal.page;
+    /// The outline of the dot at the newest sample.
+    out property <color> dot-ring: Signal.surface;
+    /// By device kind: CPU, memory, disk, network, GPU, battery.
+    out property <[Hue]> hues: [
+        root.hue(Signal.cpu), root.hue(Signal.memory), root.hue(Signal.disk),
+        root.hue(Signal.network), root.hue(Signal.gpu), root.hue(Signal.battery),
+    ];
+    /// 0 compact, 1 regular, 2 wide.
+    out property <int> size-class: Size.compact ? 0 : Size.wide ? 2 : 1;
+
+    pure function hue(colour: color) -> Hue {
+        return {
+            block: Signal.tint(colour, 0.06),
+            line: colour,
+            area: Signal.tint(colour, 0.19),
+            soft: Signal.tint(colour, 0.15),
+            selected: Signal.tint(colour, 0.12),
+        };
+    }
+
+    changed width => { Size.width = self.width; }
+    changed height => { Size.height = self.height; }
+    init => { Size.width = self.width; Size.height = self.height; }
+
+    // Keys reach the window only while something in it has the keyboard.
+    public function hold-keyboard() { keys.focus(); }
+    out property <bool> tabs-focused: tabs.has-focus;
+    // Rust sends this private-use character to learn whether keys still reach the window.
+    out property <string> probe-key: "\u{e000}";
+    in-out property <bool> probed;
+
+    function ask(command: Command) -> EventResult {
+        return root.command(command) ? EventResult.accept : EventResult.reject;
+    }
+
+    title: "Performance";
+    min-width: 720px;
+    min-height: 480px;
+    preferred-width: 960px;
+    preferred-height: 640px;
+    background: Signal.page;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    keys := FocusScope {
+        accessible-role: groupbox;
+        accessible-label: "Performance";
+        accessible-id: "perf-window";
+        focus-on-tab-navigation: false;
+
+        capture-key-pressed(e) => {
+            if (e.text == root.probe-key) { root.probed = true; return accept; }
+            if (e.text == Key.Escape) { return root.ask(Command.escape); }
+            if (!e.modifiers.control || e.modifiers.alt) { return reject; }
+            if (e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift)) { return root.ask(Command.previous-tab); }
+            if (e.text == Key.Tab) { return root.ask(Command.other-tab); }
+            if (e.modifiers.shift) {
+                if (e.text == "f" || e.text == "F") { return root.ask(Command.find-window); }
+                return reject;
+            }
+            if (e.text == "4") { return root.ask(Command.tab-connections); }
+            if (e.text == "h" || e.text == "H") { return root.ask(Command.history); }
+            if (e.text == "o" || e.text == "O") { return root.ask(Command.file-users); }
+            if (e.text == "1") { return root.ask(Command.tab-processes); }
+            if (e.text == "2") { return root.ask(Command.tab-performance); }
+            if (e.text == "3") { return root.ask(Command.tab-system); }
+            // the other tabs copy the selected row from their list
+            if (root.tab == 2 && (e.text == "c" || e.text == "C")) { return root.ask(Command.copy-all); }
+            if (e.text == "f" || e.text == "F") { return root.ask(Command.search); }
+            if (e.text == "p" || e.text == "P") { return root.ask(Command.pause); }
+            if (e.text == "w" || e.text == "W") { return root.ask(Command.close); }
+            reject
+        }
+        // after whatever has the keyboard: the file users panel checks again with it
+        key-pressed(e) => {
+            if (e.text == Key.F5 && !e.modifiers.control && !e.modifiers.alt) { return root.ask(Command.sample-now); }
+            reject
+        }
+
+        VerticalLayout {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            Rectangle {
+                height: Size.header;
+                background: Signal.surface;
+                Rectangle { y: parent.height - self.height; height: Tokens.hairline; background: Signal.rule; }
+                HorizontalLayout {
+                    x: Size.inset;
+                    width: parent.width - 2 * Size.inset;
+                    height: parent.height;
+                    alignment: space-between;
+                    VerticalLayout {
+                        alignment: center;
+                        tabs := TabStrip {
+                            label: "Performance tabs";
+                            tool: Tool.performance;
+                            items: [
+                                { text: "Processes", id: "perf-tab-processes" },
+                                { text: "Performance", id: "perf-tab-performance" },
+                                { text: "System info", id: "perf-tab-system" },
+                                { text: "Connections", id: "perf-tab-connections" },
+                            ];
+                            icons: [Icons.apps-list, Icons.pulse, Icons.desktop, Icons.plug-connected];
+                            item-padding: !Size.narrower ? Tokens.space-3 : Tokens.space-2;
+                            show-icons: !Size.narrower;
+                            current: root.tab;
+                            selection-requested(i) => { root.tab-requested(i); }
+                        }
+                    }
+                    // the last child keeps the right edge, empty on Processes
+                    HorizontalLayout {
+                        spacing: Tokens.space-2;
+                        if root.tab == 1 || root.tab == 3: SamplingControls {
+                            narrower: Size.narrower;
+                            history: root.tab == 1 && HistData.shown;
+                        }
+                        if root.tab == 2: SystemActions { }
+                    }
+                }
+            }
+            // only the shown tab exists, for Tab and for UI Automation
+            if root.tab == 0: ProcessesPage {
+                vertical-stretch: 1;
+                window-width: root.width;
+            }
+            if root.tab == 1: PerformancePage {
+                vertical-stretch: 1;
+                window-width: root.width;
+            }
+            if root.tab == 2: SystemPage {
+                vertical-stretch: 1;
+            }
+            if root.tab == 3: ConnectionsPage {
+                vertical-stretch: 1;
+                window-width: root.width;
+            }
+        }
+        Toast {
+            x: parent.width - self.width - Tokens.space-3;
+            y: parent.height - self.height - Tokens.space-3;
+            width: min(self.preferred-width, parent.width - 2 * Tokens.space-3);
+            text: root.toast;
+            serial: root.toast-serial;
+            tool: Tool.performance;
+            expired => { root.toast-expired(); }
+        }
+        FocusTipLayer { width: parent.width; height: parent.height; }
+        if SysData.confirming: Dialog {
+            width: parent.width;
+            height: parent.height;
+            title: "Read disk health on vendor drivers?";
+            body: "Asks drivers such as Intel RST and VMD. Rarely, such a driver may hang the PC.";
+            confirm-text: "Turn on";
+            tool: Tool.performance;
+            confirmed => { keys.focus(); SysData.turn-on-confirmed(); }
+            cancelled => { keys.focus(); SysData.turn-on-cancelled(); }
+        }
+        if OverlayData.menu-open: ContextMenu {
+            width: parent.width;
+            height: parent.height;
+            at-x: OverlayData.menu-x;
+            at-y: OverlayData.menu-y;
+            items: OverlayData.menu-items;
+            notice: OverlayData.menu-notice;
+            label: "Process menu";
+            accessible-id: "proc-menu";
+            tool: Tool.performance;
+            closed => { keys.focus(); OverlayData.menu-closed(); }
+            picked(id) => { OverlayData.menu-picked(id); }
+        }
+        if HistData.confirming: Dialog {
+            width: parent.width;
+            height: parent.height;
+            title: "Clear all history?";
+            body: "The recorded data on this PC is deleted. This can't be undone.";
+            confirm-text: "Clear history";
+            tool: Tool.performance;
+            confirmed => { keys.focus(); HistData.clear-confirmed(); }
+            cancelled => { keys.focus(); HistData.clear-cancelled(); }
+        }
+        if OverlayData.dialog-open: Dialog {
+            width: parent.width;
+            height: parent.height;
+            title: OverlayData.title;
+            body: OverlayData.body;
+            confirm-text: OverlayData.confirm-text;
+            primary-text: OverlayData.primary-text;
+            cancel-text: OverlayData.cancel-text;
+            tool: Tool.performance;
+            confirmed => { keys.focus(); OverlayData.confirmed(); }
+            primary => { keys.focus(); OverlayData.primary(); }
+            cancelled => { keys.focus(); OverlayData.cancelled(); }
+        }
+    }
+}

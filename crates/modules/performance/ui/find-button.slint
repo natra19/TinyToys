@@ -1,0 +1,71 @@
+// Find window: press and drag onto a window, or Enter for the countdown.
+import { Tokens, Tool, Focusable, FocusRing, Icon } from "@tt-ui/widgets.slint";
+import { TipBox } from "@tt-ui/widgets/base.slint";
+import { ProcData, FindState } from "data.slint";
+
+export component FindButton inherits Focusable {
+    in property <bool> icon-only;
+    property <bool> active: ProcData.find-state != FindState.idle;
+    property <bool> counting: ProcData.find-state == FindState.counting;
+    property <string> tip: "Drag onto a window. Press Enter to pick the window in front after 5 seconds.";
+
+    focus-tip: self.tip;
+    min-width: self.icon-only && !self.counting ? Tokens.control-height : content.preferred-width;
+    preferred-width: self.min-width;
+    height: Tokens.control-height;
+    horizontal-stretch: 0;
+
+    accessible-role: button;
+    accessible-id: "proc-find-window";
+    accessible-label: self.counting ? ProcData.find-text : "Find window";
+    accessible-description: self.tip;
+    accessible-action-default => { ProcData.find-countdown(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Return || event.text == " ") {
+            if (!event.repeat) { ProcData.find-countdown(); }
+            return accept;
+        }
+        reject
+    }
+
+    Rectangle {
+        border-radius: Tokens.radius-control;
+        border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+        border-color: Tokens.text;
+        background: root.active ? Tokens.tool(Tool.performance).mid : area.has-hover ? Tokens.hover : Tokens.quiet;
+        content := HorizontalLayout {
+            padding-left: root.icon-only && !root.counting ? Tokens.space-2 : Tokens.space-3;
+            padding-right: self.padding-left;
+            spacing: Tokens.space-2;
+            alignment: center;
+            VerticalLayout {
+                alignment: center;
+                Icon {
+                    source: @image-url("icons/crosshair.svg");
+                    tint: root.active ? Tokens.tool(Tool.performance).on-mid : Tokens.text;
+                    size: Tokens.icon-small;
+                }
+            }
+            if !root.icon-only || root.counting: Text {
+                text: root.counting ? ProcData.find-text : "Find window";
+                color: root.active ? Tokens.tool(Tool.performance).on-mid : Tokens.text;
+                font-weight: root.active ? Tokens.weight-strong : Tokens.weight-normal;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+    area := TouchArea {
+        mouse-cursor: crosshair;
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { ProcData.find-pressed(); }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) { ProcData.find-released(); }
+            if (e.kind == PointerEventKind.cancel) { ProcData.find-cancelled(); }
+        }
+    }
+    if root.ring || root.counting: FocusRing { tool: Tool.performance; }
+    if !root.active: Tooltip {
+        TipBox { text: root.tip; }
+    }
+}

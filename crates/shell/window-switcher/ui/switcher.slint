@@ -1,0 +1,194 @@
+// The window switcher: a header, a grouped list and one preview. The only file `build.rs`
+// compiles.
+import { Tokens } from "@tt-ui/widgets.slint";
+import { GlassGround, GlassRim } from "@tt-ui/widgets/glass.slint";
+import { SwitcherData } from "data.slint";
+import { Header } from "header.slint";
+import { GlassText, Caption, ItemRow, Metrics, PreviewPlate, PreviewStandIn } from "parts.slint";
+
+export { Tokens } from "@tt-ui/widgets.slint";
+export { SwitcherData, GroupView, ItemView } from "data.slint";
+
+export component SwitcherWindow inherits Window {
+    title: "Quick Switch";
+    no-frame: true;
+    always-on-top: true;
+    width: SwitcherData.width;
+    height: SwitcherData.height;
+    background: Tokens.glass-back;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    public function focus-search() {
+        header.focus-input();
+    }
+
+    // the row under the pointer, for its tooltip
+    property <int> tip-row: -1;
+    property <string> tip-text;
+    property <length> tip-x;
+    property <length> tip-y;
+    // the tooltip stays left of the preview's separator
+    property <length> tip-end: (SwitcherData.pane-line > 0px ? SwitcherData.pane-line : self.width) - Tokens.space-1;
+
+    Rectangle {
+        accessible-role: groupbox;
+        accessible-label: "Quick Switch";
+        accessible-id: "sw-window";
+        opacity: SwitcherData.entered ? 1 : 0;
+        animate opacity { duration: SwitcherData.motion ? Metrics.open : 0ms; easing: cubic-bezier(0, 0, 0.2, 1); }
+
+        GlassGround {}
+        // from 11 inside the divider to 12 past the pane, the height of the body
+        if SwitcherData.pane-line > 0px && !Tokens.glass && !Tokens.high-contrast: PreviewPlate {
+            x: SwitcherData.pane-line + 11px;
+            y: SwitcherData.body-y;
+            width: root.width - 8px - self.x;
+            height: SwitcherData.body-height;
+        }
+
+        header := Header {
+            x: 0;
+            y: 0;
+        }
+
+        Rectangle {
+            accessible-role: list;
+            accessible-label: "Open windows";
+            accessible-id: "sw-list";
+            y: Metrics.header;
+            height: parent.height - self.y;
+
+            for group in SwitcherData.groups: Rectangle {
+                x: group.x;
+                y: group.y - Metrics.header;
+                width: group.width;
+                height: group.height;
+                accessible-role: groupbox;
+                accessible-label: group.name;
+                accessible-id: group.id;
+            }
+            for entry[index] in SwitcherData.items: ItemRow {
+                x: entry.x;
+                y: entry.y - Metrics.header;
+                width: entry.width;
+                height: SwitcherData.row-height;
+                item: entry;
+                clicked => { SwitcherData.item-clicked(index); }
+                hovered(over) => {
+                    if (over) {
+                        root.tip-row = index;
+                        root.tip-text = entry.full-title;
+                        root.tip-x = entry.x;
+                        root.tip-y = entry.y + SwitcherData.row-height;
+                    } else if (root.tip-row == index) {
+                        root.tip-row = -1;
+                    }
+                }
+            }
+            if SwitcherData.single && SwitcherData.has-preview: Caption {
+                x: SwitcherData.caption-x;
+                y: SwitcherData.caption-y - Metrics.header;
+                width: SwitcherData.caption-width;
+                option: true;
+                clicked => { SwitcherData.item-clicked(0); }
+                hovered(over) => {
+                    // above it: nothing of ours may lie on the preview
+                    root.tip-row = over ? 0 : -1;
+                    root.tip-text = SwitcherData.caption.full-title;
+                    root.tip-x = SwitcherData.caption-x;
+                    root.tip-y = SwitcherData.caption-y - 40px;
+                }
+            }
+        }
+
+        if SwitcherData.lane-line > 0px: Rectangle {
+            x: SwitcherData.lane-line;
+            y: SwitcherData.body-y;
+            width: Tokens.hairline;
+            height: SwitcherData.body-height;
+            background: Tokens.glass-line;
+        }
+        // without glass the plate parts the pane instead
+        if SwitcherData.pane-line > 0px && (Tokens.glass || Tokens.high-contrast): Rectangle {
+            x: SwitcherData.pane-line;
+            y: SwitcherData.body-y;
+            width: Tokens.hairline;
+            height: SwitcherData.body-height;
+            background: Tokens.glass-line;
+        }
+        if !SwitcherData.single && SwitcherData.has-preview: Caption {
+            x: SwitcherData.caption-x;
+            y: SwitcherData.caption-y;
+            width: SwitcherData.caption-width;
+        }
+        if SwitcherData.has-preview && !SwitcherData.preview-live: PreviewStandIn {
+            x: SwitcherData.preview-x;
+            y: SwitcherData.preview-y;
+            width: SwitcherData.preview-width;
+            height: SwitcherData.preview-height;
+        }
+        // just outside the slot, so that nothing covers or rounds the thumbnail
+        if SwitcherData.has-preview && (!Tokens.glass || Tokens.high-contrast): Rectangle {
+            x: SwitcherData.preview-x - 1px;
+            y: SwitcherData.preview-y - 1px;
+            width: SwitcherData.preview-width + 2px;
+            height: SwitcherData.preview-height + 2px;
+            border-width: Tokens.hairline;
+            border-color: Tokens.glass-line;
+        }
+        if SwitcherData.empty-title != "": Rectangle {
+            y: Metrics.header;
+            height: parent.height - self.y;
+            accessible-role: groupbox;
+            accessible-label: SwitcherData.empty-title + ". " + SwitcherData.empty-help;
+            accessible-id: "sw-empty";
+            VerticalLayout {
+                alignment: center;
+                padding-left: parent.width * 0.05;
+                padding-right: parent.width * 0.05;
+                spacing: 14px;
+                heading := Rectangle {
+                    height: title.preferred-height;
+                    title := Text {
+                        width: parent.width;
+                        text: SwitcherData.empty-title;
+                        color: Tokens.glass-ink;
+                        font-size: Metrics.font-empty;
+                        font-weight: Tokens.weight-strong;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                        overflow: elide;
+                    }
+                }
+                GlassText {
+                    height: Metrics.line;
+                    text: SwitcherData.empty-help;
+                    centred: true;
+                }
+            }
+        }
+
+        if root.tip-row >= 0: Rectangle {
+            x: clamp(root.tip-x, Tokens.space-1, max(Tokens.space-1, root.tip-end - self.width));
+            y: clamp(root.tip-y + Tokens.tooltip-offset, Tokens.space-1, root.height - self.height - Tokens.space-1);
+            width: min(min(Metrics.tip-width, root.tip-end - Tokens.space-1), tip.preferred-width + 2 * Tokens.space-2);
+            height: tip.preferred-height + 2 * Tokens.space-1;
+            border-radius: Tokens.radius-control;
+            border-width: Tokens.hairline;
+            border-color: Tokens.glass-line;
+            background: Tokens.glass-panel;
+            tip := Text {
+                x: Tokens.space-2;
+                y: Tokens.space-1;
+                width: parent.width - 2 * Tokens.space-2;
+                text: root.tip-text;
+                color: Tokens.glass-ink;
+                font-size: Tokens.font-small;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+    }
+    GlassRim {}
+}

@@ -1,0 +1,37 @@
+// Where the changes are, over the whole result. For the pointer only: F8 and Shift+F8 are the
+// keyboard's way, so it is hidden from accessibility.
+import { Tokens, Tool } from "@tt-ui/widgets.slint";
+import { MapMark } from "@tt-ui/viewer/types.slint";
+
+export component ChangeMap inherits Rectangle {
+    in property <[MapMark]> marks;
+    // the part of the content in sight, as shares of it
+    in property <float> top;
+    in property <float> share;
+    // where, as a share of the height
+    callback clicked(float);
+
+    width: 12px;
+    background: Tokens.bg;
+    clip: true;
+    accessible-role: none;
+
+    for mark in root.marks: Rectangle {
+        x: mark.current ? 1px : 3px;
+        width: root.width - 2 * self.x;
+        y: mark.y;
+        height: mark.h;
+        border-radius: Tokens.radius-small / 2;
+        background: mark.current ? Tokens.text : Tokens.tool(Tool.compare).mid;
+    }
+    if root.marks.length > 0: Rectangle {
+        y: root.top * root.height;
+        height: root.share * root.height;
+        border-width: Tokens.hairline;
+        border-color: Tokens.control-border;
+        border-radius: Tokens.radius-small;
+    }
+    TouchArea {
+        clicked => { root.clicked(self.mouse-y / max(1px, root.height)); }
+    }
+}

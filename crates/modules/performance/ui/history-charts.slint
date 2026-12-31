@@ -1,0 +1,207 @@
+// The five plots on one time axis, their legend and the mark lane. Rust draws the pictures.
+import { Tokens } from "@tt-ui/widgets.slint";
+import { Metrics } from "metrics.slint";
+import { HistData, HistKey } from "history-data.slint";
+import { Signal } from "signal.slint";
+
+export component Small inherits Text {
+    color: Signal.ink2;
+    font-size: Tokens.font-small;
+    accessible-role: none;
+}
+
+export component Key inherits HorizontalLayout {
+    in property <string> text;
+    spacing: Tokens.space-1;
+    @children
+    Small { text: root.text; color: Signal.ink; vertical-alignment: center; }
+}
+
+component Legend inherits HorizontalLayout {
+    height: Metrics.caption;
+    alignment: end;
+    spacing: Tokens.space-3;
+    Key {
+        text: "Receive";
+        VerticalLayout {
+            alignment: center;
+            Rectangle { width: 14px; height: 2px; background: Signal.ink; }
+        }
+    }
+    Key {
+        text: "Send";
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 2px;
+                for i in 3: Rectangle { width: 4px; height: 1px; background: Signal.ink; }
+            }
+        }
+    }
+    Key {
+        text: "High CPU";
+        VerticalLayout { alignment: center; Image { width: 10px; height: 10px; source: HistData.triangle; accessible-role: none; } }
+    }
+    Key {
+        text: "High memory";
+        VerticalLayout { alignment: center; Image { width: 10px; height: 10px; source: HistData.diamond; accessible-role: none; } }
+    }
+}
+
+/// The plots, the mark lane and the axis. One tab stop; it is the pointed time's slider.
+export component Charts inherits Rectangle {
+    in property <bool> narrow;
+    property <length> labels: self.narrow ? 64px : 76px;
+    property <length> gap: self.narrow ? 2px : Tokens.space-1;
+
+    background: Signal.surface;
+    border-radius: Tokens.radius-block;
+    border-width: keys.has-focus ? Tokens.stroke : Tokens.high-contrast ? Tokens.hairline : 0px;
+    border-color: keys.has-focus ? Signal.accent : Signal.rule;
+
+    VerticalLayout {
+        padding: Tokens.space-2;
+        padding-top: Tokens.space-1 + Tokens.stroke;
+        padding-right: Tokens.space-3;
+        padding-bottom: Tokens.space-1 + Tokens.stroke;
+        spacing: Tokens.stroke;
+        Legend { }
+        keys := FocusScope {
+            vertical-stretch: 1;
+            min-height: 100px;
+            accessible-role: slider;
+            accessible-id: "hist-charts";
+            accessible-label: "History charts";
+            accessible-value: HistData.value;
+            accessible-action-increment => { HistData.key(HistKey.right); }
+            accessible-action-decrement => { HistData.key(HistKey.left); }
+            accessible-action-default => { self.focus(); }
+            key-pressed(e) => {
+                if (e.modifiers.control || e.modifiers.alt) { return reject; }
+                if (e.text == Key.LeftArrow) { HistData.key(HistKey.left); return accept; }
+                if (e.text == Key.RightArrow) { HistData.key(HistKey.right); return accept; }
+                if (e.text == Key.PageUp) { HistData.key(HistKey.page-up); return accept; }
+                if (e.text == Key.PageDown) { HistData.key(HistKey.page-down); return accept; }
+                if (e.text == Key.Home) { HistData.key(HistKey.home); return accept; }
+                if (e.text == Key.End) { HistData.key(HistKey.end); return accept; }
+                if (e.text == Key.Return) { HistData.key(HistKey.enter); return accept; }
+                if (e.text == "+" || e.text == "=") { HistData.key(HistKey.zoom-in); return accept; }
+                if (e.text == "-") { HistData.key(HistKey.zoom-out); return accept; }
+                reject
+            }
+
+            area := Rectangle {
+                property <length> band: (self.height - 4 * root.gap) / 5;
+                property <length> wide: self.width - root.labels;
+
+                for data[i] in HistData.rows: Rectangle {
+                    y: i * (area.band + root.gap);
+                    x: 0;
+                    width: area.width;
+                    height: area.band;
+                    VerticalLayout {
+                        width: root.labels - Tokens.space-1;
+                        x: 0;
+                        alignment: center;
+                        Small { text: data.name; color: Signal.ink; overflow: elide; }
+                        // no room for a second line on a low plot
+                        if area.band >= 2 * Metrics.caption - Tokens.stroke: Small { text: data.scale; overflow: elide; }
+                    }
+                    Rectangle {
+                        x: root.labels;
+                        width: area.wide;
+                        clip: true;
+                        Image {
+                            x: 0;
+                            y: 0;
+                            width: self.source.width * 1phx;
+                            height: self.source.height * 1phx;
+                            source: data.picture;
+                            accessible-role: none;
+                        }
+                    }
+                }
+                sizer := Rectangle {
+                    x: root.labels;
+                    width: area.wide;
+                    height: area.band;
+                    property <int> pw: round(self.width / 1phx);
+                    property <int> ph: round(self.height / 1phx);
+                    changed pw => { HistData.plot-sized(self.pw, self.ph); }
+                    changed ph => { HistData.plot-sized(self.pw, self.ph); }
+                    init => { HistData.plot-sized(self.pw, self.ph); }
+                }
+                touch := TouchArea {
+                    x: root.labels;
+                    width: area.wide;
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.move) {
+                            if (self.pressed) { HistData.dragged(self.mouse-x / self.width); }
+                            else { HistData.pointed(self.mouse-x / self.width); }
+                        } else if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                            keys.focus();
+                            HistData.pressed(self.mouse-x / self.width);
+                        } else if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) {
+                            HistData.released(self.mouse-x / self.width);
+                        }
+                    }
+                    scroll-event(e) => {
+                        if (e.delta-y == 0) { return reject; }
+                        HistData.zoomed(e.delta-y > 0 ? 0.8 : 1.25, self.mouse-x / self.width);
+                        accept
+                    }
+                    changed has-hover => { if (!self.has-hover && !self.pressed) { HistData.pointer-left(); } }
+                }
+                if HistData.cursor: Rectangle {
+                    x: root.labels + HistData.cursor-x * area.wide - self.width / 2;
+                    width: HistData.pinned ? Tokens.stroke : Tokens.hairline;
+                    background: Signal.ink;
+                }
+                for dot[i] in HistData.dots: Rectangle {
+                    visible: HistData.cursor && dot >= 0;
+                    x: root.labels + HistData.cursor-x * area.wide - self.width / 2;
+                    y: i * (area.band + root.gap) + dot * area.band - self.height / 2;
+                    width: Tokens.mark-size;
+                    height: Tokens.mark-size;
+                    border-radius: self.width / 2;
+                    background: Signal.ink;
+                }
+                if HistData.empty: Rectangle {
+                    x: root.labels + (area.wide - self.width) / 2;
+                    y: (area.height - self.height) / 2;
+                    width: min(area.wide, chip.preferred-width + 2 * Tokens.space-3);
+                    height: chip.preferred-height + 2 * Tokens.space-2;
+                    background: Signal.surface;
+                    border-width: Tokens.hairline;
+                    border-color: Signal.edge;
+                    border-radius: Tokens.radius-control;
+                    chip := Text {
+                        text: "Nothing was recorded in this range.";
+                        color: Signal.ink;
+                        font-weight: Tokens.weight-strong;
+                        accessible-id: "hist-empty";
+                    }
+                }
+            }
+        }
+        Rectangle {
+            height: 10px;
+            Image {
+                x: root.labels;
+                y: 0;
+                width: self.source.width * 1phx;
+                height: self.source.height * 1phx;
+                source: HistData.lane;
+                accessible-role: none;
+            }
+        }
+        axis := Rectangle {
+            height: Metrics.caption;
+            for label[i] in HistData.axis: Small {
+                x: root.labels + i / 4 * (axis.width - root.labels) - i / 4 * self.width;
+                width: self.preferred-width;
+                text: label;
+            }
+        }
+    }
+}

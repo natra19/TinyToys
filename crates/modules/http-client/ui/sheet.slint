@@ -1,0 +1,74 @@
+// A panel over a dimmed window.
+import { Tokens } from "@tt-ui/widgets.slint";
+
+// Where the keyboard would leave a sheet: it says so, and the sheet sends it round.
+component Edge inherits FocusScope {
+    callback reached();
+    width: 1px;
+    height: 1px;
+    changed has-focus => { if (self.has-focus) { self.reached(); } }
+}
+
+// It keeps the keyboard; Esc asks to close. With `tabs-inside` Tab goes through its controls
+// and, past either end, round to the other.
+export component Sheet inherits FocusScope {
+    in property <string> title;
+    in property <length> panel-width: 480px;
+    in property <bool> tabs-inside;
+    // For a sheet whose height changes while it is open: its top edge is where a sheet of this
+    // height would have it, so that it grows downwards only. 0: centred.
+    in property <length> top-height;
+    callback cancelled();
+    // Ctrl+Enter
+    callback submitted();
+    callback first-wanted();
+    callback last-wanted();
+    capture-key-pressed(e) => {
+        if (e.text == Key.Escape) {
+            if (!e.repeat) { self.cancelled(); }
+            return accept;
+        }
+        if (e.text == Key.Return && e.modifiers.control) {
+            if (!e.repeat) { self.submitted(); }
+            return accept;
+        }
+        reject
+    }
+    key-pressed(e) => {
+        if (root.tabs-inside && (e.text == Key.Tab || e.text == Key.Backtab)) { return reject; }
+        accept
+    }
+    Rectangle { background: Tokens.backdrop; }
+    TouchArea { scroll-event => { accept } }
+    if root.tabs-inside: Edge { x: 0; y: 0; reached => { root.last-wanted(); } }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: root.top-height == 0px
+            ? (parent.height - self.height) / 2
+            : max(Tokens.space-4, min((parent.height - root.top-height) / 2,
+                parent.height - self.height - Tokens.space-4));
+        width: min(root.panel-width, root.width - 2 * Tokens.space-4);
+        height: min(content.preferred-height, root.height - 2 * Tokens.space-4);
+        background: Tokens.raised;
+        border-width: Tokens.hairline;
+        border-color: Tokens.control-border;
+        border-radius: Tokens.radius-block;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: root.title;
+        TouchArea { }
+        content := VerticalLayout {
+            padding: Tokens.space-5;
+            spacing: Tokens.space-3;
+            Text {
+                text: root.title;
+                color: Tokens.text;
+                font-size: Tokens.font-block;
+                font-weight: Tokens.weight-strong;
+                wrap: word-wrap;
+                accessible-id: "http-dlg-title";
+            }
+            @children
+        }
+    }
+    if root.tabs-inside: Edge { x: 0; y: 0; reached => { root.first-wanted(); } }
+}

@@ -1,0 +1,348 @@
+// The System info tab: the page list and the chosen page (the overview or one section); and its
+// buttons in the strip.
+import { Tokens, Tool, Button, Icon, Icons, ScrollArea, FocusRing } from "@tt-ui/widgets.slint";
+import { RailKey } from "data.slint";
+import { SysData } from "system-data.slint";
+import { PageEntry, OverviewTile } from "system-parts.slint";
+import { BlockView } from "system-blocks.slint";
+import { Signal, Size } from "signal.slint";
+
+export component SystemActions inherits HorizontalLayout {
+    spacing: Tokens.space-2;
+    alignment: end;
+    VerticalLayout {
+        alignment: center;
+        Button {
+            text: "Refresh";
+            icon: Icons.arrow-clockwise;
+            tool: Tool.performance;
+            hint: "F5";
+            accessible-id: "sys-refresh";
+            clicked => { SysData.refresh-clicked(); }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        Button {
+            text: "Copy all";
+            icon: Icons.copy;
+            tool: Tool.performance;
+            accessible-id: "sys-copy-all";
+            clicked => { SysData.copy-all-clicked(); }
+        }
+    }
+}
+
+component PageList inherits Rectangle {
+    background: Signal.surface;
+    border-radius: Tokens.radius-block;
+    border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+    border-color: Signal.rule;
+    /// Page Up and Page Down scroll the page from the list too.
+    callback scroll(int);
+
+    // the list is taller than a low window: the chosen entry stays visible
+    property <int> current: SysData.current;
+    changed current => {
+        area.reveal-entry(Tokens.space-1 + self.current * Size.page-row);
+    }
+    property <int> serial: SysData.list-serial;
+    changed serial => { keys.focus(); }
+    init => { if (SysData.take-focus) { keys.focus(); } }
+
+    area := ScrollArea {
+        public function reveal-entry(top: length) {
+            self.content-y = clamp(self.content-y, self.height - top - Size.page-row - Tokens.space-1, -top);
+            self.content-y = clamp(self.content-y, min(0px, self.height - self.natural-height), 0px);
+        }
+        width: parent.width;
+        height: parent.height;
+        follow-focus: false;
+        keys := FocusScope {
+            accessible-role: list;
+            accessible-label: "Pages";
+            accessible-id: "sys-sections";
+            focus-on-click: false;
+            // the ring belongs to the keyboard, not to a click or to opening the tab
+            property <bool> from-keyboard;
+            focus-changed-event(reason) => {
+                if (self.has-focus && reason != FocusReason.window-activation) {
+                    self.from-keyboard = reason == FocusReason.tab-navigation;
+                }
+            }
+            key-pressed(e) => {
+                if (e.modifiers.control || e.modifiers.alt) { return reject; }
+                if (e.text == Key.UpArrow) { self.from-keyboard = true; SysData.list-key(RailKey.up); return accept; }
+                if (e.text == Key.DownArrow) { self.from-keyboard = true; SysData.list-key(RailKey.down); return accept; }
+                if (e.text == Key.Home) { self.from-keyboard = true; SysData.list-key(RailKey.home); return accept; }
+                if (e.text == Key.End) { self.from-keyboard = true; SysData.list-key(RailKey.end); return accept; }
+                if (e.text == Key.PageUp) { root.scroll(-1); return accept; }
+                if (e.text == Key.PageDown) { root.scroll(1); return accept; }
+                reject
+            }
+            VerticalLayout {
+                padding: Tokens.space-2;
+                padding-top: Tokens.space-1;
+                padding-bottom: Tokens.space-1;
+                alignment: start;
+                for entry[at] in SysData.entries: PageEntry {
+                    entry: entry;
+                    page: at;
+                    ringed: keys.has-focus && keys.from-keyboard;
+                    chosen => { keys.focus(); keys.from-keyboard = false; }
+                }
+            }
+        }
+    }
+}
+
+component PageHeader inherits HorizontalLayout {
+    padding-bottom: Size.compact ? Tokens.space-2 : Tokens.space-3;
+    spacing: Tokens.space-3;
+    property <bool> overview: SysData.current == 0;
+
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        spacing: 2px;
+        Rectangle {
+            min-height: heading.preferred-height;
+            accessible-role: text;
+            accessible-label: SysData.heading;
+            accessible-id: "sys-heading";
+            heading := Text {
+                width: parent.width;
+                text: SysData.heading;
+                color: Signal.ink;
+                font-size: Tokens.font-title;
+                font-weight: Tokens.weight-strong;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+        if SysData.subheading != "": Text {
+            text: SysData.subheading;
+            color: Signal.ink2;
+            wrap: word-wrap;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        Button {
+            text: "Copy";
+            label: "Copy " + (root.overview ? "Overview" : SysData.heading);
+            icon: Icons.copy;
+            tool: Tool.performance;
+            accessible-id: "sys-copy-" + SysData.id;
+            clicked => { SysData.copy-clicked(); }
+        }
+    }
+}
+
+component Page inherits Rectangle {
+    public function scroll-pages(by: int) {
+        root.move(by * area.height);
+    }
+    function move(by: length) {
+        area.content-y = clamp(area.content-y - by, min(0px, area.height - area.natural-height), 0px);
+    }
+    property <int> current: SysData.current;
+    changed current => { area.content-y = 0px; }
+    property <int> serial: SysData.page-serial;
+    changed serial => { keys.focus(); }
+
+    property <length> inner: self.width;
+    property <length> gap: Size.compact ? 5px : 10px;
+    property <int> columns: Size.wide ? 4 : 2;
+    property <int> rows: ceil(SysData.tiles.length / self.columns);
+
+    VerticalLayout {
+        PageHeader { }
+        if SysData.current > 0 && SysData.vendor-disk: HorizontalLayout {
+            padding-bottom: Tokens.space-2;
+            spacing: Tokens.space-3;
+            Rectangle {
+                horizontal-stretch: 1;
+                min-height: why.preferred-height;
+                accessible-role: text;
+                accessible-label: SysData.vendor-note;
+                accessible-id: "sys-vendor-note";
+                why := Text {
+                    width: parent.width;
+                    y: (parent.height - self.height) / 2;
+                    text: SysData.vendor-note;
+                    color: Signal.ink2;
+                    font-size: Tokens.font-small;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Button {
+                    text: "Turn on";
+                    label: "Turn on disk temperature on vendor drivers";
+                    tool: Tool.performance;
+                    accessible-id: "sys-turn-on";
+                    clicked => { SysData.turn-on-clicked(); }
+                }
+            }
+        }
+        keys := FocusScope {
+            vertical-stretch: 1;
+            accessible-role: groupbox;
+            accessible-label: "System information";
+            accessible-id: "sys-page";
+            focus-on-click: false;
+            property <bool> from-keyboard;
+            focus-changed-event(reason) => {
+                if (self.has-focus) { self.from-keyboard = reason == FocusReason.tab-navigation; }
+            }
+            key-pressed(e) => {
+                if (e.text == Key.UpArrow) { root.move(-40px); return accept; }
+                if (e.text == Key.DownArrow) { root.move(40px); return accept; }
+                if (e.text == Key.PageUp) { root.move(-area.height); return accept; }
+                if (e.text == Key.PageDown) { root.move(area.height); return accept; }
+                if (e.text == Key.Home) { root.move(-area.natural-height); return accept; }
+                if (e.text == Key.End) { root.move(area.natural-height); return accept; }
+                reject
+            }
+
+            // as wide as the page and the window's margin beside it, where the bar stands
+            area := ScrollArea {
+                x: 0;
+                width: parent.width + Size.inset;
+                height: parent.height;
+
+                VerticalLayout {
+                    alignment: start;
+                    spacing: root.gap;
+                    padding-right: Size.inset;
+
+                    // the tiles fill the page where their text leaves room
+                    if SysData.current == 0: VerticalLayout {
+                        height: max(self.min-height, area.height);
+                        spacing: root.gap;
+                        for unused[at] in root.rows: HorizontalLayout {
+                            vertical-stretch: 1;
+                            spacing: root.gap;
+                            alignment: start;
+                            for unused[column] in root.columns: VerticalLayout {
+                                property <int> tile: at * root.columns + column;
+                                width: (root.inner - (root.columns - 1) * root.gap) / root.columns;
+                                if self.tile < SysData.tiles.length: OverviewTile {
+                                    tile: SysData.tiles[parent.tile];
+                                }
+                            }
+                        }
+                    }
+                    if SysData.current > 0 && SysData.state == 0: Rectangle {
+                        height: Tokens.control-height;
+                        accessible-role: text;
+                        accessible-label: "Loading...";
+                        accessible-id: "sys-loading-" + SysData.id;
+                        Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: "Loading...";
+                            color: Signal.ink2;
+                            vertical-alignment: center;
+                            accessible-role: none;
+                        }
+                    }
+                    if SysData.current > 0 && SysData.state == 2: HorizontalLayout {
+                        spacing: Tokens.space-2;
+                        alignment: start;
+                        VerticalLayout {
+                            alignment: center;
+                            Icon { source: Icons.warning; size: Tokens.icon-small; tint: Signal.warning; }
+                        }
+                        Rectangle {
+                            width: failed.preferred-width;
+                            accessible-role: text;
+                            accessible-label: failed.text;
+                            accessible-id: "sys-failed-" + SysData.id;
+                            failed := Text {
+                                height: parent.height;
+                                text: "Couldn't read this section.";
+                                color: Signal.ink;
+                                vertical-alignment: center;
+                                accessible-role: none;
+                            }
+                        }
+                        Button {
+                            text: "Retry";
+                            label: "Retry " + SysData.heading;
+                            tool: Tool.performance;
+                            accessible-id: "sys-retry-" + SysData.id;
+                            clicked => { SysData.retry-clicked(); }
+                        }
+                    }
+                    if SysData.current > 0 && SysData.state == 1: VerticalLayout {
+                        // a readable line: the blocks do not grow past it
+                        alignment: start;
+                        spacing: root.gap;
+                        accessible-role: groupbox;
+                        accessible-label: SysData.heading;
+                        accessible-id: "sys-section-" + SysData.id;
+                        // a wide window puts the memory slots side by side
+                        property <bool> slots: Size.wide && SysData.id == "memory";
+                        if !self.slots: VerticalLayout {
+                            spacing: root.gap;
+                            for block in SysData.blocks: BlockView {
+                                block: block;
+                                id: SysData.id;
+                                paired: Size.wide;
+                            }
+                        }
+                        if self.slots: VerticalLayout {
+                            spacing: root.gap;
+                            for unused[at] in Math.ceil(SysData.blocks.length / 2): HorizontalLayout {
+                                spacing: root.gap;
+                                alignment: start;
+                                BlockView {
+                                    width: (root.inner - root.gap) / 2;
+                                    block: SysData.blocks[2 * at];
+                                    id: SysData.id;
+                                }
+                                if 2 * at + 1 < SysData.blocks.length: BlockView {
+                                    width: (root.inner - root.gap) / 2;
+                                    block: SysData.blocks[2 * at + 1];
+                                    id: SysData.id;
+                                }
+                            }
+                        }
+                    }
+                    if SysData.current > 0 && SysData.state == 1 && SysData.device-manager: HorizontalLayout {
+                        alignment: start;
+                        Button {
+                            text: "Open Device Manager";
+                            tool: Tool.performance;
+                            accessible-id: "sys-devmgr";
+                            clicked => { SysData.device-manager-clicked(); }
+                        }
+                    }
+                }
+            }
+            if keys.has-focus && keys.from-keyboard: FocusRing { tool: Tool.performance; inset: true; }
+        }
+    }
+}
+
+export component SystemPage inherits Rectangle {
+    property <length> left: Size.inset + Size.rail + Size.gap;
+
+    PageList {
+        x: Size.inset;
+        y: Size.inset;
+        width: Size.rail;
+        height: parent.height - 2 * Size.inset;
+        scroll(by) => { page.scroll-pages(by); }
+    }
+    page := Page {
+        x: root.left;
+        y: Size.inset;
+        width: parent.width - root.left - Size.inset;
+        height: parent.height - 2 * Size.inset;
+    }
+}

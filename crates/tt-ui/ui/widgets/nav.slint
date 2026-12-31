@@ -1,0 +1,292 @@
+import { Tokens, Tool } from "../tokens.slint";
+import { Pressable, FocusRing, FocusTip, Icon, SelectionBar } from "base.slint";
+import { Switch } from "switch.slint";
+
+/// Sidebar entry. `compact` shows the icon only.
+export component NavItem inherits Pressable {
+    in property <string> text;
+    in property <image> icon;
+    in property <length> icon-size: Tokens.icon-size;
+    in property <Tool> tool;
+    in property <bool> selected;
+    in property <string> state-text;
+    /// Main registered shortcut, shown quietly at the right end when room allows.
+    in property <string> shortcut;
+    /// Hide shortcuts in narrower windows so names never compete for space.
+    in property <bool> show-shortcut: true;
+    /// The tool is switched off: icon loses its colour and text is quieter (>= 4.5:1).
+    in property <bool> off;
+    in property <bool> compact;
+    /// Draws the focus ring for an owner that keeps the focus itself (a roving list).
+    in property <bool> ringed;
+    /// Tip text shown beside the row on hover, keyboard focus or long press.
+    in property <string> tip;
+    /// Accessible description (group and binding, even when visually hidden).
+    in property <string> accessible-desc;
+    /// Allows long labels or large text to wrap and grow the row instead of eliding.
+    in property <bool> wrap-label: false;
+    /// Natural height needed by the label and icon without clipping.
+    out property <length> content-height: row-layout.preferred-height;
+    callback clicked();
+
+    property <string> effective-tip: self.tip != "" ? self.tip : (self.compact ? self.accessible-label : "");
+    property <bool> long-pressed;
+    property <bool> tip-dismissed;
+    property <bool> want-tip: self.effective-tip != "" && !self.tip-dismissed
+        && (self.hovered || self.ring || self.ringed || self.long-pressed);
+    property <int> nav-tip-serial;
+    property <bool> hc-selected: Tokens.high-contrast && self.selected;
+
+    changed want-tip => {
+        if (self.want-tip) {
+            self.nav-tip-serial = FocusTip.show(
+                self.effective-tip,
+                self.absolute-position.x + self.width + Tokens.tooltip-offset,
+                self.absolute-position.y + Tokens.tooltip-offset
+            );
+        } else {
+            FocusTip.hide(self.nav-tip-serial);
+        }
+    }
+    changed hovered => { if (!self.hovered) { self.tip-dismissed = false; } }
+    changed ring => { if (!self.ring) { self.tip-dismissed = false; } }
+    changed ringed => { if (!self.ringed) { self.tip-dismissed = false; } }
+    changed down => { if (!self.down) { self.long-pressed = false; } }
+
+    Timer {
+        interval: 500ms;
+        running: root.down && root.effective-tip != "" && !root.long-pressed;
+        triggered => {
+            root.long-pressed = true;
+            root.tip-dismissed = false;
+        }
+    }
+
+    focus-tip: "";
+    tip-beside: true;
+
+    height: Tokens.list-row-height + Tokens.space-1;
+
+    accessible-role: list-item;
+    accessible-label: self.state-text != "" ? self.text + ", " + self.state-text
+        : self.off ? self.text + ", Off" : self.text;
+    accessible-description: self.accessible-desc;
+    accessible-enabled: self.enabled;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.selected;
+    accessible-action-default => { if (self.enabled) { self.clicked(); } }
+    activated => {
+        if (self.long-pressed) {
+            self.long-pressed = false;
+        } else {
+            FocusTip.hide(self.nav-tip-serial);
+            self.clicked();
+        }
+    }
+    key-pressed(event) => {
+        if (event.text == Key.Escape && self.want-tip) {
+            self.tip-dismissed = true;
+            FocusTip.hide(self.nav-tip-serial);
+            return accept;
+        }
+        if (event.text == Key.Return || event.text == " ") {
+            if (!event.repeat) { self.activated(); }
+            return accept;
+        }
+        reject
+    }
+
+    property <bool> want-shortcut: !self.compact && self.show-shortcut && !self.off
+        && self.state-text == "" && self.shortcut != "";
+    property <string> trailing-state: self.state-text != "" ? self.state-text
+        : (Tokens.high-contrast && self.off ? "Off" : "");
+
+    // Measure the semibold name width even at rest so selection never makes the binding flicker or cut the name.
+    bold-measure := Text {
+        x: 0px;
+        y: 0px;
+        width: 0px;
+        height: 0px;
+        visible: false;
+        text: root.compact ? "" : root.text;
+        font-weight: Tokens.weight-strong;
+        accessible-role: none;
+    }
+
+    Rectangle {
+        border-radius: Tokens.radius-item;
+        background: root.hc-selected ? Tokens.hc-highlight
+            : root.selected ? Tokens.tool(root.tool).tint
+            : root.hovered ? Tokens.hover : transparent;
+        animate background {
+            duration: root.selected ? Tokens.move : Tokens.hover-move;
+            easing: ease-out;
+        }
+    }
+    if root.selected: SelectionBar { tool: root.tool; usable: root.enabled; on-highlight: true; }
+    row-layout := HorizontalLayout {
+        padding-left: Tokens.space-2;
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-2;
+        alignment: root.compact ? center : stretch;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                size: root.icon-size;
+                tint: !root.enabled ? Tokens.disabled
+                    : root.hc-selected ? Tokens.hc-highlight-text
+                    : root.off || root.tool == Tool.app ? Tokens.text2
+                    : Tokens.tool(root.tool).text;
+            }
+        }
+        if !root.compact: body := HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: Tokens.space-2;
+            // Show the shortcut only when the full semibold name and binding fit without truncating either.
+            property <bool> fits-shortcut: root.want-shortcut
+                && (root.width - 4 * Tokens.space-2 - root.icon-size - bold-measure.preferred-width) >= key-hint.preferred-width;
+            Text {
+                text: root.text;
+                color: !root.enabled ? Tokens.disabled
+                    : root.hc-selected ? Tokens.hc-highlight-text
+                    : root.off ? Tokens.text2 : Tokens.text;
+                font-weight: root.selected ? Tokens.weight-strong : Tokens.weight-normal;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                wrap: root.wrap-label ? word-wrap : no-wrap;
+                overflow: root.wrap-label ? clip : elide;
+                accessible-role: none;
+            }
+            if root.trailing-state != "": Text {
+                text: root.trailing-state;
+                color: root.hc-selected ? Tokens.hc-highlight-text
+                    : root.selected ? Tokens.text : Tokens.text2;
+                font-size: Tokens.font-small;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            key-hint := Text {
+                width: body.fits-shortcut ? self.preferred-width : 0px;
+                visible: body.fits-shortcut;
+                text: root.shortcut;
+                color: root.hc-selected ? Tokens.hc-highlight-text : Tokens.text2;
+                font-size: Tokens.font-small;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+    if root.ring || root.ringed: FocusRing {
+        tool: root.tool;
+        radius: Tokens.radius-item;
+        inset: true;
+        on-highlight: root.hc-selected;
+    }
+}
+
+/// Tinted header of a tool page. Children are the action and optional illustration, on the right
+/// (or stacked below the copy when narrow).
+export component ToolHeader inherits Rectangle {
+    in property <string> title;
+    in property <string> description;
+    in property <image> icon;
+    in property <Tool> tool;
+    in property <bool> on;
+    in property <string> status;
+    /// The window hides the illustration when it is narrow.
+    in property <bool> show-art: true;
+    /// Accessible id of the master switch.
+    in property <string> switch-id;
+    callback toggled(bool);
+
+    property <length> pad-v: Tokens.space-2 + Tokens.stroke; // 10 px
+    property <length> pad-h: Tokens.space-4; // 16 px
+    property <length> inner-w: max(0px, self.width - 2 * self.pad-h);
+    property <bool> has-action: self.show-art && action-box.preferred-width > 0px;
+    /// True when the action column moves below the copy so copy keeps at least 240 px.
+    out property <bool> stacked: self.has-action
+        && (action-box.preferred-width + 240px + Tokens.space-4) > self.inner-w;
+
+    min-height: max(Tokens.header-height, inner.height + 2 * self.pad-v);
+    preferred-height: self.min-height;
+    border-radius: Tokens.radius-block;
+    border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+    border-color: Tokens.text;
+    background: self.on ? Tokens.tool(self.tool).tint : Tokens.off;
+    animate background { duration: Tokens.fade; }
+
+    inner := Rectangle {
+        x: root.pad-h;
+        y: root.pad-v;
+        width: root.inner-w;
+        height: root.stacked
+            ? copy.preferred-height + Tokens.space-2 + action-box.preferred-height
+            : max(copy.preferred-height, root.has-action ? action-box.preferred-height : 0px);
+
+        copy := VerticalLayout {
+            x: 0px;
+            y: root.stacked ? 0px : (parent.height - self.height) / 2;
+            width: root.stacked || !root.has-action
+                ? parent.width
+                : max(0px, parent.width - action-box.preferred-width - Tokens.space-4);
+            height: self.preferred-height;
+            alignment: center;
+            spacing: Tokens.space-1;
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        source: root.icon;
+                        size: Tokens.icon-large;
+                        tint: root.on ? Tokens.tool(root.tool).mid : Tokens.text2;
+                    }
+                }
+                Text {
+                    text: root.title;
+                    color: Tokens.text;
+                    font-size: Tokens.font-title;
+                    font-weight: Tokens.weight-strong;
+                    wrap: word-wrap;
+                }
+            }
+            Text {
+                text: root.description;
+                color: Tokens.text2;
+                font-size: Tokens.font-small;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: Tokens.space-3;
+                Switch {
+                    checked: root.on;
+                    label: root.title;
+                    tool: root.tool;
+                    accessible-id: root.switch-id;
+                    toggled(value) => { root.toggled(value); }
+                }
+                Text {
+                    text: root.status;
+                    color: Tokens.text2;
+                    font-size: Tokens.font-small;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        Rectangle {
+            x: root.stacked ? 0px : max(0px, parent.width - self.width);
+            y: root.stacked ? copy.height + Tokens.space-2 : (parent.height - self.height) / 2;
+            width: !root.show-art ? 0px : min(parent.width, action-box.preferred-width);
+            height: root.show-art ? action-box.preferred-height : 0px;
+            visible: root.show-art;
+            action-box := VerticalLayout {
+                alignment: center;
+                @children
+            }
+        }
+    }
+}

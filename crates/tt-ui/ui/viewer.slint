@@ -1,0 +1,165 @@
+// The read-only text viewer. Rust (`src/viewer`) owns everything but the scroll position,
+// which the list owns and reports.
+import { ListView } from "std-widgets.slint";
+import { Tokens, Tool } from "@tt-ui/widgets.slint";
+import { ViewerView, ViewerEvent, ViewerEventKind } from "viewer/types.slint";
+import { RowView, MonoText } from "viewer/row.slint";
+import { GoToLine } from "viewer/go-to-line.slint";
+import { ViewerHue } from "viewer/hue.slint";
+export { ViewerHue }
+
+export component TextViewer inherits Rectangle {
+    in property <ViewerView> view;
+    callback event(ViewerEvent) -> bool;
+    // the accessible id of the list, for end-to-end tests: cf-result, cf-diff, ...
+    in property <string> id: "cf-viewer";
+    public function take-focus() { keys.focus(); }
+    out property <bool> focused: keys.has-focus;
+    // the part of the content in sight, for the change map
+    out property <float> map-top: -list.content-y / max(1px, max(list.content-height, list.height));
+    out property <float> map-share: list.height / max(1px, max(list.content-height, list.height));
+    // behind `flash-serial` while a jump is being shown; with animations off it never is
+    property <float> flashed: root.view.flash-serial;
+    animate flashed { duration: 600ms; }
+    clip: true;
+    forward-focus: keys;
+
+    // 200 characters, so that rounding of the measured width does not add up
+    probe := MonoText {
+        visible: false;
+        text: "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM";
+    }
+    property <length> column: probe.preferred-width / 200;
+
+    function report() {
+        root.event({ kind: ViewerEventKind.geometry, x: root.width, y: root.height, cell: root.column });
+    }
+    function apply-scroll() {
+        list.content-y = -root.view.scroll;
+    }
+
+    property <length> seen-width: root.width;
+    property <length> seen-height: root.height;
+    // the field can close under the keyboard, with new content
+    property <bool> line-focused;
+    property <bool> line-open: root.view.go-to-line;
+    changed line-open => {
+        if (!self.line-open && self.line-focused) {
+            self.line-focused = false;
+            keys.focus();
+        }
+    }
+    property <int> content-serial: root.view.content-serial;
+    property <int> scroll-serial: root.view.scroll-serial;
+    // made again after a tab change: go back to where the view was
+    init => {
+        root.report();
+        root.apply-scroll();
+    }
+    changed seen-width => { root.report(); }
+    changed seen-height => { root.report(); }
+    changed column => { root.report(); }
+    changed content-serial => { root.report(); }
+    changed scroll-serial => { root.apply-scroll(); }
+
+    background: Tokens.raised;
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (root.event({ kind: ViewerEventKind.key, text: e.text, shift: e.modifiers.shift, ctrl: e.modifiers.control })) {
+                return accept;
+            }
+            reject
+        }
+
+        list := ListView {
+            width: parent.width;
+            height: parent.height;
+            content-width: self.width;
+            accessible-role: AccessibleRole.list;
+            accessible-label: root.view.name;
+            accessible-id: root.id;
+            vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+            changed content-y => {
+                root.event({ kind: ViewerEventKind.scrolled, y: -self.content-y });
+            }
+            for row in root.view.rows: RowView {
+                width: list.width;
+                data: row;
+                view: root.view;
+                column: root.column;
+                focused: keys.has-focus;
+            }
+        }
+
+        // above the list, so that dragging selects; the wheel passes through to it
+        pointer := TouchArea {
+            x: 0;
+            width: parent.width - 12px;
+            mouse-cursor: root.view.layout == 3 ? MouseCursor.default : MouseCursor.text;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                    keys.focus();
+                    root.event({ kind: ViewerEventKind.press, x: self.mouse-x, y: self.mouse-y, shift: e.modifiers.shift });
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    root.event({ kind: ViewerEventKind.drag, x: self.mouse-x, y: self.mouse-y });
+                }
+            }
+        }
+
+        property <length> overflow: max(0px, list.content-height - list.height);
+        if self.overflow > 0px: Rectangle {
+            x: parent.width - self.width - Tokens.stroke;
+            width: Tokens.scrollbar;
+            height: max(Tokens.scrollbar-min, parent.height * (list.height / list.content-height));
+            y: (parent.height - self.height) * clamp(-list.content-y / keys.overflow, 0, 1);
+            border-radius: self.width / 2;
+            background: thumb.pressed || thumb.has-hover ? Tokens.control-border : Tokens.off-art;
+            thumb := TouchArea {
+                property <length> start;
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) { self.start = -list.content-y; }
+                }
+                moved => {
+                    if (self.pressed) {
+                        list.content-y = -clamp(
+                            self.start + (self.mouse-y - self.pressed-y)
+                                * (keys.overflow / max(1px, keys.height - parent.height)),
+                            0px, keys.overflow);
+                    }
+                }
+            }
+        }
+    }
+
+    if root.flashed < root.view.flash-serial: Rectangle {
+        y: root.view.flash-y + list.content-y;
+        height: root.view.flash-h;
+        border-width: Tokens.stroke;
+        border-radius: Tokens.radius-small;
+        border-color: Tokens.tool(ViewerHue.tool).mid;
+    }
+
+    if keys.has-focus: Rectangle {
+        border-width: Tokens.stroke;
+        border-color: Tokens.tool(ViewerHue.tool).mid;
+    }
+
+    if root.view.go-to-line: GoToLine {
+        x: parent.width - self.width - Tokens.space-3;
+        y: Tokens.space-1;
+        keyboard(on) => { root.line-focused = on; }
+        accepted(text) => {
+            keys.focus();
+            root.event({ kind: ViewerEventKind.go-to, text: text });
+        }
+        cancelled => {
+            keys.focus();
+            root.event({ kind: ViewerEventKind.go-to-cancel });
+        }
+    }
+}

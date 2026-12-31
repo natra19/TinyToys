@@ -1,0 +1,120 @@
+// The common units: two columns of tiles, one Tab stop. A click copies.
+import { Tokens, Tool, Icons, Icon, Focusable, FocusRing, ScrollArea } from "@tt-ui/widgets.slint";
+import { Dim } from "parts.slint";
+import { UnitTile } from "units-data.slint";
+
+export component UnitTiles inherits Focusable {
+    in property <[UnitTile]> tiles;
+    in-out property <int> current;
+    in property <string> label;
+    in property <string> empty-text;
+    callback copy(int);
+
+    property <int> count: self.tiles.length;
+    property <int> lines: floor((self.count + 1) / 2);
+    // clear of the scroll bar, where there is one
+    property <bool> scrolls: self.lines * Dim.tile-min + max(0, self.lines - 1) * Tokens.space-2 > self.height;
+    property <length> tile-width: (self.width - Tokens.space-2
+        - (self.scrolls ? Tokens.scrollbar + 2 * Tokens.stroke : 0px)) / 2;
+    property <length> tile-height: clamp(floor((self.height - max(0, self.lines - 1) * Tokens.space-2)
+        / max(1, self.lines) / 1px) * 1px, Dim.tile-min, Dim.tile-max);
+    property <bool> pointed;
+
+    function move(to: int) {
+        self.pointed = false;
+        if (to >= 0 && to < self.count) {
+            self.current = to;
+            list.show-line(floor(to / 2));
+        }
+    }
+
+    focus-on-tab-navigation: self.count > 0;
+    accessible-role: AccessibleRole.list;
+    accessible-label: self.label;
+    accessible-item-count: self.count;
+
+    key-pressed(event) => {
+        if (event.text == Key.LeftArrow) { self.move(self.current - 1); return accept; }
+        if (event.text == Key.RightArrow) { self.move(self.current + 1); return accept; }
+        if (event.text == Key.UpArrow) { self.move(self.current - 2); return accept; }
+        if (event.text == Key.DownArrow) { self.move(self.current + 2); return accept; }
+        if (event.text == Key.Return) { if (self.count > 0 && !event.repeat) { self.copy(self.current); } return accept; }
+        reject
+    }
+
+    list := ScrollArea {
+        function show-line(line: int) {
+            self.content-y = clamp(self.content-y, -line * (root.tile-height + Tokens.space-2),
+                self.height - line * (root.tile-height + Tokens.space-2) - root.tile-height);
+        }
+        Rectangle {
+            height: root.lines * root.tile-height + max(0, root.lines - 1) * Tokens.space-2;
+            for tile[index] in root.tiles: cell := Rectangle {
+                property <bool> on: index == root.current;
+                x: mod(index, 2) * (root.tile-width + Tokens.space-2);
+                y: floor(index / 2) * (root.tile-height + Tokens.space-2);
+                width: root.tile-width;
+                height: root.tile-height;
+                border-radius: Tokens.radius-item;
+                border-width: Tokens.high-contrast ? (self.on ? Tokens.stroke : Tokens.hairline) : 0px;
+                border-color: self.on ? Tokens.tool(Tool.converter).mid : Tokens.text;
+                background: self.on ? Tokens.tool(Tool.converter).tint : touch.has-hover ? Tokens.hover : Tokens.off;
+                animate background { duration: Tokens.move; }
+
+                accessible-role: list-item;
+                accessible-id: tile.id;
+                accessible-label: tile.label;
+                accessible-item-selectable: true;
+                accessible-item-selected: self.on;
+                accessible-item-index: index;
+                accessible-action-default => { root.current = index; root.copy(index); }
+
+                touch := TouchArea {
+                    clicked => {
+                        root.pointed = true;
+                        root.current = index;
+                        root.focus();
+                        root.copy(index);
+                    }
+                }
+                VerticalLayout {
+                    padding-left: Tokens.space-3;
+                    padding-right: Tokens.space-5 + Tokens.space-3;
+                    alignment: center;
+                    Text {
+                        text: tile.value;
+                        color: Tokens.text;
+                        font-size: Tokens.font-block;
+                        font-weight: Tokens.weight-strong;
+                        overflow: elide;
+                        accessible-role: none;
+                    }
+                    Text {
+                        text: tile.name;
+                        color: cell.on ? Tokens.text : Tokens.text2;
+                        font-size: Tokens.font-small;
+                        overflow: elide;
+                        accessible-role: none;
+                    }
+                }
+                if self.on || touch.has-hover: Icon {
+                    x: parent.width - self.width - Tokens.space-2;
+                    y: (parent.height - self.height) / 2;
+                    source: Icons.copy;
+                    tint: Tokens.text;
+                }
+            }
+        }
+    }
+    if root.count == 0: Text {
+        y: 0px;
+        height: Tokens.row-height;
+        x: Tokens.space-1;
+        width: root.width - self.x;
+        text: root.empty-text;
+        color: Tokens.text2;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.ring && !root.pointed: FocusRing { tool: Tool.converter; radius: Tokens.radius-item; inset: true; }
+}

@@ -1,0 +1,173 @@
+// The shared parts of the glass popups (Quick Access and the window switcher).
+import { Tokens } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+
+/// The outer keyline with a brighter top edge, inside the window. Place it last.
+export component GlassRim inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Tokens.glass-rim;
+    Rectangle {
+        x: 8px;
+        y: 0;
+        width: parent.width - 16px;
+        height: 1px;
+        background: Tokens.glass-rim-top;
+    }
+}
+
+/// What lies under everything in a popup without glass: the ground, lighter at the search
+/// line. Nothing on glass or in high contrast. Place it first.
+export component GlassGround inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    background: @linear-gradient(180deg,
+        Tokens.glass-ground-top 0%,
+        Tokens.glass-back 45%,
+        Tokens.glass-back 100%);
+    visible: !Tokens.glass && !Tokens.high-contrast;
+}
+
+/// The one selection: a faint fill, a rim and an accent mark at the left.
+export component GlassSelection inherits Rectangle {
+    /// The height of the mark; 0 for none.
+    in property <length> bar: 26px;
+    border-radius: 12px;
+    background: Tokens.glass-selected;
+    border-width: 1px;
+    border-color: Tokens.glass-selected-rim;
+    Rectangle {
+        x: parent.border-radius;
+        y: 1px;
+        width: parent.width - 2 * self.x;
+        height: 1px;
+        background: Tokens.glass-glint;
+    }
+    if root.bar > 0px: Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: 4px;
+        height: root.bar;
+        border-radius: 2px;
+        background: Tokens.high-contrast ? Tokens.glass-selected-ink : Tokens.glass-accent;
+    }
+}
+
+/// The divider under a search line: the accent at the left, fading into the hairline.
+export component GlassRule inherits Rectangle {
+    height: 1px;
+    background: Tokens.glass-line;
+    Rectangle {
+        width: parent.width;
+        background: @linear-gradient(90deg,
+            Tokens.glass-accent 0%,
+            Tokens.glass-accent.with-alpha(0.4) 24%,
+            Tokens.glass-accent.with-alpha(0) 68%,
+            Tokens.glass-accent.with-alpha(0) 100%);
+    }
+}
+
+/// A search line lying on the glass: the icon and the input, without a box.
+export component GlassSearch inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <string> label: root.placeholder;
+    in property <string> id;
+    callback edited(string);
+    /// A key and Ctrl; true when it was used.
+    callback key(string, bool) -> bool;
+    in property <length> text-size: 24px;
+    in property <length> icon-size: 26px;
+    in property <color> icon-color: Tokens.glass-accent;
+    /// From the icon to the text.
+    in property <length> gap: 19px;
+    out property <bool> has-focus: input.has-focus;
+    // nothing is drawn over what an input method is composing
+    property <bool> empty: input.text == "" && input.preedit-text == "";
+    // where the input's cursor is, for the caret drawn in its place
+    property <length> cursor-x;
+
+    public function take-focus() {
+        input.focus();
+        input.set-selection-offsets(2147483647, 2147483647);
+    }
+
+    height: 36px;
+
+    accessible-role: text-input;
+    accessible-label: self.label;
+    accessible-placeholder-text: self.placeholder;
+    accessible-value <=> input.text;
+    accessible-id: self.id;
+    accessible-action-set-value(value) => {
+        input.text = value;
+        root.edited(value);
+    }
+
+    // high contrast says where typing goes with an outline, not with colour alone
+    if Tokens.high-contrast && input.has-focus: Rectangle {
+        x: root.icon-size + root.gap - 4px;
+        y: -4px;
+        width: parent.width - self.x;
+        height: parent.height + 8px;
+        border-width: 1px;
+        border-color: Tokens.glass-ink;
+    }
+    Image {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: root.icon-size;
+        height: root.icon-size;
+        source: Icons.search;
+        colorize: root.icon-color;
+        accessible-role: none;
+    }
+    Rectangle {
+        // the caret of the empty field stands 9 before the text, so that it does not touch
+        // the placeholder
+        x: root.icon-size + root.gap - 9px;
+        width: parent.width - self.x;
+        clip: true;
+        if root.empty: Text {
+            x: 9px;
+            width: parent.width - self.x;
+            height: parent.height;
+            text: root.placeholder;
+            color: Tokens.glass-ink;
+            font-size: root.text-size;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        input := TextInput {
+            x: 9px;
+            width: parent.width - self.x;
+            height: parent.height;
+            vertical-alignment: center;
+            single-line: true;
+            color: Tokens.glass-ink;
+            font-size: root.text-size;
+            // the input's own cursor takes the text's colour, so the accent caret below
+            // stands for it; only an input method's composing keeps the real one
+            text-cursor-width: self.preedit-text == "" ? 0px : 2px;
+            selection-background-color: Tokens.glass-accent;
+            selection-foreground-color: Tokens.glass-opaque;
+            accessible-role: none;
+            edited => { root.edited(self.text); }
+            cursor-position-changed(position) => { root.cursor-x = position.x; }
+            key-pressed(event) => {
+                root.key(event.text, event.modifiers.control) ? accept : reject
+            }
+        }
+        // the one caret
+        if input.has-focus && input.preedit-text == "": Rectangle {
+            x: root.empty ? 0 : input.x + root.cursor-x;
+            y: (parent.height - self.height) / 2;
+            width: 2px;
+            height: 27px;
+            background: Tokens.glass-accent;
+        }
+    }
+}

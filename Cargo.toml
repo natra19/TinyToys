@@ -1,0 +1,117 @@
+[workspace]
+resolver = "3"
+members = ["apps/tinytoys", "crates/tt-core", "crates/tt-format", "crates/tt-http", "crates/tt-win", "crates/tt-ui", "crates/modules/*", "crates/shell/window-switcher", "crates/shell/quick-access", "e2e"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+tt-core = { path = "crates/tt-core" }
+tt-format = { path = "crates/tt-format" }
+tt-http = { path = "crates/tt-http" }
+tt-win = { path = "crates/tt-win" }
+tt-ui = { path = "crates/tt-ui" }
+window-switcher = { path = "crates/shell/window-switcher" }
+advanced-copy = { path = "crates/modules/advanced-copy" }
+always-on-top = { path = "crates/modules/always-on-top" }
+awake = { path = "crates/modules/awake" }
+color-picker = { path = "crates/modules/color-picker" }
+converter = { path = "crates/modules/converter" }
+crc32fast = "1.5.6"
+base64 = { version = "0.23.1", default-features = false, features = ["std"] }
+brotli-decompressor = "6.4.2"
+compare-format = { path = "crates/modules/compare-format" }
+desk-notes = { path = "crates/modules/desk-notes" }
+http-client = { path = "crates/modules/http-client" }
+performance = { path = "crates/modules/performance" }
+quick-access = { path = "crates/shell/quick-access" }
+screen-capture = { path = "crates/modules/screen-capture" }
+encoding_rs = "0.8.44"
+flate2 = "1.1.11"
+gif = { version = "0.14.2", default-features = false, features = ["std", "raii_no_panic"] }
+granit-parser = "3.1.1"
+pretty_yaml = "0.6.0"
+quick-xml = "0.41.0"
+rcgen = "0.14.12"
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+ruzstd = "0.9.1"
+serde-saphyr = "3.2.0"
+sqlformat = "0.5.1"
+taplo = { version = "0.14.0", default-features = false }
+toml_edit = "0.25.22"
+toml_parser = "1.1.7"
+anyhow = "1.0.105"
+html5gum = "0.9.2"
+i-slint-backend-testing = "=1.19.1"
+i-slint-common = { version = "=1.19.1", features = ["markdown"] }
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform"] }
+jiff-tzdb = "1.0.0"
+getrandom = "0.4.4"
+hmac = "0.13.0"
+md-5 = "0.11.0"
+png = "0.18.1"
+pulldown-cmark = { version = "0.13.6", default-features = false }
+roxmltree = "0.21.3"
+rqrr = { version = "0.11.0", default-features = false }
+qrcode = { version = "0.14.1", default-features = false }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+# the exe's icon and version resources (build script of the app)
+embed-resource = "3.0.12"
+similar = { version = "3.3.0", default-features = false, features = ["std"] }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility"] }
+slint-build = "=1.19.1"
+tempfile = "3.27.0"
+thiserror = "2.0.24"
+tiny-skia = { version = "0.12.0", default-features = false, features = ["std", "simd"] }
+toml = "1.2.3"
+uiautomation = { version = "0.26.0", default-features = false, features = ["pattern", "input"] }
+tracing = "0.1.45"
+tracing-appender = "0.2.3"
+tracing-subscriber = { version = "0.3.20", default-features = false, features = ["fmt", "std"] }
+unicode-normalization = "0.1.26"
+unicode-segmentation = "1.14.0"
+unicode-width = "0.2.3"
+windows = "0.101.0"
+windows-core = "0.101.0"
+winsafe = { version = "0.0.29", features = ["user"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+# The Slint compiler runs in build scripts and is slow without optimisation.
+[profile.dev.build-override]
+opt-level = 2
+
+# The hostile-input tests are slow without optimisation; overflow checks stay on.
+[profile.dev.package.tt-core]
+opt-level = 2
+
+# It shifts by the column of an indent and relies on wrapping past column 63, as in release.
+[profile.dev.package.yaml_parser]
+opt-level = 2
+overflow-checks = false
+debug-assertions = false
+
+[profile.dev.package.html5gum]
+opt-level = 2
+
+# Dependencies are built once; unoptimised text layout makes the window tests take minutes.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

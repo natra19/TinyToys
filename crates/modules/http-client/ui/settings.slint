@@ -1,0 +1,110 @@
+// The settings of a collection or folder, in the place of the request.
+import { Tokens, Tool, Icons, Button, ButtonKind, IconButton } from "@tt-ui/widgets.slint";
+import { HttpData } from "data.slint";
+import { Field } from "field.slint";
+import { AuthPage, Labelled } from "auth.slint";
+import { ScrollArea } from "@tt-ui/widgets/scroll.slint";
+import { RowTable } from "table.slint";
+import { VariableTable } from "vars.slint";
+import { Hint } from "common.slint";
+
+component Heading inherits Text {
+    color: Tokens.text;
+    font-weight: Tokens.weight-strong;
+}
+
+export component SettingsView inherits Rectangle {
+    background: Tokens.surface;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: (HttpData.set-folder ? "Folder settings " : "Collection settings ") + HttpData.set-path;
+    accessible-id: "http-settings";
+
+    VerticalLayout {
+        padding: Tokens.space-3;
+        spacing: Tokens.space-2;
+        HorizontalLayout {
+            height: Tokens.control-height;
+            spacing: Tokens.space-2;
+            Text {
+                text: HttpData.set-folder ? "Folder" : "Collection";
+                color: Tokens.text;
+                font-size: Tokens.font-block;
+                font-weight: Tokens.weight-strong;
+                vertical-alignment: center;
+            }
+            Text {
+                horizontal-stretch: 1;
+                min-width: 40px;
+                text: HttpData.set-path;
+                color: Tokens.text2;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Button {
+                text: HttpData.set-folder ? "Delete folder" : "Close collection";
+                tool: Tool.http;
+                clicked => { HttpData.act("set-drop", 0); }
+            }
+            if HttpData.set-unsaved: Button {
+                text: "Discard";
+                tool: Tool.http;
+                clicked => { HttpData.act("set-discard", 0); }
+            }
+            Button {
+                text: HttpData.set-unsaved ? "Save" : "Saved";
+                enabled: HttpData.set-unsaved;
+                kind: ButtonKind.primary;
+                tool: Tool.http;
+                accessible-id: "http-set-save";
+                clicked => { HttpData.act("set-save", 0); }
+            }
+            IconButton {
+                icon: Icons.dismiss;
+                label: "Close settings";
+                tool: Tool.http;
+                clicked => { HttpData.act("set-close", 0); }
+            }
+        }
+        ScrollArea {
+            vertical-stretch: 1;
+            preferred-height: 0px;
+            min-height: 0px;
+            drag-scroll: false;
+            VerticalLayout {
+                padding-right: Tokens.space-3;
+                spacing: Tokens.space-2;
+                alignment: start;
+                Labelled {
+                    text: "Name";
+                    Field {
+                        horizontal-stretch: 1;
+                        key: "set-name";
+                        label: "Name";
+                        mono: false;
+                        value: HttpData.set-name;
+                    }
+                }
+                Heading { text: "Auth"; }
+                AuthPage { }
+                Heading { text: "Headers added to every request inside"; }
+                RowTable {
+                    height: min(4, HttpData.set-headers.length) * (Tokens.control-height + 2px);
+                    rows: HttpData.set-headers;
+                    name: "set-headers";
+                    label: "Headers of the settings";
+                }
+                Heading { text: "Variables"; }
+                VariableTable {
+                    height: 56px + min(5, HttpData.set-vars.length) * (Tokens.control-height + 4px);
+                    rows: HttpData.set-vars;
+                    prefix: "set";
+                }
+                Hint { text: "A request inside can add to these or replace them by name."; wrap: word-wrap; }
+                Hint {
+                    text: "Secret values are encrypted for your Windows account and never written into the collection.";
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

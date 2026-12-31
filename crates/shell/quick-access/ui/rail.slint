@@ -1,0 +1,176 @@
+// The TinyToys rail: fixed chrome at the right side, not a group of the layout. At rest only
+// its icons show; under the pointer, or with the selection in it, it opens to the left over
+// the board. Everything is placed from the right edge, so no icon moves.
+import { Tokens, Icons } from "@tt-ui/widgets.slint";
+import { Qa, RailData } from "data.slint";
+
+global RailLook {
+    out property <length> rest: 58px;
+    out property <length> open: 192px;
+    // from the right edge to the middle of an icon
+    out property <length> icon-centre: 29px;
+    out property <length> inset: 7px;
+    out property <length> row: 40px;
+}
+
+component RailRow inherits Rectangle {
+    in property <string> name;
+    in property <image> icon;
+    in property <bool> current;
+    in property <bool> marked;
+    in property <bool> dimmed;
+    in property <bool> enabled: true;
+    in property <bool> named;
+    in property <string> id;
+    callback clicked();
+
+    height: RailLook.row;
+    border-radius: 8px;
+    background: self.enabled && (self.current || self.marked || touch.has-hover)
+        ? Tokens.glass-control-hover : transparent;
+    border-width: self.current ? 2px : Tokens.high-contrast && (touch.has-hover || self.marked) ? 1px : 0px;
+    border-color: Tokens.glass-accent;
+    clip: true;
+    opacity: !self.enabled || self.dimmed ? 0.4 : 1;
+
+    accessible-role: button;
+    accessible-label: self.name;
+    accessible-id: self.id;
+    accessible-enabled: self.enabled;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.current;
+    accessible-action-default => {
+        if (self.enabled) { self.clicked(); }
+    }
+
+    Text {
+        // 20 from the edge of the open rail
+        x: 20px - RailLook.inset;
+        width: 122px;
+        height: parent.height;
+        visible: parent.width > 2 * RailLook.icon-centre;
+        opacity: root.named ? 1 : 0;
+        text: root.name;
+        color: Tokens.glass-ink;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+        animate opacity { duration: Qa.motion && root.named ? 90ms : 0ms; delay: Qa.motion && root.named ? 60ms : 0ms; }
+    }
+    Image {
+        x: parent.width + RailLook.inset - RailLook.icon-centre - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        width: 20px;
+        height: 20px;
+        source: root.icon;
+        colorize: Tokens.glass-ink;
+        accessible-role: none;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Rail inherits Rectangle {
+    in property <bool> enabled: true;
+    // set by the pointer, after a pause
+    property <bool> pointed;
+    out property <bool> open: self.enabled && (self.pointed || Qa.rail-selected);
+    property <length> inner: self.width - 2 * RailLook.inset;
+
+    width: self.open ? RailLook.open : RailLook.rest;
+    animate width { duration: Qa.motion ? 150ms : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    // runs only while the pointer and the rail disagree
+    Timer {
+        interval: hover.has-hover ? 120ms : 200ms;
+        running: hover.has-hover != root.pointed;
+        triggered => { root.pointed = hover.has-hover; }
+    }
+
+    // what the open rail throws on the board: a soft shadow on glass, a flat strip when solid
+    if root.open && !Tokens.high-contrast: Rectangle {
+        x: Tokens.glass ? -34px : -5px;
+        width: Tokens.glass ? 34px : 4px;
+        height: parent.height;
+        background: Tokens.glass
+            ? @linear-gradient(90deg, #00000000 0%, #00000008 40%, #00000021 100%)
+            : @linear-gradient(90deg, #0000000D 0%, #0000000D 100%);
+    }
+    Rectangle {
+        background: root.open ? Tokens.glass-panel : Tokens.glass-rail;
+    }
+    hover := TouchArea {
+        // the logo row
+        Rectangle {
+            x: RailLook.inset;
+            y: 12px;
+            width: root.inner;
+            height: 52px;
+            clip: true;
+            Text {
+                x: 20px - RailLook.inset;
+                width: 122px;
+                height: parent.height;
+                visible: parent.width > 2 * RailLook.icon-centre;
+                opacity: root.open ? 1 : 0;
+                text: "TinyToys";
+                color: Tokens.glass-ink;
+                font-weight: 700;
+                vertical-alignment: center;
+                accessible-role: none;
+                animate opacity { duration: Qa.motion && root.open ? 90ms : 0ms; delay: Qa.motion && root.open ? 60ms : 0ms; }
+            }
+            Image {
+                x: parent.width + RailLook.inset - RailLook.icon-centre - self.width / 2;
+                y: (parent.height - self.height) / 2;
+                width: 20px;
+                height: 20px;
+                source: Icons.logo;
+                accessible-role: none;
+            }
+        }
+        for entry[index] in Qa.rail: RailRow {
+            x: RailLook.inset;
+            y: 74px + index * (RailLook.row + 4px);
+            width: root.inner;
+            name: entry.name;
+            icon: entry.icon;
+            current: entry.selected;
+            marked: entry.marked;
+            dimmed: entry.dimmed;
+            id: entry.id;
+            enabled: root.enabled;
+            named: root.open;
+            clicked => { Qa.rail-clicked(index); }
+        }
+        RailRow {
+            x: RailLook.inset;
+            y: parent.height - self.height - 12px;
+            width: root.inner;
+            name: "Open TinyToys";
+            icon: Icons.open;
+            id: "qa-rail-open";
+            enabled: root.enabled;
+            named: root.open;
+            clicked => { Qa.settings-clicked(); }
+        }
+    }
+    Rectangle {
+        width: 1px;
+        x: 0;
+        background: Tokens.glass-line;
+    }
+    // a second pixel of light inside the resting divider
+    if !root.open: Rectangle {
+        width: 1px;
+        x: 1px;
+        background: Tokens.glass-glint;
+    }
+    if root.open && !Tokens.glass && !Tokens.high-contrast: Rectangle {
+        width: 1px;
+        x: -1px;
+        background: Tokens.glass-rim;
+    }
+}

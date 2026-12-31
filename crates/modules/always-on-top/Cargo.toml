@@ -1,0 +1,19 @@
+[package]
+name = "always-on-top"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+slint.workspace = true
+tracing.workspace = true
+tt-core.workspace = true
+tt-win.workspace = true
+
+[dev-dependencies]
+tt-ui.workspace = true

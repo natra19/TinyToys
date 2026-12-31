@@ -1,0 +1,307 @@
+// What Rust shows and what the window sends back. Rust owns every value; the window only draws.
+import { MenuItem } from "@tt-ui/widgets.slint";
+
+export enum Command { close, tab-processes, tab-performance, tab-system, tab-connections, other-tab, previous-tab, search, pause, sample-now, copy-all, escape, file-users, find-window, history }
+export enum FindState { idle, dragging, counting }
+export enum ConnKey { up, down, page-up, page-down, home, end, enter, copy }
+export enum ConnStatus { loading, failed, empty, no-match, rows }
+/// Which button of the file users panel takes the keyboard.
+export enum FileFocus { again, choose }
+
+export struct ConnRow {
+    protocol: string,
+    local: string,
+    local-tip: string,
+    local-port: string,
+    remote: string,
+    remote-port: string,
+    /// Address and port in one cell, for a narrow window.
+    remote-combined: string,
+    remote-tip: string,
+    state: string,
+    state-tip: string,
+    pid: string,
+    process: string,
+    process-tip: string,
+    label: string,
+    description: string,
+}
+
+export struct FileRow { name: string, detail: string, can-end: bool, reason: string }
+export enum ListKey { up, down, page-up, page-down, home, end, left, right, enter, delete, delete-tree, menu, copy }
+export enum RailKey { up, down, home, end }
+
+export struct ProcRow {
+    id: string,
+    name: string,
+    pid: string,
+    cpu: string,
+    memory: string,
+    io: string,
+    gpu: string,
+    cpu-hint: string,
+    memory-hint: string,
+    io-hint: string,
+    gpu-hint: string,
+    /// The heat step of each number, 0 none to 4 most.
+    cpu-heat: int,
+    memory-heat: int,
+    io-heat: int,
+    gpu-heat: int,
+    label: string,
+    description: string,
+    icon: image,
+    has-icon: bool,
+    group: bool,
+    expanded: bool,
+    member: bool,
+    /// Not responding: said beside the name.
+    hung: bool,
+}
+
+export struct DetailField {
+    label: string,
+    value: string,
+    copy-id: string,
+    /// Drawn in the warning colour.
+    warning: bool,
+}
+
+export struct RailItem { id: string, kind: int, name: string, value: string, spark: image, label: string }
+
+export struct GraphData {
+    id: string,
+    title: string,
+    top: string,
+    picture: image,
+    /// Shown instead of the line: `Collecting...` or why there is none.
+    state: string,
+    value: string,
+    /// Empty while no point is read.
+    readout: string,
+    marker-x: float,
+    marker-y: float,
+    /// Room left free of data at the right of the plot, in logical pixels.
+    reserve: int,
+    /// The word at the middle of a percentage axis; empty for none.
+    half: string,
+    /// A sentence under the plot.
+    note: string,
+    /// `P-core` or `E-core` of a core's graph, and its short form; empty for neither.
+    class-name: string,
+    class-short: string,
+}
+
+export struct Tile {
+    id: string,
+    name: string,
+    value: string,
+    note: string,
+    missing: bool,
+    /// Its place in the figure row: first column, columns taken, distance from the top.
+    column: int,
+    span: int,
+    top: length,
+}
+
+/// The colours of one resource, by device kind: the ground of its main graph, its trace, the
+/// area under it, the area in a small plot and the ground of its selected rail entry.
+export struct Hue { block: color, line: color, area: color, soft: color, selected: color }
+
+export global ProcData {
+    in property <[ProcRow]> rows;
+    /// -1 while nothing is selected.
+    in property <int> selected: -1;
+    in property <int> scope;
+    in property <bool> grouped: true;
+    /// 0 name, 1 PID, 2 CPU, 3 memory, 4 I/O, 5 GPU
+    in property <int> sort-column: 2;
+    in property <bool> sort-descending: true;
+    in-out property <string> filter;
+    in property <string> empty-text;
+    in property <string> stale-text;
+    in property <string> loading-text;
+    /// The totals block: what it says, and its parts.
+    in property <string> status-label;
+    in property <string> total-count;
+    in property <string> total-count-word;
+    in property <string> total-cpu;
+    in property <string> total-memory;
+    in property <string> total-memory-rest;
+    /// The meters of the totals, 0 to 1; 0 while not read.
+    in property <float> total-cpu-share;
+    in property <float> total-memory-share;
+    in property <bool> paused;
+    in property <bool> has-selection;
+    in property <bool> can-end;
+    in property <string> end-hint;
+    /// Bumped to bring the row `reveal-row` into view.
+    in property <int> reveal-serial;
+    in property <int> reveal-row;
+    /// Bumped to give the list the keyboard.
+    in property <int> focus-serial;
+    /// Whether a list that appears takes the keyboard.
+    in property <bool> take-focus;
+    in property <int> search-serial;
+    /// The rows a page holds, told by the list.
+    in-out property <int> page-rows: 10;
+
+    callback filter-edited(string);
+    callback scope-chosen(int);
+    callback group-toggled(bool);
+    callback sort-chosen(int);
+    callback row-clicked(int);
+    callback row-double-clicked(int);
+    callback row-toggled(int);
+    /// A menu was asked for at these window coordinates.
+    callback row-menu(int, length, length);
+    callback key(ListKey);
+    callback pointer-over(bool);
+    callback end-clicked();
+    callback details-clicked();
+
+    /// Find window: what it is doing, its button text while counting, and what to do now.
+    in property <FindState> find-state;
+    in property <string> find-text;
+    in property <string> find-hint;
+    /// Set when the row `reveal-row` must be in view once the list has a size.
+    in-out property <bool> reveal-wanted;
+    callback file-users-clicked();
+    callback find-pressed();
+    callback find-released();
+    callback find-cancelled();
+    callback find-countdown();
+}
+
+export global ConnData {
+    in property <[ConnRow]> rows;
+    in property <int> selected: -1;
+    in-out property <string> filter;
+    in property <bool> listening;
+    /// 0 protocol, 1 local address, 2 local port, 3 remote address, 4 remote port, 5 state,
+    /// 6 PID, 7 process.
+    in property <int> sort-column: 2;
+    in property <bool> sort-descending;
+    in property <ConnStatus> status;
+    /// Some of the four tables could not be read.
+    in property <bool> partly;
+    in property <string> count;
+    in property <string> count-word;
+    in property <int> reveal-serial;
+    in property <int> reveal-row;
+    in property <int> focus-serial;
+    in property <bool> take-focus;
+    in property <int> search-serial;
+    in-out property <int> page-rows: 10;
+
+    callback filter-edited(string);
+    callback listening-chosen(bool);
+    callback sort-chosen(int);
+    callback row-clicked(int);
+    callback row-double-clicked(int);
+    callback key(ConnKey);
+    callback pointer-over(bool);
+    callback retry();
+}
+
+export global FileData {
+    in property <bool> open;
+    in property <string> path;
+    /// The state in words; empty when there are results.
+    in property <string> message;
+    /// The note that the list may be incomplete.
+    in property <string> note;
+    in property <[FileRow]> rows;
+    in property <bool> can-again;
+    /// Restart Manager failed.
+    in property <bool> failed;
+    in property <int> focus-serial;
+    in property <FileFocus> focus;
+    callback close-clicked();
+    callback again-clicked();
+    callback choose-clicked();
+    callback show-clicked(int);
+    callback end-clicked(int);
+}
+
+export global DetailsData {
+    in property <bool> open;
+    in property <string> title;
+    in property <string> note;
+    in property <[DetailField]> fields;
+    in property <bool> can-end;
+    in property <string> end-hint;
+    in property <bool> can-tree;
+    in property <string> tree-hint;
+    in property <bool> can-open;
+    in property <string> open-hint;
+    callback close-clicked();
+    callback end-clicked();
+    callback tree-clicked();
+    callback open-clicked();
+    callback copy-clicked(string);
+    callback more-clicked(length, length);
+}
+
+export global OverlayData {
+    in property <bool> menu-open;
+    in property <[MenuItem]> menu-items;
+    in property <length> menu-x;
+    in property <length> menu-y;
+    /// Why the process cannot be ended, above the items.
+    in property <string> menu-notice;
+    in property <bool> dialog-open;
+    in property <string> title;
+    in property <string> body;
+    in property <string> confirm-text;
+    in property <string> primary-text;
+    in property <string> cancel-text;
+    callback menu-picked(string);
+    callback menu-closed();
+    callback confirmed();
+    callback primary();
+    callback cancelled();
+}
+
+export global PerfData {
+    in property <int> interval;
+    in property <bool> paused;
+    /// Ctrl is held: nothing changes by itself.
+    in property <bool> frozen;
+    in property <[RailItem]> devices;
+    in property <int> selected;
+    in property <string> title;
+    in property <string> subtitle;
+    /// Text in place of everything else: loading, or a sleeping GPU.
+    in property <string> message;
+    in property <bool> can-split;
+    in property <bool> per-core;
+    in property <[GraphData]> mains;
+    in property <[GraphData]> seconds;
+    in property <[GraphData]> cores;
+    in property <[Tile]> tiles;
+    in property <length> tiles-height;
+    /// The selected device's kind, which picks its hue.
+    in property <int> kind;
+    /// The number at the top of the graph block, and its unit; empty for none.
+    in property <string> focal;
+    in property <string> focal-unit;
+    /// The sentence about a thermal zone, drawn under its graph or under the figures.
+    in property <string> thermal-note;
+    in property <bool> asleep;
+    in property <int> focus-serial;
+    /// Whether a rail that appears takes the keyboard.
+    in property <bool> take-focus;
+
+    callback interval-chosen(int);
+    callback pause-clicked();
+    callback device-chosen(int);
+    callback rail-key(RailKey);
+    callback per-core-chosen(bool);
+    /// The size of a graph in physical pixels; 0.. main, 10.. second, 100.. per core,
+    /// -1 the sparklines, -2 the columns of the figure row (as the width).
+    callback graph-sized(int, int, int);
+    callback graph-hover(int, float);
+    callback graph-left(int);
+    callback graph-step(int, int);
+}

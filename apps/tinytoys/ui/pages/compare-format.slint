@@ -1,0 +1,73 @@
+import { Tokens, Tool, SettingGroup, RowList, SettingRow, Select } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { ToolPage } from "../components/tool-page.slint";
+
+// Rust owns every value; the UI only displays it and sends intent.
+export global CompareFormatState {
+    // 0 two spaces, 1 four spaces, 2 tab
+    in property <int> indent;
+    // 0 side by side, 1 unified
+    in property <int> diff-view;
+
+    callback open();
+    callback choose-indent(int);
+    callback choose-diff-view(int);
+}
+
+export component CompareFormatPage inherits ToolPage {
+    index: 7;
+    description: "Tidy, check and compare text and data on this PC.";
+    shortcuts-title: "Shortcut";
+    open-label: "Open Compare & Format";
+    open-id: "open-compare-format";
+    open-art: true;
+    open => { CompareFormatState.open(); }
+    property <bool> on: AppState.tools[7].on;
+
+    SettingGroup {
+        title: "Options";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Indent";
+                description: "Used by Beautify.";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    Select {
+                        label: "Default indent";
+                        tool: Tool.compare;
+                        enabled: root.on;
+                        options: ["2 spaces", "4 spaces", "Tab"];
+                        current: CompareFormatState.indent;
+                        accessible-id: "default-indent";
+                        selection-requested(choice) => { CompareFormatState.choose-indent(choice); }
+                    }
+                }
+            }
+            SettingRow {
+                title: "Diff view";
+                description: "How Compare shows changes.";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    Select {
+                        label: "Default diff view";
+                        tool: Tool.compare;
+                        enabled: root.on;
+                        options: ["Side by side", "Unified"];
+                        current: CompareFormatState.diff-view;
+                        accessible-id: "default-diff-view";
+                        selection-requested(choice) => { CompareFormatState.choose-diff-view(choice); }
+                    }
+                }
+            }
+        }
+        Text {
+            text: "Text and files you open here are never saved or remembered.";
+            color: root.on ? Tokens.text2 : Tokens.disabled;
+            font-size: Tokens.font-small;
+            wrap: word-wrap;
+        }
+    }
+}

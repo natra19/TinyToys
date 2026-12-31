@@ -1,0 +1,56 @@
+// Style v4, the signature: a tinted rounded block in one hue, and its clickable form.
+// High contrast has no tints, so a block is outlined there.
+import { Tokens, Tool } from "../tokens.slint";
+import { Pressable } from "base.slint";
+
+/// The surface alone. Children lay themselves out inside, clear of the rounded corners.
+export component Block inherits Rectangle {
+    in property <Tool> tool;
+    /// Raised with a 2 px mid-tone outline.
+    in property <bool> selected;
+    in property <bool> hovered;
+
+    border-radius: Tokens.radius-block;
+    background: self.selected || self.hovered ? Tokens.raised : Tokens.tool(self.tool).tint;
+    border-width: self.selected ? Tokens.stroke : Tokens.high-contrast ? Tokens.hairline : 0px;
+    border-color: self.selected ? Tokens.tool(self.tool).mid : Tokens.text;
+    animate background { duration: Tokens.move; }
+}
+
+/// A block that is clicked. A tile is its own Tab stop. In a roving list (a rail) the list takes
+/// the keys: set `focus-on-tab-navigation: false`, `ringed` on the current one and, where the
+/// entries are choices, `accessible-role: list-item`.
+export component BlockButton inherits Pressable {
+    in property <Tool> tool;
+    in property <bool> selectable;
+    in property <bool> selected;
+    in property <string> label;
+    in property <bool> ringed;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: self.label;
+    accessible-enabled: self.enabled;
+    accessible-item-selectable: self.selectable;
+    accessible-item-selected: self.selected;
+    accessible-action-default => { if (self.enabled) { self.clicked(); } }
+    activated => { self.clicked(); }
+
+    Block {
+        tool: root.tool;
+        selected: root.selected;
+        hovered: root.hovered;
+        @children
+    }
+    // outside the block, in the text colour, so that focus and selection differ
+    if root.ring || root.ringed: Rectangle {
+        property <length> out: Tokens.hairline + Tokens.stroke;
+        x: -self.out;
+        y: -self.out;
+        width: root.width + 2 * self.out;
+        height: root.height + 2 * self.out;
+        border-width: Tokens.stroke;
+        border-color: Tokens.text;
+        border-radius: Tokens.radius-block + self.out;
+    }
+}

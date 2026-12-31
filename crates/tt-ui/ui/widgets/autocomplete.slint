@@ -1,0 +1,306 @@
+import { Tokens, Tool } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Icon } from "base.slint";
+import { ScrollArea } from "scroll.slint";
+
+/// One entry of the dropdown in two columns: name and detail on the left, note and value on the
+/// right. The owner splits name and detail around the part that matches the filter.
+export struct DropdownRow {
+    // section title drawn above this entry; empty inside a section and while filtering
+    header: string,
+    name-before: string,
+    name-match: string,
+    name-after: string,
+    detail-before: string,
+    detail-match: string,
+    detail-after: string,
+    note: string,
+    // the filter matched the note (a UTC offset)
+    note-match: bool,
+    value: string,
+    checked: bool,
+    // spoken name of the entry, and its stable id
+    label: string,
+    id: string,
+}
+
+component Part inherits Text {
+    color: Tokens.text;
+    vertical-alignment: center;
+    accessible-role: none;
+}
+
+// the matched part: bold and underlined
+component Match inherits Rectangle {
+    in property <string> text;
+    in property <length> font-size: Tokens.font-body;
+    width: word.preferred-width;
+    horizontal-stretch: 0;
+    word := Part {
+        text: root.text;
+        font-size: root.font-size;
+        font-weight: 700;
+        height: parent.height;
+    }
+    if root.text != "": Rectangle {
+        y: (parent.height + root.font-size) / 2 + Tokens.hairline;
+        height: Tokens.hairline;
+        background: Tokens.text;
+    }
+}
+
+component Entry inherits Rectangle {
+    in property <DropdownRow> data;
+    in property <bool> current;
+    in property <Tool> tool;
+    in property <int> index;
+    property <color> quiet: self.current ? Tokens.text : Tokens.text2;
+    callback hovered();
+    callback chosen();
+
+    height: Tokens.control-height;
+    border-radius: Tokens.radius-item;
+    background: self.current ? Tokens.tool(self.tool).tint : transparent;
+    accessible-role: list-item;
+    accessible-id: self.data.id;
+    accessible-label: self.data.label;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.current;
+    accessible-item-index: self.index;
+    accessible-action-default => { self.chosen(); }
+
+    TouchArea {
+        // only a pointer that moves takes the highlight, not a list that scrolls under it
+        pointer-event(event) => { if (event.kind == PointerEventKind.move) { root.hovered(); } }
+        clicked => { root.chosen(); }
+    }
+    HorizontalLayout {
+        padding-left: Tokens.space-2;
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-2;
+        VerticalLayout {
+            alignment: center;
+            width: Tokens.icon-small;
+            Icon {
+                source: Icons.checkmark;
+                size: Tokens.icon-small;
+                tint: Tokens.tool(root.tool).mid;
+                visible: root.data.checked;
+            }
+        }
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            Part { text: root.data.name-before; }
+            Match { text: root.data.name-match; }
+            Part { text: root.data.name-after; }
+            Rectangle { width: Tokens.space-2; }
+            Part { text: root.data.detail-before; color: root.quiet; font-size: Tokens.font-small; overflow: elide; }
+            Match { text: root.data.detail-match; font-size: Tokens.font-small; }
+            Part {
+                text: root.data.detail-after;
+                color: root.quiet;
+                font-size: Tokens.font-small;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+        }
+        HorizontalLayout {
+            width: Tokens.dropdown-note-width;
+            alignment: end;
+            if !root.data.note-match: Part { text: root.data.note; color: root.quiet; font-size: Tokens.font-small; }
+            if root.data.note-match: Match { text: root.data.note; font-size: Tokens.font-small; }
+        }
+        Part {
+            width: Tokens.dropdown-value-width;
+            text: root.data.value;
+            font-size: Tokens.font-small;
+            font-weight: Tokens.weight-strong;
+            horizontal-alignment: right;
+        }
+    }
+}
+
+/// The open list with its filter field: an overlay over the whole window, so the window places
+/// it as a late child, sized like itself, only while it is open. The filter keeps focus. The
+/// owner filters: it sets `rows`, and `highlight` to the entry to preselect. Only an entry can
+/// be accepted; the filter text is never completed or rewritten.
+export component AutocompleteDropdown inherits Rectangle {
+    /// Where the panel starts: under its button, left edges aligned.
+    in property <length> anchor-x;
+    in property <length> anchor-y;
+    in property <Tool> tool;
+    /// Spoken name of the filter and of the list.
+    in property <string> label;
+    in property <string> placeholder;
+    in property <string> empty-text;
+    in property <[DropdownRow]> rows;
+    in-out property <int> highlight;
+    in-out property <string> query;
+    in property <string> filter-id;
+    callback query-edited(string);
+    callback accepted(int);
+    /// Escape, Tab, a click outside or a choice. The owner removes the dropdown and, with
+    /// `refocus`, focuses the button.
+    callback closed(bool);
+
+    function choose(index: int) {
+        if (index >= 0 && index < self.rows.length) {
+            self.closed(true);
+            self.accepted(index);
+        }
+    }
+    function move(delta: int) {
+        self.highlight = clamp(self.highlight + delta, 0, max(0, self.rows.length - 1));
+    }
+
+    // a click outside closes; the wheel does not reach what is behind
+    TouchArea {
+        clicked => { root.closed(false); }
+        scroll-event(event) => { accept }
+    }
+
+    panel := Rectangle {
+        width: min(Tokens.dropdown-width, root.width - 2 * Tokens.space-4);
+        height: min(Tokens.dropdown-height, root.height - root.anchor-y - Tokens.space-2);
+        x: clamp(root.anchor-x, 0px, max(0px, root.width - self.width));
+        y: root.anchor-y;
+        background: Tokens.raised;
+        border-color: Tokens.control-border;
+        border-width: Tokens.hairline;
+        border-radius: Tokens.radius-block;
+
+        TouchArea { scroll-event(event) => { accept } }
+
+        FocusScope {
+            capture-key-pressed(event) => {
+                if (event.text == Key.DownArrow) { root.move(1); return accept; }
+                if (event.text == Key.UpArrow) { root.move(-1); return accept; }
+                if (event.text == Key.PageDown) { root.move(8); return accept; }
+                if (event.text == Key.PageUp) { root.move(-8); return accept; }
+                if (event.text == Key.Return) { root.choose(root.highlight); return accept; }
+                if (event.text == Key.Escape || event.text == Key.Tab || event.text == Key.Backtab) {
+                    root.closed(true);
+                    return accept;
+                }
+                reject
+            }
+            VerticalLayout {
+                padding: Tokens.hairline;
+                spacing: Tokens.space-1;
+                VerticalLayout {
+                    padding: Tokens.space-2;
+                    padding-bottom: 0px;
+                    Rectangle {
+                        height: Tokens.control-height;
+                        border-radius: Tokens.radius-control;
+                        border-width: Tokens.stroke;
+                        border-color: Tokens.tool(root.tool).mid;
+                        HorizontalLayout {
+                            padding-left: Tokens.space-2;
+                            padding-right: Tokens.space-2;
+                            spacing: Tokens.space-2;
+                            VerticalLayout {
+                                alignment: center;
+                                Icon { source: Icons.search; size: Tokens.icon-small; }
+                            }
+                            Rectangle {
+                                clip: true;
+                                horizontal-stretch: 1;
+                                if filter.text == "" && filter.preedit-text == "": Text {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text: root.placeholder;
+                                    color: Tokens.text2;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    accessible-role: none;
+                                }
+                                filter := TextInput {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text <=> root.query;
+                                    vertical-alignment: center;
+                                    single-line: true;
+                                    color: Tokens.text;
+                                    selection-background-color: Tokens.tool(root.tool).mid;
+                                    selection-foreground-color: Tokens.tool(root.tool).on-mid;
+                                    accessible-role: text-input;
+                                    accessible-label: root.label;
+                                    accessible-id: root.filter-id;
+                                    accessible-value <=> self.text;
+                                    accessible-placeholder-text: root.placeholder;
+                                    accessible-action-set-value(value) => {
+                                        self.text = value;
+                                        root.query-edited(value);
+                                    }
+                                    init => {
+                                        self.focus();
+                                        // the cursor goes after what was typed on the button
+                                        self.set-selection-offsets(10000, 10000);
+                                    }
+                                    edited => {
+                                        scroller.content-y = 0px;
+                                        root.query-edited(self.text);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.rows.length == 0: VerticalLayout {
+                    alignment: start;
+                    Text {
+                        height: Tokens.dropdown-empty-height;
+                        text: root.empty-text;
+                        color: Tokens.text2;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                        accessible-id: "dropdown-empty";
+                    }
+                }
+                scroller := ScrollArea {
+                    visible: root.rows.length > 0;
+                    vertical-stretch: root.rows.length > 0 ? 1 : 0;
+
+                    // scrolls just far enough to show an entry and the title above it
+                    function show-row(top: length, size: length) {
+                        self.content-y = clamp(self.content-y, -top, self.height - top - size - Tokens.space-1);
+                    }
+
+                    VerticalLayout {
+                        padding-left: Tokens.space-1;
+                        padding-right: Tokens.space-1;
+                        padding-bottom: Tokens.space-1;
+                        accessible-role: list;
+                        accessible-label: root.label;
+                        for row[index] in root.rows: VerticalLayout {
+                            property <bool> current: index == root.highlight;
+                            changed current => { if (self.current) { scroller.show-row(self.y, self.height); } }
+                            if row.header != "": HorizontalLayout {
+                                height: Tokens.dropdown-header-height;
+                                padding-left: Tokens.space-2;
+                                Text {
+                                    text: row.header;
+                                    color: Tokens.text2;
+                                    font-size: Tokens.font-key;
+                                    font-weight: Tokens.weight-strong;
+                                    vertical-alignment: bottom;
+                                }
+                            }
+                            Entry {
+                                data: row;
+                                index: index;
+                                tool: root.tool;
+                                current: parent.current;
+                                hovered => { root.highlight = index; }
+                                chosen => { root.choose(index); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

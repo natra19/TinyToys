@@ -1,0 +1,318 @@
+// The Import dialog, the import report and the Export dialog. Rust owns every value.
+import { ListView } from "std-widgets.slint";
+import { Tokens, Tool, Button, ButtonKind, Checkbox, Tabs, Select, Icons, FocusRing } from "@tt-ui/widgets.slint";
+import { HttpData } from "data.slint";
+import { Sheet } from "sheet.slint";
+import { Editor } from "editor.slint";
+import { TransferData, LeftRow, Note, Problem, PathBox, Label, LeftTable } from "transfer-parts.slint";
+
+export { TransferData, LeftRow }
+
+component ImportSheet inherits Sheet {
+    title: "Import";
+    panel-width: 640px;
+    tabs-inside: true;
+    // the cURL segment's own height, so that it opens centred
+    top-height: 420px;
+    property <bool> curl: TransferData.kind == 0;
+    property <bool> idle: TransferData.busy == "";
+    cancelled => { HttpData.act("imp-cancel", 0); }
+    submitted => { HttpData.act("imp-run", 0); }
+    first-wanted => { kinds.focus(); }
+    last-wanted => { if (run.enabled) { run.focus(); } else { cancel.focus(); } }
+    init => { kinds.focus(); }
+    HorizontalLayout {
+        alignment: start;
+        kinds := Tabs {
+            label: "Source kind";
+            tool: Tool.http;
+            enabled: root.idle;
+            items: [
+                { text: "cURL", id: "http-import-curl" },
+                { text: "Postman", id: "http-import-postman" },
+                { text: ".http", id: "http-import-http" },
+                { text: "Bruno", id: "http-import-bruno" },
+                { text: "OpenAPI", id: "http-import-openapi" },
+                { text: "HAR", id: "http-import-har" },
+            ];
+            current: TransferData.kind;
+            selection-requested(i) => { HttpData.act("imp-kind", i); }
+        }
+    }
+    if root.curl: Rectangle {
+        height: 150px;
+        Editor {
+            width: parent.width;
+            height: parent.height;
+            key: "import-curl";
+            id: "http-import-text";
+            label: "cURL command";
+            indent: false;
+            source: TransferData.command;
+            lines: TransferData.command-lines;
+        }
+    }
+    if !root.curl: VerticalLayout {
+        alignment: start;
+        spacing: Tokens.space-3;
+        HorizontalLayout {
+            spacing: Tokens.space-3;
+            Label { text: "Source"; }
+            PathBox {
+                label: "Source";
+                text: TransferData.source;
+                placeholder: TransferData.kind == 3 ? "No folder chosen" : "No file chosen";
+            }
+            Button {
+                text: "Choose";
+                label: "Choose the source";
+                icon: Icons.folder-open;
+                tool: Tool.http;
+                on-raised: true;
+                enabled: root.idle;
+                accessible-id: "http-import-source";
+                clicked => { HttpData.act("imp-source", 0); }
+            }
+        }
+        if TransferData.into-choices.length > 0: HorizontalLayout {
+            spacing: Tokens.space-3;
+            Label { text: "Add to"; }
+            Select {
+                horizontal-stretch: 1;
+                label: "Add to";
+                tool: Tool.http;
+                enabled: root.idle;
+                options: TransferData.into-choices;
+                current: TransferData.into;
+                selection-requested(i) => { HttpData.act("imp-into", i); }
+            }
+        }
+        if !TransferData.to-existing: HorizontalLayout {
+            spacing: Tokens.space-3;
+            Label { text: "Save in"; }
+            PathBox {
+                label: "Save in";
+                text: TransferData.save-in;
+                placeholder: "No folder";
+            }
+            Button {
+                text: "Choose";
+                label: "Choose where to save";
+                icon: Icons.folder-open;
+                tool: Tool.http;
+                on-raised: true;
+                enabled: root.idle;
+                accessible-id: "http-import-save-in";
+                clicked => { HttpData.act("imp-save-in", 0); }
+            }
+        }
+    }
+    // room for two lines from the start: the note comes while a click is on its way to Import
+    if root.curl: Rectangle {
+        height: max(two-lines.preferred-height + 2 * Tokens.space-2, note.preferred-height);
+        two-lines := Text { text: "\n"; visible: false; }
+        note := VerticalLayout {
+            alignment: start;
+            if TransferData.command-note != "": Problem { text: TransferData.command-note; }
+        }
+    }
+    if TransferData.error != "": Problem { text: TransferData.error; }
+    Note {
+        text: TransferData.busy != "" ? TransferData.busy : TransferData.hint;
+        accessible-id: "http-dlg-body";
+        accessible-live-region: polite;
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: Tokens.space-2;
+        cancel := Button {
+            text: "Cancel";
+            tool: Tool.http;
+            on-raised: true;
+            accessible-id: "http-dlg-cancel";
+            clicked => { HttpData.act("imp-cancel", 0); }
+        }
+        run := Button {
+            text: "Import";
+            kind: ButtonKind.primary;
+            tool: Tool.http;
+            enabled: TransferData.ready;
+            accessible-id: "http-import-run";
+            clicked => { HttpData.act("imp-run", 0); }
+        }
+    }
+}
+
+component ReportSheet inherits Sheet {
+    title: TransferData.report-title;
+    panel-width: 640px;
+    tabs-inside: true;
+    cancelled => { HttpData.act("dialog-cancel", 0); }
+    // the table is made only with rows, so it takes the keyboard itself when asked
+    property <int> to-table;
+    first-wanted => {
+        if (TransferData.report-rows.length > 0) { root.to-table += 1; } else { save.focus(); }
+    }
+    last-wanted => { open.focus(); }
+    init => { open.focus(); }
+    Text {
+        text: TransferData.report-summary;
+        color: Tokens.text;
+        wrap: word-wrap;
+        accessible-id: "http-dlg-body";
+    }
+    if TransferData.report-notes != "": Note { text: TransferData.report-notes; }
+    if TransferData.report-rows.length > 0: LeftTable {
+        rows: TransferData.report-rows;
+        second: "Not brought over";
+        label: "Not brought over";
+        property <int> wanted: root.to-table;
+        changed wanted => { self.focus(); }
+        height: min(self.preferred-height, max(self.min-height, root.height - 300px));
+    }
+    if TransferData.report-more != "": Note { text: TransferData.report-more; }
+    if TransferData.scripts != "": Note { text: TransferData.scripts; }
+    HorizontalLayout {
+        spacing: Tokens.space-2;
+        save := Button {
+            text: "Save report";
+            icon: Icons.save;
+            tool: Tool.http;
+            on-raised: true;
+            accessible-id: "http-report-save";
+            clicked => { HttpData.act("rep-save", 0); }
+        }
+        Button {
+            text: "Copy report";
+            icon: Icons.copy;
+            tool: Tool.http;
+            on-raised: true;
+            accessible-id: "http-report-copy";
+            clicked => { HttpData.act("rep-copy", 0); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        Button {
+            text: "Close";
+            tool: Tool.http;
+            on-raised: true;
+            accessible-id: "http-dlg-cancel";
+            clicked => { HttpData.act("dialog-cancel", 0); }
+        }
+        open := Button {
+            text: "Open collection";
+            kind: ButtonKind.primary;
+            tool: Tool.http;
+            accessible-id: "http-report-open";
+            clicked => { HttpData.act("rep-open", 0); }
+        }
+    }
+}
+
+component ExportSheet inherits Sheet {
+    title: TransferData.export-title;
+    panel-width: 640px;
+    tabs-inside: true;
+    property <bool> idle: TransferData.busy == "";
+    property <bool> asking: TransferData.replace != "";
+    property <bool> secrets: TransferData.secrets;
+    cancelled => { HttpData.act("exp-cancel", 0); }
+    submitted => { HttpData.act("exp-run", 0); }
+    first-wanted => { formats.focus(); }
+    last-wanted => { if (run.enabled) { run.focus(); } else { cancel.focus(); } }
+    init => { choose.focus(); }
+    // the question and the choice to include secrets have the keyboard on the safe side
+    changed secrets => { if (self.secrets) { cancel.focus(); } }
+    changed asking => { if (self.asking) { cancel.focus(); } }
+    HorizontalLayout {
+        spacing: Tokens.space-3;
+        alignment: start;
+        Label { text: "Format"; }
+        formats := Tabs {
+            label: "Format";
+            tool: Tool.http;
+            enabled: root.idle;
+            items: [
+                { text: "Postman 2.1", id: "http-export-postman" },
+                { text: ".http", id: "http-export-http" },
+            ];
+            current: TransferData.format;
+            selection-requested(i) => { HttpData.act("exp-format", i); }
+        }
+    }
+    HorizontalLayout {
+        spacing: Tokens.space-3;
+        Label { text: "Save to"; }
+        PathBox {
+            label: "Save to";
+            text: TransferData.target;
+            placeholder: "No file chosen";
+        }
+        choose := Button {
+            text: "Choose";
+            label: "Choose where to save";
+            icon: Icons.folder-open;
+            tool: Tool.http;
+            on-raised: true;
+            enabled: root.idle;
+            accessible-id: "http-export-target";
+            clicked => { HttpData.act("exp-target", 0); }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Checkbox {
+            text: "Include secret values";
+            tool: Tool.http;
+            enabled: root.idle;
+            checked: TransferData.secrets;
+            accessible-id: "http-export-secrets";
+            toggled => { HttpData.act("exp-secrets", 0); }
+        }
+    }
+    if TransferData.secrets: Problem {
+        text: "The files will hold your secret values. Anyone who gets them can use them.";
+    }
+    // the question takes the list's room; the list was read before `Export` was pressed
+    if !root.asking && TransferData.left-title != "": Text {
+        text: TransferData.left-title;
+        color: Tokens.text;
+        accessible-id: "http-dlg-body";
+    }
+    if !root.asking && TransferData.export-rows.length > 0: LeftTable {
+        rows: TransferData.export-rows;
+        second: "Left out";
+        label: "Will be left out";
+        height: min(self.preferred-height, max(self.min-height,
+            root.height - (TransferData.secrets || TransferData.error != "" ? 436px : 384px)));
+    }
+    Note { text: TransferData.export-note; }
+    if root.asking: Problem { text: TransferData.replace; }
+    if TransferData.error != "": Problem { text: TransferData.error; }
+    HorizontalLayout {
+        alignment: end;
+        spacing: Tokens.space-2;
+        cancel := Button {
+            text: "Cancel";
+            tool: Tool.http;
+            on-raised: true;
+            accessible-id: "http-dlg-cancel";
+            clicked => { HttpData.act("exp-cancel", 0); }
+        }
+        run := Button {
+            text: root.asking
+                ? (root.secrets ? "Replace with secrets" : "Replace and export")
+                : root.secrets ? "Export with secrets" : "Export";
+            kind: ButtonKind.primary;
+            tool: Tool.http;
+            enabled: TransferData.ready;
+            accessible-id: "http-export-run";
+            clicked => { HttpData.act("exp-run", 0); }
+        }
+    }
+}
+
+export component TransferOverlays inherits Rectangle {
+    if HttpData.dialog == 7: ImportSheet { width: root.width; height: root.height; }
+    if HttpData.dialog == 8: ReportSheet { width: root.width; height: root.height; }
+    if HttpData.dialog == 9: ExportSheet { width: root.width; height: root.height; }
+}

@@ -1,0 +1,200 @@
+// The More menu, the formatting overflow and the colour picker: small windows of their own, so
+// that a small note does not clip them.
+import { Tokens, Tool, Icons, Icon, IconButton, NoteColor, Pressable, FocusRing } from "@tt-ui/widgets.slint";
+
+export struct MenuRow {
+    id: string,
+    label: string,
+    keys: string,
+    icon: image,
+    // Smaller and Larger buttons instead of an action
+    stepper: bool,
+    can-less: bool,
+    can-more: bool,
+}
+
+component MenuItem inherits Rectangle {
+    in property <MenuRow> entry;
+    in property <bool> current;
+    callback chosen();
+
+    height: 32px;
+    border-radius: Tokens.radius-control;
+    background: self.current || touch.has-hover ? Tokens.hover : transparent;
+    accessible-role: list-item;
+    accessible-id: self.entry.id;
+    accessible-label: self.entry.label;
+    accessible-description: self.entry.keys;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.current;
+    accessible-action-default => { self.chosen(); }
+    touch := TouchArea { clicked => { root.chosen(); } }
+    HorizontalLayout {
+        padding-left: Tokens.space-2;
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-2;
+        VerticalLayout { alignment: center; Icon { source: root.entry.icon; size: Tokens.icon-small; tint: Tokens.text; } }
+        Text { text: root.entry.label; color: Tokens.text; vertical-alignment: center; horizontal-stretch: 1; accessible-role: none; }
+        Text { text: root.entry.keys; color: Tokens.text2; font-size: Tokens.font-small; vertical-alignment: center; accessible-role: none; }
+    }
+}
+
+component StepperItem inherits Rectangle {
+    in property <MenuRow> entry;
+    in property <bool> current;
+    callback less();
+    callback more();
+
+    height: 34px;
+    border-radius: Tokens.radius-control;
+    background: self.current ? Tokens.hover : transparent;
+    accessible-role: groupbox;
+    accessible-id: self.entry.id;
+    accessible-label: self.entry.label;
+    HorizontalLayout {
+        padding-left: Tokens.space-2;
+        padding-right: Tokens.space-1;
+        spacing: Tokens.space-2;
+        VerticalLayout { alignment: center; Icon { source: root.entry.icon; size: Tokens.icon-small; tint: Tokens.text; } }
+        Text { text: root.entry.label; color: Tokens.text; vertical-alignment: center; horizontal-stretch: 1; accessible-role: none; }
+        IconButton {
+            icon: Icons.subtract;
+            label: "Smaller text (Ctrl+-)";
+            tool: Tool.notes;
+            enabled: root.entry.can-less;
+            accessible-id: "note-menu-smaller";
+            clicked => { root.less(); }
+        }
+        IconButton {
+            icon: Icons.add;
+            label: "Larger text (Ctrl++)";
+            tool: Tool.notes;
+            enabled: root.entry.can-more;
+            accessible-id: "note-menu-larger";
+            clicked => { root.more(); }
+        }
+    }
+}
+
+component PopupBase inherits Window {
+    no-frame: true;
+    always-on-top: true;
+    background: Tokens.raised;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+}
+
+export component MenuWindowUi inherits PopupBase {
+    in property <[MenuRow]> rows;
+    in property <int> current;
+    callback chosen(int);
+    callback step(int);
+    callback key(KeyEvent) -> bool;
+
+    title: "Note menu";
+    width: 236px;
+    height: column.preferred-height;
+    forward-focus: keys;
+
+    keys := FocusScope {
+        key-pressed(event) => { root.key(event) ? EventResult.accept : EventResult.reject }
+        column := VerticalLayout {
+            padding: Tokens.space-1;
+            spacing: Tokens.stroke;
+            accessible-role: list;
+            accessible-label: "Note menu";
+            accessible-id: "note-menu";
+            for row[at] in root.rows: VerticalLayout {
+                if !row.stepper: MenuItem {
+                    entry: row;
+                    current: at == root.current;
+                    chosen => { root.chosen(at); }
+                }
+                if row.stepper: StepperItem {
+                    entry: row;
+                    current: at == root.current;
+                    less => { root.step(-1); }
+                    more => { root.step(1); }
+                }
+            }
+        }
+    }
+    Rectangle { border-width: Tokens.hairline; border-color: Tokens.control-border; border-radius: Tokens.radius-item; }
+}
+
+export component PickerWindowUi inherits PopupBase {
+    in property <NoteColor> chosen-color;
+    in property <int> current;
+    callback chosen(int);
+    callback key(KeyEvent) -> bool;
+
+    property <[{ color: NoteColor, name: string, id: string }]> swatches: [
+        { color: NoteColor.straw, name: "Straw", id: "note-colour-straw" },
+        { color: NoteColor.clay, name: "Clay", id: "note-colour-clay" },
+        { color: NoteColor.sage, name: "Sage", id: "note-colour-sage" },
+        { color: NoteColor.mist, name: "Mist", id: "note-colour-mist" },
+        { color: NoteColor.lilac, name: "Lilac", id: "note-colour-lilac" },
+        { color: NoteColor.paper, name: "Paper", id: "note-colour-paper" },
+    ];
+
+    title: "Note colour";
+    width: 3 * 52px + 2 * Tokens.space-1;
+    height: 2 * 56px + 2 * Tokens.space-1;
+    forward-focus: keys;
+
+    keys := FocusScope {
+        key-pressed(event) => { root.key(event) ? EventResult.accept : EventResult.reject }
+        for swatch[at] in root.swatches: Rectangle {
+            x: Tokens.space-1 + mod(at, 3) * 52px;
+            y: Tokens.space-1 + floor(at / 3) * 56px;
+            width: 52px;
+            height: 56px;
+            border-radius: Tokens.radius-item;
+            background: swatch.color == root.chosen-color ? Tokens.notes.tint
+                : touch.has-hover ? Tokens.hover : transparent;
+            accessible-role: button;
+            accessible-id: swatch.id;
+            accessible-label: swatch.name;
+            accessible-checkable: true;
+            accessible-checked: swatch.color == root.chosen-color;
+            accessible-action-default => { root.chosen(at); }
+            touch := TouchArea { clicked => { root.chosen(at); } }
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: Tokens.space-1;
+                width: 28px;
+                height: 28px;
+                border-radius: Tokens.radius-control;
+                background: Tokens.note(swatch.color).paper;
+                border-width: swatch.color == root.chosen-color ? Tokens.stroke : Tokens.hairline;
+                border-color: swatch.color == root.chosen-color ? Tokens.notes.mid : Tokens.control-border;
+                Rectangle {
+                    height: 8px;
+                    y: 0;
+                    border-top-left-radius: Tokens.radius-control;
+                    border-top-right-radius: Tokens.radius-control;
+                    background: Tokens.note(swatch.color).strip;
+                }
+                if swatch.color == root.chosen-color: Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2 + 2px;
+                    source: Icons.checkmark;
+                    size: 14px;
+                    tint: Tokens.text;
+                }
+            }
+            Text {
+                y: 36px;
+                width: parent.width;
+                text: swatch.name;
+                color: Tokens.text;
+                font-size: Tokens.font-small;
+                font-weight: swatch.color == root.chosen-color ? Tokens.weight-strong : Tokens.weight-normal;
+                horizontal-alignment: center;
+                accessible-role: none;
+            }
+            if at == root.current && keys.has-focus: FocusRing { tool: Tool.notes; inset: true; }
+        }
+    }
+    Rectangle { border-width: Tokens.hairline; border-color: Tokens.control-border; border-radius: Tokens.radius-item; }
+}

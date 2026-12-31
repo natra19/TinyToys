@@ -1,0 +1,157 @@
+// Making the GIF of a recording: its progress, the question before it is given up, and what to
+// do when the file cannot be written.
+import { Tokens, Tool, Icons, Button, ButtonKind, FocusTipLayer } from "@tt-ui/widgets.slint";
+
+export component MakingWindow inherits Window {
+    // "making", "ask" or "failed"
+    in property <string> state: "making";
+    in property <float> progress;
+    // why it failed, and that the recording is still there
+    in property <string> reason;
+    in property <string> kept;
+    out property <length> wanted-height: layout.preferred-height;
+
+    callback act(string);
+    callback pressed-card();
+    public function grab-focus() { keys.focus(); }
+    public function focus-keep() { keys.focus(); keep.focus(); }
+
+    title: "Making the GIF";
+    no-frame: true;
+    always-on-top: true;
+    width: 272px;
+    preferred-height: layout.preferred-height;
+    background: Tokens.raised;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.act(root.state == "ask" ? "keep" : "cancel");
+                return accept;
+            }
+            reject
+        }
+        Rectangle {
+            border-width: Tokens.hairline;
+            border-color: Tokens.control-border;
+            accessible-role: groupbox;
+            accessible-label: "GIF";
+            accessible-id: "rec-making";
+        }
+        TouchArea {
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) { root.pressed-card(); }
+            }
+            layout := VerticalLayout {
+                padding: Tokens.space-3;
+                spacing: Tokens.space-2;
+                Text {
+                    text: root.state == "making" ? "Making the GIF\u{2026}"
+                        : root.state == "ask" ? "Discard this recording?" : "The GIF was not saved";
+                    color: Tokens.text;
+                    font-weight: Tokens.weight-strong;
+                    wrap: word-wrap;
+                    accessible-id: "rec-making-title";
+                    accessible-live-region: polite;
+                }
+                if root.state == "failed": Text {
+                    text: root.reason;
+                    color: Tokens.danger;
+                    wrap: word-wrap;
+                    accessible-id: "rec-making-reason";
+                }
+                if root.state == "failed": Text {
+                    text: root.kept;
+                    color: Tokens.text2;
+                    font-size: Tokens.font-small;
+                    wrap: word-wrap;
+                }
+                if root.state != "failed": Rectangle {
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Tokens.line;
+                    accessible-role: progress-indicator;
+                    accessible-label: "Making the GIF";
+                    accessible-value: round(root.progress * 100) + "%";
+                    Rectangle {
+                        x: 0px;
+                        width: parent.width * root.progress;
+                        border-radius: 3px;
+                        background: Tokens.tool(Tool.capture).mid;
+                    }
+                }
+                // Always there: the focus is given to Keep as soon as the question shows.
+                Rectangle {
+                    height: Tokens.control-height;
+                    if root.state == "making": HorizontalLayout {
+                        alignment: end;
+                        Button {
+                            text: "Cancel";
+                            tool: Tool.capture;
+                            on-raised: true;
+                            accessible-id: "rec-making-cancel";
+                            clicked => { root.act("cancel"); }
+                        }
+                    }
+                    HorizontalLayout {
+                        visible: root.state == "ask";
+                        alignment: end;
+                        spacing: Tokens.space-2;
+                        keep := Button {
+                            text: "Keep";
+                            kind: ButtonKind.primary;
+                            tool: Tool.capture;
+                            enabled: root.state == "ask";
+                            accessible-id: "rec-making-keep";
+                            clicked => { root.act("keep"); }
+                        }
+                        Button {
+                            text: "Discard";
+                            icon: Icons.delete;
+                            kind: ButtonKind.danger;
+                            tool: Tool.capture;
+                            on-raised: true;
+                            enabled: root.state == "ask";
+                            accessible-id: "rec-making-confirm";
+                            clicked => { root.act("discard"); }
+                        }
+                    }
+                    if root.state == "failed": Button {
+                        width: parent.width;
+                        text: "Try again";
+                        icon: Icons.arrow-clockwise;
+                        kind: ButtonKind.primary;
+                        tool: Tool.capture;
+                        accessible-id: "rec-making-retry";
+                        clicked => { root.act("retry"); }
+                    }
+                }
+                if root.state == "failed": HorizontalLayout {
+                    spacing: Tokens.space-1;
+                    Button {
+                        text: "Choose folder";
+                        icon: Icons.folder-open;
+                        tool: Tool.capture;
+                        on-raised: true;
+                        horizontal-stretch: 1;
+                        accessible-id: "rec-making-folder";
+                        clicked => { root.act("folder"); }
+                    }
+                    Button {
+                        text: "Discard";
+                        icon: Icons.delete;
+                        kind: ButtonKind.danger;
+                        tool: Tool.capture;
+                        on-raised: true;
+                        horizontal-stretch: 1;
+                        accessible-id: "rec-making-discard";
+                        clicked => { root.act("cancel"); }
+                    }
+                }
+            }
+        }
+    }
+    FocusTipLayer { }
+}

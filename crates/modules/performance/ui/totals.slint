@@ -1,0 +1,136 @@
+// The three totals of Processes: the count, CPU and memory, each on its resource's ground,
+// with meters and the states that hold the list still.
+import { Tokens, Badge, Icon, Icons } from "@tt-ui/widgets.slint";
+import { ProcData, PerfData } from "data.slint";
+import { StateBadge } from "badges.slint";
+import { Signal, Size } from "signal.slint";
+
+component Word inherits VerticalLayout {
+    in property <string> text;
+    alignment: center;
+    Text { text: root.text; color: Signal.ink2; font-size: Tokens.font-small; accessible-role: none; }
+}
+
+component Number inherits Text {
+    color: Signal.ink;
+    font-size: Size.compact ? 18px : 22px;
+    font-weight: Tokens.weight-strong;
+    vertical-alignment: center;
+    accessible-role: none;
+}
+
+component Mark inherits VerticalLayout {
+    in property <image> source;
+    in property <color> tint;
+    alignment: center;
+    Icon { source: root.source; size: Tokens.icon-small; tint: root.tint; }
+}
+
+component Meter inherits VerticalLayout {
+    in property <float> share;
+    in property <color> ink;
+    alignment: center;
+    horizontal-stretch: 1;
+    min-width: 0;
+    Rectangle {
+        height: 6px;
+        border-radius: 3px;
+        background: Signal.surface;
+        border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+        border-color: Signal.rule;
+        Rectangle {
+            x: 0;
+            width: parent.width * root.share;
+            border-radius: parent.border-radius;
+            background: root.ink;
+        }
+    }
+}
+
+
+export component Totals inherits Rectangle {
+    height: 44px;
+    border-radius: Tokens.radius-block;
+    border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+    border-color: Signal.rule;
+    accessible-role: text;
+    accessible-id: "proc-status";
+    accessible-label: ProcData.status-label;
+    property <bool> badges: ProcData.stale-text != "" || PerfData.frozen || ProcData.paused;
+
+    // where the three meet; a state badge in a narrow window gets the meters' room
+    property <bool> crowded: root.badges && Size.narrow;
+    property <float> first: self.crowded ? 0.17 : 0.24;
+    property <float> second: self.crowded ? 0.40 : 0.58;
+
+    // the outer corners are those of the segments at the ends
+    Rectangle {
+        x: 0;
+        width: parent.width * root.first;
+        background: Tokens.high-contrast ? transparent : Signal.selection;
+        border-top-left-radius: root.border-radius;
+        border-bottom-left-radius: root.border-radius;
+        HorizontalLayout {
+            padding-left: 14px;
+            spacing: Tokens.space-2;
+            alignment: start;
+            Mark { source: Icons.apps-list; tint: Signal.accent; }
+            Number { text: ProcData.total-count; }
+            if !root.crowded: Word { text: ProcData.total-count-word; }
+        }
+    }
+    Rectangle {
+        x: parent.width * root.first;
+        width: parent.width * (root.second - root.first);
+        background: Tokens.high-contrast ? transparent : Signal.cpu-10;
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: Tokens.space-2;
+            Mark { source: Icons.developer-board; tint: Signal.cpu; }
+            Word { text: "CPU"; }
+            Number { text: ProcData.total-cpu; }
+            if !root.crowded: Meter { share: ProcData.total-cpu-share; ink: Signal.cpu; }
+        }
+    }
+    Rectangle {
+        x: parent.width * root.second;
+        width: parent.width - self.x;
+        background: Tokens.high-contrast ? transparent : Signal.memory-10;
+        border-top-right-radius: root.border-radius;
+        border-bottom-right-radius: root.border-radius;
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: Tokens.space-2;
+            Mark { source: Icons.ram; tint: Signal.memory; }
+            if !root.crowded: Word { text: "Memory"; }
+            Number { text: ProcData.total-memory; }
+            Word { text: ProcData.total-memory-rest; }
+            if ProcData.find-hint == "" && !root.crowded: Meter { share: ProcData.total-memory-share; ink: Signal.memory; }
+            if ProcData.find-hint != "": Text {
+                text: ProcData.find-hint;
+                color: Signal.ink;
+                font-size: Tokens.font-small;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                min-width: 0;
+            }
+            if ProcData.stale-text != "": VerticalLayout {
+                alignment: center;
+                Badge { text: ProcData.stale-text; warning: true; accessible-id: "proc-stale"; }
+            }
+            if PerfData.frozen: VerticalLayout {
+                alignment: center;
+                StateBadge { text: "Frozen"; icon: Icons.weather-snowflake; accessible-id: "perf-frozen"; }
+            }
+            if ProcData.paused: VerticalLayout {
+                alignment: center;
+                StateBadge { text: "Paused"; icon: Icons.pause; }
+            }
+        }
+    }
+    if Tokens.high-contrast: Rectangle { x: parent.width * root.first; width: Tokens.hairline; background: Signal.rule; }
+    if Tokens.high-contrast: Rectangle { x: parent.width * root.second; width: Tokens.hairline; background: Signal.rule; }
+}

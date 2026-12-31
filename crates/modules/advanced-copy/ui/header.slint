@@ -1,0 +1,36 @@
+// The top of the paste popup: the two views as a tab strip.
+import { Tokens, Tool, Icons, TabStrip } from "@tt-ui/widgets.slint";
+
+export enum PopupView { current, history }
+
+export component Divider inherits Rectangle {
+    height: Tokens.hairline;
+    background: Tokens.line;
+}
+
+export component Header inherits Rectangle {
+    in property <PopupView> view;
+    callback tab-clicked(PopupView);
+    property <length> edge: Tokens.space-1 + Tokens.stroke;
+    height: self.edge + Tokens.control-height + Tokens.space-1;
+    HorizontalLayout {
+        padding: root.edge;
+        padding-bottom: Tokens.space-1;
+        alignment: start;
+        TabStrip {
+            items: [
+                { id: "popup-tab-current", text: "Current" },
+                { id: "popup-tab-history", text: "History" },
+            ];
+            icons: [Icons.clipboard-paste, Icons.clock];
+            // the pointer's tooltip and the spoken description name the key that switches
+            tips: ["Tab", "Tab"];
+            current: root.view == PopupView.current ? 0 : 1;
+            label: "Paste menu view";
+            tool: Tool.copy;
+            // Tab belongs to the popup, which switches the view with it
+            focus-on-tab-navigation: false;
+            selection-requested(at) => { root.tab-clicked(at == 0 ? PopupView.current : PopupView.history); }
+        }
+    }
+}

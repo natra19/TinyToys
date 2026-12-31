@@ -1,0 +1,189 @@
+// The environment picker: a button at the right of the tabs, and the menu it opens.
+import { ScrollView } from "std-widgets.slint";
+import { Tokens, Tool, Icons, Icon, Pressable, FocusRing } from "@tt-ui/widgets.slint";
+import { HttpData, EnvOption } from "data.slint";
+
+export component EnvButton inherits Pressable {
+    height: Tokens.control-height;
+    width: clamp(row.preferred-width, 168px, 240px);
+    activated => { HttpData.env-menu-open = true; }
+    accessible-role: AccessibleRole.combobox;
+    accessible-label: "Environment";
+    accessible-value: HttpData.env-current;
+    accessible-expandable: true;
+    accessible-expanded: HttpData.env-menu-open;
+    accessible-id: "http-env";
+    accessible-action-default => { HttpData.env-menu-open = true; }
+    Rectangle {
+        border-radius: Tokens.radius-control;
+        border-width: Tokens.hairline;
+        border-color: Tokens.control-border;
+        background: root.hovered ? Tokens.hover : Tokens.raised;
+    }
+    row := HorizontalLayout {
+        padding-left: Tokens.space-2;
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-2;
+        // filled while an environment is chosen, a ring while none is
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: HttpData.env-chosen ? Tokens.tool(Tool.http).mid : transparent;
+                border-width: HttpData.env-chosen ? 0px : Tokens.stroke;
+                border-color: Tokens.text2;
+            }
+        }
+        Text {
+            text: "Environment:";
+            color: Tokens.text2;
+            vertical-alignment: center;
+            accessible-role: AccessibleRole.none;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: HttpData.env-current;
+            color: Tokens.text;
+            font-weight: HttpData.env-chosen ? Tokens.weight-strong : Tokens.weight-normal;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: AccessibleRole.none;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon { source: Icons.chevron-down; size: Tokens.icon-small; tint: Tokens.text2; }
+        }
+    }
+    if root.ring: FocusRing { tool: Tool.http; }
+}
+
+// One `FocusScope` holds every key. The highlight moves over what can be picked.
+export component EnvMenu inherits FocusScope {
+    in property <length> menu-x;
+    in property <length> menu-y;
+    // -2 `New environment…`, -3 `Manage environments…`, else the place in the list
+    callback picked(int);
+    callback closed();
+
+    // the highlighted row, -1 until the menu has looked for the chosen one
+    property <int> at: -1;
+
+    function selectable(index: int) -> bool {
+        return HttpData.env-options[index].kind == 1 || HttpData.env-options[index].kind == 4;
+    }
+    // the next row that can be picked, round the ends; a menu has at least two
+    function step(from: int, by: int) -> int {
+        if (self.selectable(mod(from + by, HttpData.env-options.length))) { return mod(from + by, HttpData.env-options.length); }
+        if (self.selectable(mod(from + 2 * by, HttpData.env-options.length))) { return mod(from + 2 * by, HttpData.env-options.length); }
+        if (self.selectable(mod(from + 3 * by, HttpData.env-options.length))) { return mod(from + 3 * by, HttpData.env-options.length); }
+        return mod(from + 4 * by, HttpData.env-options.length);
+    }
+    function pick(index: int) {
+        if (index >= 0 && self.selectable(index)) {
+            self.picked(HttpData.env-options[index].id);
+        }
+    }
+
+    init => {
+        self.at = HttpData.env-option-checked >= 0 ? HttpData.env-option-checked : self.step(-1, 1);
+        self.focus();
+    }
+    accessible-role: AccessibleRole.list;
+    accessible-label: "Environment menu";
+    accessible-id: "http-env-menu";
+
+    key-pressed(e) => {
+        if (e.text == Key.Escape || e.text == Key.Tab || e.text == Key.Backtab) { self.closed(); return accept; }
+        if (e.text == Key.DownArrow) { self.at = self.step(self.at, 1); return accept; }
+        if (e.text == Key.UpArrow) { self.at = self.step(self.at, -1); return accept; }
+        if (e.text == Key.Return || e.text == " ") { if (!e.repeat) { self.pick(self.at); } return accept; }
+        accept
+    }
+    TouchArea {
+        clicked => { root.closed(); }
+        scroll-event => { accept }
+    }
+    panel := Rectangle {
+        x: root.menu-x;
+        y: root.menu-y;
+        width: 280px;
+        height: min(list.preferred-height, root.height - root.menu-y - Tokens.space-2);
+        background: Tokens.raised;
+        border-width: Tokens.hairline;
+        border-color: Tokens.control-border;
+        border-radius: Tokens.radius-item;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000040;
+        TouchArea { }
+        ScrollView {
+            content-width: self.visible-width;
+            content-height: list.preferred-height;
+            list := VerticalLayout {
+                alignment: start;
+                padding: Tokens.space-1;
+                for option[index] in HttpData.env-options: Rectangle {
+                    height: option.kind == 3 ? 9px : option.kind == 0 ? 24px
+                        : option.kind == 2 ? note.preferred-height + 2 * Tokens.space-2 : 30px;
+                    border-radius: Tokens.radius-control;
+                    background: index == root.at ? Tokens.tool(Tool.http).tint : transparent;
+                    if option.kind == 3: Rectangle {
+                        y: 4px;
+                        height: Tokens.hairline;
+                        background: Tokens.line;
+                    }
+                    if option.kind == 0: Text {
+                        x: Tokens.space-2;
+                        height: parent.height;
+                        width: parent.width - 2 * self.x;
+                        text: option.label;
+                        color: Tokens.text2;
+                        font-size: Tokens.font-small;
+                        font-weight: Tokens.weight-strong;
+                        vertical-alignment: bottom;
+                        overflow: elide;
+                    }
+                    note := Text {
+                        x: Tokens.space-2;
+                        y: Tokens.space-2;
+                        width: parent.width - 2 * self.x;
+                        text: option.kind == 2 ? option.label : "";
+                        visible: option.kind == 2;
+                        color: Tokens.text2;
+                        wrap: word-wrap;
+                    }
+                    if option.kind == 1 && option.checked: Icon {
+                        x: Tokens.space-2;
+                        y: (parent.height - self.height) / 2;
+                        source: Icons.checkmark;
+                        size: Tokens.icon-small;
+                        tint: Tokens.tool(Tool.http).text;
+                    }
+                    if option.kind == 1 || option.kind == 4: Text {
+                        x: option.kind == 1 ? Tokens.space-2 + 22px : Tokens.space-2;
+                        height: parent.height;
+                        width: parent.width - self.x - Tokens.space-2;
+                        text: option.label;
+                        color: Tokens.text;
+                        font-weight: option.checked ? Tokens.weight-strong : Tokens.weight-normal;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    if option.kind == 1 || option.kind == 4: Rectangle {
+                        accessible-role: AccessibleRole.button;
+                        accessible-label: option.label;
+                        accessible-checkable: option.kind == 1;
+                        accessible-checked: option.checked;
+                        accessible-action-default => { root.pick(index); }
+                        TouchArea {
+                            changed has-hover => { if (self.has-hover) { root.at = index; } }
+                            clicked => { root.pick(index); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

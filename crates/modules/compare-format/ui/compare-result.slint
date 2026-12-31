@@ -1,0 +1,109 @@
+// The result of a comparison: the two names with Swap sides between them, a note, the rows and
+// the change map.
+import { Tokens, Tool, Icons, IconButton } from "@tt-ui/widgets.slint";
+import { TextViewer } from "@tt-ui/viewer.slint";
+import { ChangeMap } from "change-map.slint";
+import { CompareData } from "compare-data.slint";
+
+component Name inherits Text {
+    color: Tokens.text;
+    font-size: Tokens.font-small;
+    font-weight: Tokens.weight-strong;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component NameRow inherits Rectangle {
+    // side by side: each name over its column
+    property <bool> beside: CompareData.view == 0;
+    // where the gutter between the columns is: the viewer's arithmetic
+    property <length> half: floor((self.width - 12px - 48px) / 2px) * 1px;
+    height: Tokens.control-height;
+
+    if root.beside: Name {
+        x: Tokens.space-4;
+        width: root.half - Tokens.space-4 - Tokens.space-2;
+        height: parent.height;
+        text: CompareData.left.title;
+    }
+    if root.beside: Name {
+        x: root.half + 48px + Tokens.space-4;
+        width: root.width - self.x - Tokens.space-4;
+        height: parent.height;
+        text: CompareData.right.title;
+    }
+    if !root.beside: Name {
+        x: Tokens.space-4;
+        width: root.width - 3 * Tokens.space-4 - Tokens.control-height;
+        height: parent.height;
+        text: CompareData.left.title + " → " + CompareData.right.title;
+    }
+    IconButton {
+        x: root.beside ? root.half + 24px - self.width / 2 : root.width - self.width - Tokens.space-3;
+        y: 0;
+        icon: Icons.arrow-swap;
+        label: "Swap sides";
+        tool: Tool.compare;
+        enabled: CompareData.swap-enabled;
+        accessible-id: "cf-swap";
+        clicked => { CompareData.swap(); }
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: Tokens.hairline;
+        background: Tokens.line;
+    }
+}
+
+export component CompareResult inherits VerticalLayout {
+    NameRow { }
+    if CompareData.note != "": Rectangle {
+        height: note.preferred-height + 2 * Tokens.space-1;
+        accessible-role: AccessibleRole.text;
+        accessible-label: note.text;
+        accessible-live-region: polite;
+        note := Text {
+            x: Tokens.space-4;
+            width: parent.width - 2 * Tokens.space-4;
+            height: parent.height;
+            vertical-alignment: center;
+            text: CompareData.note;
+            color: Tokens.text2;
+            font-size: Tokens.font-small;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+        Rectangle {
+            y: parent.height - self.height;
+            height: Tokens.hairline;
+            background: Tokens.line;
+        }
+    }
+    HorizontalLayout {
+        vertical-stretch: 1;
+        viewer := TextViewer {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            // the probe for the cell width is wider than any window
+            min-width: 0px;
+            view: CompareData.diff-view;
+            id: "cf-diff";
+            event(e) => { CompareData.diff-event(e) }
+            property <int> serial: CompareData.diff-focus-serial;
+            function follow() {
+                if (CompareData.diff-focus-serial != CompareData.diff-focus-done) {
+                    CompareData.diff-focus-done = CompareData.diff-focus-serial;
+                    self.take-focus();
+                }
+            }
+            init => { self.follow(); }
+            changed serial => { self.follow(); }
+        }
+        ChangeMap {
+            marks: CompareData.diff-view.marks;
+            top: viewer.map-top;
+            share: viewer.map-share;
+            clicked(at) => { CompareData.map-clicked(at); }
+        }
+    }
+}

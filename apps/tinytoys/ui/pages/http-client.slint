@@ -1,0 +1,311 @@
+import { Tokens, Tool, Icons, Button, Switch, Tabs, TextField, NumberField, SettingGroup, RowList, SettingRow, InlineMessage, Severity, Dialog } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { ToolPage } from "../components/tool-page.slint";
+import { ShortcutLine } from "../components/shortcut-line.slint";
+
+// Rust owns every value; the UI only displays it and sends intent.
+export global HttpClientState {
+    // the chosen folder, or the default
+    in property <string> collections-folder;
+    in property <int> timeout;
+    in property <bool> follow-redirects;
+    // 0 the Windows proxy, 1 none, 2 the address below
+    in property <int> proxy;
+    in property <string> proxy-address;
+    // why the typed address was not saved, or empty; typing clears it
+    in-out property <string> proxy-error;
+    in property <bool> history;
+    in property <int> history-entries;
+    in property <bool> history-bodies;
+
+    callback open();
+    callback choose-folder();
+    callback folder-chosen(string);
+    callback set-timeout(int);
+    callback set-follow-redirects(bool);
+    callback choose-proxy(int);
+    callback set-proxy-address(string);
+    callback set-history(bool);
+    callback set-history-entries(int);
+    callback set-history-bodies(bool);
+    // each after its question was confirmed
+    callback forget-secrets();
+    callback forget-allowed();
+    callback forget-certificates();
+}
+
+// A wrapper, so that the dialog is a sibling of the scrolling page and not part of it.
+export component HttpClientPage inherits Rectangle {
+    in property <bool> narrow;
+    // 0 none, 1 secrets, 2 allowed hosts and files, 3 certificate exceptions
+    property <int> asking;
+
+    function ask(what: int) {
+        AppState.cancel-recording();
+        root.asking = what;
+    }
+    // the keyboard goes back to the button that asked
+    function answered() {
+        if (root.asking == 1) {
+            secrets.focus();
+        } else if (root.asking == 2) {
+            allowed.focus();
+        } else {
+            certificates.focus();
+        }
+        root.asking = 0;
+    }
+
+    page := ToolPage {
+        narrow: root.narrow;
+        index: 9;
+        description: "Send requests and keep them as files you own.";
+        own-shortcuts: true;
+        open-label: "Open HTTP Client";
+        open-id: "open-http-client";
+        open-art: true;
+        open => { HttpClientState.open(); }
+        property <bool> on: AppState.tools[9].on;
+
+        SettingGroup {
+            title: "Window";
+            enabled: page.on;
+            RowList {
+                for row in AppState.tools[9].rows: SettingRow {
+                    title: "Shortcut";
+                    description: "Opens the window from anywhere.";
+                    enabled: page.on;
+                    ShortcutLine { data: row; tool: Tool.http; enabled: page.on; }
+                }
+                SettingRow {
+                    title: "New collections folder";
+                    description: HttpClientState.collections-folder + ". A synced folder also uploads your files.";
+                    enabled: page.on;
+                    VerticalLayout {
+                        alignment: center;
+                        Button {
+                            text: "Change";
+                            label: "Change new collections folder";
+                            icon: Icons.folder-open;
+                            tool: Tool.http;
+                            enabled: page.on;
+                            accessible-id: "set-http-collections-folder";
+                            clicked => { HttpClientState.choose-folder(); }
+                        }
+                    }
+                }
+            }
+        }
+        SettingGroup {
+            title: "New requests";
+            enabled: page.on;
+            RowList {
+                SettingRow {
+                    title: "Timeout";
+                    description: "Each request can set its own.";
+                    enabled: page.on;
+                    NumberField {
+                        label: "Timeout in seconds";
+                        tool: Tool.http;
+                        enabled: page.on;
+                        value: HttpClientState.timeout;
+                        minimum: 1;
+                        maximum: 3600;
+                        unit: "seconds";
+                        accessible-id: "set-http-timeout";
+                        value-requested(value) => { HttpClientState.set-timeout(value); }
+                    }
+                }
+                SettingRow {
+                    title: "Follow redirects";
+                    description: "Secrets are dropped when the host changes.";
+                    enabled: page.on;
+                    Switch {
+                        label: "Follow redirects";
+                        tool: Tool.http;
+                        enabled: page.on;
+                        checked: HttpClientState.follow-redirects;
+                        accessible-id: "set-http-follow-redirects";
+                        toggled(value) => { HttpClientState.set-follow-redirects(value); }
+                    }
+                }
+                SettingRow {
+                    title: "Proxy";
+                    description: "Used unless a request says otherwise.";
+                    enabled: page.on;
+                    line: HttpClientState.proxy != 2;
+                    VerticalLayout {
+                        alignment: center;
+                        Tabs {
+                            label: "Proxy";
+                            tool: Tool.http;
+                            enabled: page.on;
+                            items: [
+                                { text: "System", id: "set-http-proxy-system" },
+                                { text: "None", id: "set-http-proxy-none" },
+                                { text: "Manual", id: "set-http-proxy-manual" },
+                            ];
+                            current: HttpClientState.proxy;
+                            accessible-id: "set-http-proxy";
+                            selection-requested(choice) => { HttpClientState.choose-proxy(choice); }
+                        }
+                    }
+                }
+                if HttpClientState.proxy == 2: SettingRow {
+                    title: "Proxy address";
+                    enabled: page.on;
+                    line: HttpClientState.proxy-error == "";
+                    VerticalLayout {
+                        alignment: center;
+                        TextField {
+                            label: "Proxy address";
+                            placeholder: "host:port";
+                            tool: Tool.http;
+                            enabled: page.on;
+                            // ends up in settings.toml
+                            stored: true;
+                            text: HttpClientState.proxy-address;
+                            accessible-id: "set-http-proxy-address";
+                            // half an address is not judged: on Enter or when the field is left
+                            edited => { HttpClientState.proxy-error = ""; }
+                            accepted(text) => { HttpClientState.set-proxy-address(text); }
+                            changed has-focus => {
+                                if (!self.has-focus && self.text != HttpClientState.proxy-address) {
+                                    HttpClientState.set-proxy-address(self.text);
+                                }
+                            }
+                        }
+                    }
+                }
+                if HttpClientState.proxy == 2 && HttpClientState.proxy-error != "": InlineMessage {
+                    text: HttpClientState.proxy-error;
+                    severity: Severity.error;
+                }
+            }
+        }
+        SettingGroup {
+            title: "History";
+            enabled: page.on;
+            RowList {
+                SettingRow {
+                    title: "Keep history";
+                    enabled: page.on;
+                    Switch {
+                        label: "Keep history";
+                        tool: Tool.http;
+                        enabled: page.on;
+                        checked: HttpClientState.history;
+                        accessible-id: "set-http-history";
+                        toggled(value) => { HttpClientState.set-history(value); }
+                    }
+                }
+                SettingRow {
+                    title: "Entries to keep";
+                    enabled: page.on;
+                    NumberField {
+                        label: "History entries to keep";
+                        tool: Tool.http;
+                        enabled: page.on;
+                        value: HttpClientState.history-entries;
+                        minimum: 50;
+                        maximum: 5000;
+                        step: 50;
+                        accessible-id: "set-http-history-entries";
+                        value-requested(value) => { HttpClientState.set-history-entries(value); }
+                    }
+                }
+                SettingRow {
+                    title: "Keep response bodies";
+                    enabled: page.on;
+                    Switch {
+                        label: "Keep response bodies";
+                        tool: Tool.http;
+                        enabled: page.on;
+                        checked: HttpClientState.history-bodies;
+                        accessible-id: "set-http-history-bodies";
+                        toggled(value) => { HttpClientState.set-history-bodies(value); }
+                    }
+                }
+            }
+        }
+
+        SettingGroup {
+            title: "Privacy and trust";
+            enabled: page.on;
+            RowList {
+                SettingRow {
+                    title: "Secrets";
+                    description: "Passwords and tokens stored on this PC.";
+                    enabled: page.on;
+                    VerticalLayout {
+                        alignment: center;
+                        secrets := Button {
+                            text: "Forget saved secrets…";
+                            tool: Tool.http;
+                            enabled: page.on;
+                            accessible-id: "set-http-forget-secrets";
+                            clicked => { root.ask(1); }
+                        }
+                    }
+                }
+                SettingRow {
+                    title: "Allowed hosts and files";
+                    description: "Where you let secrets and files go.";
+                    enabled: page.on;
+                    VerticalLayout {
+                        alignment: center;
+                        allowed := Button {
+                            text: "Forget allowed hosts and files…";
+                            tool: Tool.http;
+                            enabled: page.on;
+                            accessible-id: "set-http-forget-allowed";
+                            clicked => { root.ask(2); }
+                        }
+                    }
+                }
+                SettingRow {
+                    title: "Certificate exceptions";
+                    description: "Requests sent without a certificate check.";
+                    enabled: page.on;
+                    VerticalLayout {
+                        alignment: center;
+                        certificates := Button {
+                            text: "Forget certificate exceptions…";
+                            tool: Tool.http;
+                            enabled: page.on;
+                            accessible-id: "set-http-forget-certificates";
+                            clicked => { root.ask(3); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // over the whole window, the sidebar too
+    if root.asking != 0: Dialog {
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: root.width + root.absolute-position.x;
+        height: root.height + root.absolute-position.y;
+        tool: Tool.http;
+        title: root.asking == 1 ? "Forget saved secrets?"
+            : root.asking == 2 ? "Forget allowed hosts and files?" : "Forget certificate exceptions?";
+        body: root.asking == 1
+            ? "Stored passwords and tokens are deleted from this PC. Plain global variables stay. This can't be undone."
+            : root.asking == 2
+            ? "The next request that sends a secret to a host, or reads a file outside its collection, asks again."
+            : "Every request checks the server's certificate again.";
+        confirm-text: "Forget";
+        confirmed => {
+            if (root.asking == 1) {
+                HttpClientState.forget-secrets();
+            } else if (root.asking == 2) {
+                HttpClientState.forget-allowed();
+            } else {
+                HttpClientState.forget-certificates();
+            }
+            root.answered();
+        }
+        cancelled => { root.answered(); }
+    }
+}

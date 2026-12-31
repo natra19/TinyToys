@@ -1,0 +1,199 @@
+// The Time tab: four sub-modes. One tinted block holds the inputs and the answer; the results
+// are on the page below it.
+import { Tokens, Tool, Block, Button, Tabs, TextField } from "@tt-ui/widgets.slint";
+import { Dim, ClockBanner, FocusRequest } from "parts.slint";
+import { TimeData } from "time-data.slint";
+import { TimeRows } from "time-rows.slint";
+import { TimeAnswer } from "time-answer.slint";
+
+export { TimeData }
+
+component Caption inherits Text {
+    color: Tokens.text2;
+    font-size: Tokens.font-small;
+    vertical-alignment: center;
+    width: Dim.field-caption;
+    accessible-role: none;
+}
+
+component Input inherits TextField {
+    monospace: true;
+    tool: Tool.converter;
+}
+
+export component TimePanel inherits VerticalLayout {
+    in property <bool> narrow;
+    // the inputs of a sub-mode exist only while it is chosen, so each focuses itself
+    property <int> requested: FocusRequest.serial;
+    property <int> requested-results: FocusRequest.results;
+    changed requested-results => { results.focus(); }
+
+    spacing: Tokens.space-2;
+
+    HorizontalLayout {
+        alignment: start;
+        modes := Tabs {
+            label: "Time mode";
+            tool: Tool.converter;
+            items: [
+                { text: "Timestamp and date", id: "time-mode-instant" },
+                { text: "Duration", id: "time-mode-duration" },
+                { text: "Difference", id: "time-mode-difference" },
+                { text: "Add or subtract", id: "time-mode-add" },
+            ];
+            current: TimeData.mode;
+            selection-requested(index) => { TimeData.mode-requested(index, modes.has-focus); }
+        }
+    }
+    Block {
+        tool: Tool.converter;
+        vertical-stretch: 0;
+        VerticalLayout {
+            padding: Tokens.space-3;
+            padding-left: Tokens.space-4;
+            padding-right: Tokens.space-4;
+            spacing: Tokens.space-2;
+            if TimeData.mode == 0: HorizontalLayout {
+                spacing: Tokens.space-2;
+                instant := Input {
+                    horizontal-stretch: 1;
+                    label: "Time or date";
+                    placeholder: "1798761600 or 2027-01-01 09:30";
+                    text <=> TimeData.instant;
+                    accessible-id: "time-input";
+                    edited => { TimeData.edited(); }
+                    property <int> requested: root.requested;
+                    changed requested => { self.focus(); }
+                    init => { if (FocusRequest.follow) { self.focus(); } }
+                }
+                Button {
+                    text: "Now";
+                    tool: Tool.converter;
+                    on-block: true;
+                    accessible-id: "time-now";
+                    clicked => { TimeData.set-now(); }
+                }
+                if TimeData.show-units: Tabs {
+                    label: "Unit of the number";
+                    tool: Tool.converter;
+                    items: [
+                        { text: "Auto", id: "time-unit-auto" },
+                        { text: "s", id: "time-unit-s" },
+                        { text: "ms", id: "time-unit-ms" },
+                        { text: "µs", id: "time-unit-us" },
+                        { text: "ns", id: "time-unit-ns" },
+                    ];
+                    current: TimeData.number-unit;
+                    selection-requested(index) => { TimeData.unit-requested(index); }
+                }
+            }
+            if TimeData.mode == 1: VerticalLayout {
+                duration := Input {
+                    label: "Duration";
+                    placeholder: "90m, 1h30m or PT1H30M";
+                    text <=> TimeData.duration;
+                    accessible-id: "duration-input";
+                    edited => { TimeData.edited(); }
+                    property <int> requested: root.requested;
+                    changed requested => { self.focus(); }
+                    init => { if (FocusRequest.follow) { self.focus(); } }
+                }
+            }
+            if TimeData.mode == 2: VerticalLayout {
+                FocusScope {
+                    focus-on-click: false;
+                    focus-on-tab-navigation: false;
+                    VerticalLayout {
+                        spacing: Tokens.space-2;
+                        HorizontalLayout {
+                            spacing: Tokens.space-2;
+                            Caption { text: "From"; }
+                            Input {
+                                horizontal-stretch: 1;
+                                label: "From date";
+                                placeholder: "2027-01-31";
+                                text <=> TimeData.diff-from;
+                                accessible-id: "diff-from";
+                                edited => { TimeData.edited(); }
+                                property <int> requested: root.requested;
+                                changed requested => { self.focus(); }
+                                init => { if (FocusRequest.follow) { self.focus(); } }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Tokens.space-2;
+                            Caption { text: "To"; }
+                            Input {
+                                horizontal-stretch: 1;
+                                label: "To date";
+                                placeholder: "2027-03-01";
+                                text <=> TimeData.diff-to;
+                                accessible-id: "diff-to";
+                                edited => { TimeData.edited(); }
+                            }
+                        }
+                    }
+                }
+            }
+            if TimeData.mode == 3: VerticalLayout {
+                FocusScope {
+                    focus-on-click: false;
+                    focus-on-tab-navigation: false;
+                    VerticalLayout {
+                        spacing: Tokens.space-2;
+                        HorizontalLayout {
+                            spacing: Tokens.space-2;
+                            Caption { text: "Start"; }
+                            Input {
+                                horizontal-stretch: 1;
+                                label: "Start date";
+                                placeholder: "2027-01-31 12:00";
+                                text <=> TimeData.add-start;
+                                accessible-id: "add-start";
+                                edited => { TimeData.edited(); }
+                                property <int> requested: root.requested;
+                                changed requested => { self.focus(); }
+                                init => { if (FocusRequest.follow) { self.focus(); } }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Tokens.space-2;
+                            Tabs {
+                                label: "Add or subtract";
+                                tool: Tool.converter;
+                                items: [{ text: "Add" }, { text: "Subtract" }];
+                                current: TimeData.sign;
+                                accessible-id: "add-sign";
+                                selection-requested(index) => { TimeData.sign-requested(index); }
+                            }
+                            Input {
+                                horizontal-stretch: 1;
+                                label: "Amount";
+                                placeholder: "1y 2mo 3d or 4h 30m";
+                                text <=> TimeData.add-amount;
+                                accessible-id: "add-amount";
+                                edited => { TimeData.edited(); }
+                            }
+                        }
+                    }
+                }
+            }
+            if TimeData.question != "": ClockBanner {
+                text: TimeData.question;
+                options: TimeData.answers;
+                chosen(index) => { TimeData.answer(index); }
+            }
+            TimeAnswer { }
+        }
+    }
+    results := TimeRows {
+        vertical-stretch: 1;
+        min-height: Dim.out-row;
+        label: "Results";
+        rows: TimeData.rows;
+        split: TimeData.split;
+        stacked: root.narrow;
+        current <=> TimeData.current;
+        copy(index) => { TimeData.copy(index); }
+    }
+}

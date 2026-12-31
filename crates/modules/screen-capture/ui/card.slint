@@ -1,0 +1,248 @@
+// The thumbnail card after a capture. Rust owns every text and the hide timer.
+import { Tokens, Tool, Icons, Icon, Button, ButtonKind, IconButton, InlineMessage, Severity, FocusTipLayer, Focusable, FocusRing } from "@tt-ui/widgets.slint";
+
+export component CardWindow inherits Window {
+    in property <image> thumbnail;
+    /// "Copied", "Saved" or "Not copied".
+    in property <string> headline;
+    in property <bool> ok: true;
+    in property <string> size-text;
+    in property <[string]> warnings;
+    /// "Check N places", or empty.
+    in property <string> check-text;
+    /// A failure, or empty.
+    in property <string> error;
+    /// A note that is not a failure.
+    in property <string> note;
+    in property <bool> show-copy;
+    /// The save failed: offer "Choose folder" instead of "Save".
+    in property <bool> save-failed;
+    /// A long picture.
+    in property <bool> long;
+    /// Shrinks on short work areas so the buttons stay whole.
+    in property <length> picture-height: 144px;
+    out property <bool> hovered: area.has-hover;
+    out property <length> wanted-height: layout.preferred-height;
+
+    callback copy();
+    callback save();
+    callback choose-folder();
+    callback preview();
+    callback pin();
+    callback dismiss();
+    callback hover-changed();
+    callback pressed-card();
+    public function grab-focus() { open.focus(); }
+
+    title: "Last capture";
+    no-frame: true;
+    always-on-top: true;
+    width: 272px;
+    preferred-height: layout.preferred-height;
+    background: Tokens.raised;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    changed hovered => { root.hover-changed(); }
+
+    FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.dismiss(); return accept; }
+            if (event.modifiers.control && (event.text == "s" || event.text == "S")) {
+                if (root.save-failed) { root.choose-folder(); } else { root.save(); }
+                return accept;
+            }
+            if (root.show-copy && event.modifiers.control && (event.text == "c" || event.text == "C")) {
+                root.copy();
+                return accept;
+            }
+            if (event.text == "p" || event.text == "P") {
+                root.pin();
+                return accept;
+            }
+            if (event.text == "e" || event.text == "E" || event.text == Key.Return) {
+                root.preview();
+                return accept;
+            }
+            reject
+        }
+        Rectangle {
+            border-width: Tokens.hairline;
+            border-color: Tokens.control-border;
+            accessible-role: groupbox;
+            accessible-label: "Last capture";
+            accessible-id: "cap-card";
+        }
+        area := TouchArea {
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) { root.pressed-card(); }
+            }
+            layout := VerticalLayout {
+                padding: Tokens.space-2;
+                spacing: Tokens.space-2;
+                thumb := Focusable {
+                    visible: root.picture-height > 0px;
+                    height: root.picture-height;
+                    focus-tip: root.long ? "Preview" : "Edit";
+                    accessible-role: button;
+                    accessible-label: (root.long ? "Preview" : "Edit") + ", " + root.size-text;
+                    accessible-description: root.long ? "Preview" : "Edit";
+                    accessible-id: "cap-card-picture";
+                    accessible-action-default => { root.preview(); }
+                    key-pressed(event) => {
+                        if (event.text == Key.Return || event.text == " ") {
+                            if (!event.repeat) { root.preview(); }
+                            return accept;
+                        }
+                        reject
+                    }
+                    Rectangle {
+                        border-radius: Tokens.radius-control;
+                        border-width: thumb-area.has-hover ? Tokens.stroke : Tokens.hairline;
+                        border-color: thumb-area.has-hover ? Tokens.tool(Tool.capture).mid : Tokens.line;
+                        background: Tokens.bg;
+                        clip: true;
+                        Image {
+                            width: 100%;
+                            height: 100%;
+                            source: root.thumbnail;
+                            image-fit: preserve;
+                        }
+                    }
+                    thumb-area := TouchArea {
+                        mouse-cursor: pointer;
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.down) { root.pressed-card(); }
+                        }
+                        clicked => { root.preview(); }
+                    }
+                    if self.ring: FocusRing { tool: Tool.capture; inset: true; }
+                    Tooltip {
+                        Rectangle {
+                            background: Tokens.text;
+                            border-radius: Tokens.radius-small;
+                            width: edit-tip.preferred-width + 2 * Tokens.space-2;
+                            height: edit-tip.preferred-height + 2 * Tokens.space-1;
+                            edit-tip := Text {
+                                text: root.long ? "Preview" : "Edit";
+                                color: Tokens.surface;
+                                font-size: Tokens.font-small;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    padding-left: Tokens.space-1;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon {
+                            source: root.ok ? Icons.checkmark : Icons.error-circle;
+                            tint: root.ok ? Tokens.text : Tokens.danger;
+                            size: Tokens.icon-small;
+                        }
+                    }
+                    Text {
+                        text: root.headline;
+                        color: Tokens.text;
+                        font-weight: Tokens.weight-strong;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        accessible-id: "cap-message";
+                    }
+                    Text {
+                        text: root.size-text;
+                        color: Tokens.text2;
+                        font-size: Tokens.font-small;
+                        vertical-alignment: center;
+                    }
+                    // here, as the row below has no room for it when a save failed
+                    IconButton {
+                        icon: Icons.pin;
+                        label: "Pin to screen";
+                        hint: "Pin to screen  P";
+                        tool: Tool.capture;
+                        accessible-id: "cap-pin";
+                        clicked => { root.pin(); }
+                    }
+                    IconButton {
+                        icon: Icons.dismiss;
+                        label: "Dismiss";
+                        hint: "Dismiss  Esc";
+                        tool: Tool.capture;
+                        accessible-id: "cap-dismiss";
+                        clicked => { root.dismiss(); }
+                    }
+                }
+                if root.error != "": InlineMessage {
+                    text: root.error;
+                    severity: Severity.error;
+                    tool: Tool.capture;
+                    accessible-id: "cap-error";
+                }
+                if root.note != "": InlineMessage {
+                    text: root.note;
+                    tool: Tool.capture;
+                    accessible-id: "cap-note";
+                }
+                for warning in root.warnings: InlineMessage {
+                    text: warning;
+                    severity: Severity.warning;
+                    tool: Tool.capture;
+                }
+                if root.check-text != "": Text {
+                    text: root.check-text;
+                    color: Tokens.warning;
+                    font-size: Tokens.font-small;
+                    horizontal-alignment: center;
+                }
+                HorizontalLayout {
+                    spacing: Tokens.space-1;
+                    // Three text buttons do not fit: with Copy, it and Save are icons.
+                    if root.show-copy: IconButton {
+                        icon: Icons.copy;
+                        label: "Copy";
+                        hint: "Copy  Ctrl+C";
+                        tool: Tool.capture;
+                        accessible-id: "cap-copy";
+                        clicked => { root.copy(); }
+                    }
+                    if root.show-copy && !root.save-failed: IconButton {
+                        icon: Icons.save;
+                        label: "Save";
+                        hint: "Save  Ctrl+S";
+                        tool: Tool.capture;
+                        accessible-id: "cap-save";
+                        clicked => { root.save(); }
+                    }
+                    if !root.show-copy || root.save-failed: Button {
+                        text: root.save-failed ? "Choose folder" : "Save";
+                        icon: root.save-failed ? Icons.folder-open : Icons.save;
+                        kind: root.save-failed ? ButtonKind.primary : ButtonKind.secondary;
+                        tool: Tool.capture;
+                        on-raised: true;
+                        horizontal-stretch: 1;
+                        hint: (root.save-failed ? "Choose folder" : "Save") + "  Ctrl+S";
+                        accessible-id: "cap-save";
+                        clicked => {
+                            if (root.save-failed) { root.choose-folder(); } else { root.save(); }
+                        }
+                    }
+                    open := Button {
+                        text: root.long ? "Preview" : "Edit";
+                        icon: @image-url("annotate-icons/edit.svg");
+                        tool: Tool.capture;
+                        on-raised: true;
+                        horizontal-stretch: 1;
+                        hint: (root.long ? "Preview" : "Edit") + "  E";
+                        accessible-id: "cap-preview-open";
+                        clicked => { root.preview(); }
+                    }
+                }
+            }
+        }
+    }
+    FocusTipLayer { }
+}

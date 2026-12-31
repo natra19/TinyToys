@@ -1,0 +1,134 @@
+[package]
+name = "tt-win"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+undocumented_unsafe_blocks = "deny"
+
+[features]
+# Helpers for tests that drive the real desktop. Never enabled in the app.
+test-support = [
+    "windows/Win32_System_Console",
+    "windows/Win32_System_JobObjects",
+    "windows/Win32_System_ProcessStatus",
+    "windows/Win32_System_StationsAndDesktops",
+    "windows/Win32_System_SystemInformation",
+    "windows/Win32_Storage_Xps",
+    "windows/Win32_UI_Controls_RichEdit",
+    "windows/Win32_System_Diagnostics_ToolHelp",
+]
+
+# A process for tests to end and change; see `src/bin/tt_fake_process.rs`.
+[[bin]]
+name = "tt-fake-process"
+path = "src/bin/tt_fake_process.rs"
+required-features = ["test-support"]
+
+[dependencies]
+tt-core.workspace = true
+thiserror.workspace = true
+tempfile.workspace = true
+tracing.workspace = true
+# `#[implement]` expands to paths in this crate.
+windows-core.workspace = true
+png.workspace = true
+flate2.workspace = true
+gif.workspace = true
+sha2.workspace = true
+
+# A local TLS server for the tests of `http`.
+[dev-dependencies]
+rcgen.workspace = true
+rustls.workspace = true
+
+[dependencies.windows]
+workspace = true
+features = [
+    "ApplicationModel",
+    "ApplicationModel_Activation",
+    "ApplicationModel_DataTransfer",
+    "Globalization",
+    "Graphics_Capture",
+    "Graphics_DirectX",
+    "Graphics_DirectX_Direct3D11",
+    "Graphics_Imaging",
+    "Media_Ocr",
+    "Storage",
+    "Storage_Search",
+    "Storage_Streams",
+    "System_UserProfile",
+    "UI_ViewManagement",
+    "Wdk_System_SystemInformation",
+    "Wdk_System_Threading",
+    "Wdk_Graphics_Direct3D",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Display",
+    "Win32_Devices_Properties",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Direct3D_Fxc",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_Media_Audio",
+    "Win32_Media_MediaFoundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_NetworkManagement_NetManagement",
+    "Win32_Networking_WinSock",
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_Security_Authentication_Identity",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_EnhancedStorage",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_Packaging_Appx",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_Etw",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Performance",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_RestartManager",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_SystemInformation",
+    "Win32_System_Ole",
+    "Win32_System_Power",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_System_TpmBaseServices",
+    "Win32_System_Variant",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Direct3D11",
+    "Win32_System_WinRT_Graphics_Capture",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input",
+    "Win32_UI_Input_Ime",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+]

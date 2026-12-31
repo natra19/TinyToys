@@ -1,0 +1,327 @@
+// The HTTP Client window: its parts, its keys, and the splitter.
+import { Tokens, Tool, Toast, FocusTipLayer, Tabs, FocusRing, Button, ContextMenu } from "@tt-ui/widgets.slint";
+import { HttpData } from "data.slint";
+import { TabBar, UrlRow } from "chrome.slint";
+import { Sidebar } from "collections.slint";
+import { EnvironmentsView, VariableCard } from "environments.slint";
+import { EnvMenu } from "env_picker.slint";
+import { CompletionList } from "completion.slint";
+import { RequestPane } from "request.slint";
+import { ResponsePane } from "response.slint";
+import { HistoryView } from "history.slint";
+import { SettingsView } from "settings.slint";
+import { Overlays } from "dialogs.slint";
+import { CookieData, CookiePasteSheet } from "cookies.slint";
+import { ViewerHue } from "@tt-ui/viewer/hue.slint";
+
+export component HttpWindow inherits Window {
+    in property <string> toast;
+    in property <int> toast-serial;
+    callback toast-expired();
+    in-out property <bool> method-open;
+    out property <bool> narrow: root.width < 960px || root.height < 600px;
+    // logical size of the narrow test, told to Rust, which owns `drawer`
+    changed narrow => { HttpData.act("narrow", self.narrow ? 1 : 0); }
+
+    public function hold-keyboard() { keys.focus(); }
+    public function focus-url() { url-row.focus-url(); }
+    public function focus-history() { if (history-view.visible) { history-view.focus-list(); } }
+    public function focus-response() { response.focus-viewer(); }
+    out property <bool> url-focused: url-row.url-focused;
+
+    function ask(name: string, index: int) -> EventResult {
+        return HttpData.act(name, index) ? EventResult.accept : EventResult.reject;
+    }
+
+    title: "HTTP Client";
+    min-width: 800px;
+    min-height: 520px;
+    preferred-width: 1100px;
+    preferred-height: 720px;
+    background: Tokens.surface;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    property <bool> narrow-drawer: HttpData.drawer;
+    init => { ViewerHue.tool = Tool.http; }
+
+    keys := FocusScope {
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "HTTP Client";
+        accessible-id: "http-window";
+        focus-on-tab-navigation: false;
+
+        capture-key-pressed(e) => {
+            if (e.text == Key.Escape && !HttpData.env-actions-open) { return root.ask("escape", 0); }
+            if (HttpData.dialog != 0 || HttpData.card-title != "" || root.method-open || HttpData.menu-open || HttpData.env-menu-open) { return reject; }
+            if (e.text == Key.F6) { return root.ask("next-area", 0); }
+            if (e.modifiers.alt && !e.modifiers.control) {
+                if (e.modifiers.shift && (e.text == "f" || e.text == "F")) { return root.ask("beautify", 0); }
+                // the tabs as they stand: Cookies is number 6, shown third
+                if (e.text == "1") { return root.ask("section", 0); }
+                if (e.text == "2") { return root.ask("section", 1); }
+                if (e.text == "3") { return root.ask("section", 6); }
+                if (e.text == "4") { return root.ask("section", 2); }
+                if (e.text == "5") { return root.ask("section", 3); }
+                if (e.text == "6") { return root.ask("section", 4); }
+                if (e.text == "7") { return root.ask("section", 5); }
+                return reject;
+            }
+            if (!e.modifiers.control || e.modifiers.alt) { return reject; }
+            if (e.text == Key.Return) { return root.ask("ctrl-enter", 0); }
+            if (e.text == Key.Tab || e.text == Key.Backtab) {
+                return root.ask("cycle-tab", e.modifiers.shift ? -1 : 1);
+            }
+            if (e.modifiers.shift) {
+                if (e.text == "c" || e.text == "C") { return root.ask("copy-curl", 0); }
+                if (e.text == "g" || e.text == "G") { return root.ask("environments", 0); }
+                if (e.text == "n" || e.text == "N") { return root.ask("new-collection", 0); }
+                return reject;
+            }
+            if (e.text == "l" || e.text == "L") { return root.ask("focus-url", 0); }
+            if (e.text == "m" || e.text == "M") { return root.ask("method-menu", 1); }
+            if (e.text == "t" || e.text == "T" || e.text == "n" || e.text == "N") { return root.ask("new-tab", 0); }
+            if (e.text == "w" || e.text == "W") { return root.ask("close-tab", -1); }
+            if (e.text == "b" || e.text == "B") { return root.ask("sidebar", 0); }
+            if (e.text == "h" || e.text == "H") { return root.ask("history", 0); }
+            if (e.text == "f" || e.text == "F") { return root.ask("find", 0); }
+            if (e.text == "u" || e.text == "U") { return root.ask("use-value", 0); }
+            if (e.text == "s" || e.text == "S") { return root.ask("save", 0); }
+            if (e.text == "o" || e.text == "O") { return root.ask("open-collection", 0); }
+            if (e.text == "i" || e.text == "I") { return root.ask("ctrl-i", 0); }
+            if (e.text == "e" || e.text == "E") {
+                HttpData.env-menu-open = true;
+                return EventResult.accept;
+            }
+            if (e.text == "k" || e.text == "K") {
+                if (!HttpData.sidebar) { HttpData.act("sidebar", 0); }
+                HttpData.search-wanted = true;
+                return EventResult.accept;
+            }
+            reject
+        }
+        // what the focused element did not use
+        key-pressed(e) => {
+            if (e.modifiers.control && !e.modifiers.alt && (e.text == "v" || e.text == "V")) {
+                return root.ask("paste-curl", 0);
+            }
+            reject
+        }
+
+        HorizontalLayout {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            if HttpData.sidebar && !HttpData.drawer: Sidebar { }
+            column := Rectangle {
+                horizontal-stretch: 1;
+                tabs := TabBar {
+                    y: 0;
+                    width: parent.width;
+                }
+                url-row := UrlRow {
+                    y: tabs.height;
+                    width: parent.width;
+                    visible: !HttpData.history-open && !HttpData.env-view && !HttpData.set-open;
+                }
+                message := Rectangle {
+                    y: url-row.y + url-row.height;
+                    width: parent.width;
+                    height: HttpData.message == "" || HttpData.history-open || HttpData.env-view || HttpData.set-open ? 0px : max(36px, message-text.preferred-height + 2 * Tokens.space-2);
+                    clip: true;
+                    background: HttpData.message-warning ? Tokens.warning-fill : Tokens.quiet;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: HttpData.message;
+                    accessible-id: "http-message";
+                    accessible-live-region: polite;
+                    message-text := Text {
+                        x: Tokens.space-3;
+                        width: parent.width - 2 * self.x - (HttpData.message-action == "" ? 0px : 96px);
+                        height: parent.height;
+                        text: HttpData.message;
+                        color: Tokens.text;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    if HttpData.message-action != "": Button {
+                        width: self.preferred-width;
+                        x: parent.width - self.width - Tokens.space-2;
+                        y: (parent.height - self.height) / 2;
+                        text: HttpData.message-action;
+                        tool: Tool.http;
+                        accessible-id: "http-define";
+                        clicked => { HttpData.act("define", 0); }
+                    }
+                }
+                body := Rectangle {
+                    y: message.y + message.height;
+                    width: parent.width;
+                    height: max(0px, parent.height - self.y);
+                    visible: !HttpData.history-open && !HttpData.env-view && !HttpData.set-open;
+                    property <length> switcher: HttpData.drawer ? 44px : 0px;
+                    property <length> usable: max(0px, self.height - 16px);
+                    // a draft with nothing to show yet leaves the request the room
+                    property <bool> idle: !HttpData.drawer && HttpData.res-state == 0 && !HttpData.pristine;
+                    property <length> request-height: HttpData.drawer
+                        ? self.height - self.switcher
+                        : self.idle ? max(0px, self.usable - 52px)
+                        : clamp(self.usable * HttpData.split / 100, min(150px, self.usable / 2), max(150px, self.usable - 180px));
+                    if HttpData.drawer: HorizontalLayout {
+                        y: 0;
+                        height: body.switcher;
+                        width: parent.width;
+                        alignment: center;
+                        VerticalLayout {
+                            alignment: center;
+                            Tabs {
+                                label: "Pane";
+                                tool: Tool.http;
+                                items: [{ text: "Request" }, { text: "Response" }];
+                                current: HttpData.pane;
+                                selection-requested(i) => { HttpData.act("pane", i); }
+                            }
+                        }
+                    }
+                    request := RequestPane {
+                        y: body.switcher;
+                        width: parent.width;
+                        height: body.request-height;
+                        visible: !HttpData.drawer || HttpData.pane == 0;
+                    }
+                    splitter := FocusScope {
+                        y: request.y + request.height;
+                        width: parent.width;
+                        height: 16px;
+                        visible: !HttpData.drawer;
+                        accessible-role: AccessibleRole.slider;
+                        accessible-label: "Splitter";
+                        accessible-value: HttpData.split;
+                        key-pressed(e) => {
+                            if (e.text == Key.UpArrow) { HttpData.act("split-by", e.modifiers.shift ? -5 : -1); return accept; }
+                            if (e.text == Key.DownArrow) { HttpData.act("split-by", e.modifiers.shift ? 5 : 1); return accept; }
+                            reject
+                        }
+                        Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            height: !body.idle && (splitter.has-focus || drag.pressed) ? Tokens.stroke : Tokens.hairline;
+                            background: !body.idle && (splitter.has-focus || drag.pressed) ? Tokens.tool(Tool.http).mid : Tokens.line;
+                        }
+                        if !body.idle: Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: 48px;
+                            height: 5px;
+                            border-radius: self.height / 2;
+                            background: Tokens.text2;
+                        }
+                        drag := TouchArea {
+                            enabled: !body.idle;
+                            mouse-cursor: MouseCursor.row-resize;
+                            moved => {
+                                if (self.pressed) {
+                                    HttpData.act("split", round((splitter.y + self.mouse-y - self.pressed-y - body.switcher) / max(1px, body.usable) * 100));
+                                }
+                            }
+                            pointer-event(e) => {
+                                if (e.kind == PointerEventKind.up) { HttpData.act("split-done", 0); }
+                            }
+                        }
+                    }
+                    response := ResponsePane {
+                        y: HttpData.drawer ? body.switcher : splitter.y + splitter.height;
+                        width: parent.width;
+                        height: max(0px, parent.height - self.y);
+                        visible: !HttpData.drawer || HttpData.pane == 1;
+                        idle: body.idle;
+                    }
+                }
+                history-view := HistoryView {
+                    y: tabs.height;
+                    width: parent.width;
+                    height: parent.height - self.y;
+                    visible: HttpData.history-open;
+                }
+                if HttpData.env-view && !HttpData.history-open: EnvironmentsView {
+                    y: tabs.height;
+                    width: parent.width;
+                    height: parent.height - self.y;
+                }
+                if HttpData.set-open && !HttpData.history-open: SettingsView {
+                    y: tabs.height;
+                    width: parent.width;
+                    height: parent.height - self.y;
+                }
+                if HttpData.var-name != "" && !HttpData.env-view && !HttpData.set-open: VariableCard {
+                    x: min(132px, parent.width - self.width - Tokens.space-2);
+                    y: url-row.y + url-row.height - 4px;
+                }
+            }
+        }
+        if HttpData.sidebar && HttpData.drawer: Rectangle {
+            TouchArea { clicked => { HttpData.act("sidebar", 0); } }
+            Sidebar { x: 0; height: parent.height; }
+        }
+        Toast {
+            x: parent.width - self.width - Tokens.space-3;
+            y: parent.height - self.height - Tokens.space-3;
+            width: min(self.preferred-width, parent.width - 2 * Tokens.space-3);
+            text: root.toast;
+            serial: root.toast-serial;
+            tool: Tool.http;
+            expired => { root.toast-expired(); }
+        }
+    }
+    Overlays {
+        width: root.width;
+        height: root.height;
+        method-open: root.method-open;
+        menu-x: column.absolute-position.x + Tokens.space-3;
+        menu-y: 82px;
+        menu-closed => { keys.focus(); }
+        method-closed => {
+            root.method-open = false;
+            keys.focus();
+        }
+    }
+    if HttpData.env-menu-open: EnvMenu {
+        width: root.width;
+        height: root.height;
+        menu-x: column.absolute-position.x + column.width - 280px - Tokens.space-2;
+        menu-y: 38px;
+        closed => {
+            HttpData.env-menu-open = false;
+            keys.focus();
+        }
+        picked(id) => {
+            HttpData.env-menu-open = false;
+            keys.focus();
+            HttpData.act(id == -2 ? "env-new" : id == -3 ? "env-manage" : "env-choose", id);
+        }
+    }
+    if HttpData.env-actions-open: ContextMenu {
+        width: root.width;
+        height: root.height;
+        at-x: HttpData.env-actions-x;
+        at-y: HttpData.env-actions-y;
+        label: "Environment actions";
+        tool: Tool.http;
+        items: [
+            { id: "env-rename", label: "Rename", enabled: true },
+            { id: "env-duplicate", label: "Duplicate", enabled: true },
+            { id: "env-delete", label: "Delete…", enabled: true },
+        ];
+        closed => {
+            HttpData.env-actions-open = false;
+            keys.focus();
+        }
+        picked(id) => { HttpData.act(id, 0); }
+    }
+    if HttpData.comp-key != "": CompletionList {
+        x: clamp(HttpData.comp-x, Tokens.space-2, max(Tokens.space-2, root.width - self.width - Tokens.space-2));
+        y: HttpData.comp-y + self.height + 2px < root.height
+            ? HttpData.comp-y + 2px : HttpData.comp-y - HttpData.comp-field - self.height - 2px;
+    }
+    if CookieData.paste-open: CookiePasteSheet { width: root.width; height: root.height; }
+    FocusTipLayer { width: root.width; height: root.height; }
+}

@@ -1,0 +1,271 @@
+import { Tokens, Tool, Icons, Button, Switch, Tabs, SettingGroup, RowList, SettingRow } from "@tt-ui/widgets.slint";
+import { AppState } from "../state.slint";
+import { ToolPage } from "../components/tool-page.slint";
+import { ShortcutLine } from "../components/shortcut-line.slint";
+
+// Rust owns every value; the UI only displays it and sends intent.
+export global ScreenCaptureState {
+    in property <bool> scrolling-capture;
+    in property <bool> show-card;
+    in property <bool> auto-save;
+    // what the folder rows name: the chosen folder, or the default
+    in property <string> screenshots-folder;
+    in property <string> recordings-folder;
+    // 0 for 30 frames a second, 1 for 60
+    in property <int> frame-rate;
+    in property <bool> use-windows-keys;
+
+    callback capture();
+    callback set-show-card(bool);
+    callback set-auto-save(bool);
+    callback choose-screenshots-folder();
+    callback screenshots-folder-chosen(string);
+    callback choose-recordings-folder();
+    callback recordings-folder-chosen(string);
+    callback choose-frame-rate(int);
+    callback set-use-windows-keys(bool);
+
+    // Text recognition
+    in property <string> ocr-windows;
+    in property <string> ocr-vietnamese;
+    // the engine TinyToys downloaded is there
+    in property <bool> ocr-downloaded;
+    // Windows cannot read Vietnamese and nothing was downloaded
+    in property <bool> ocr-missing;
+    in property <string> ocr-download-label;
+    callback download-engine();
+    callback remove-engine();
+    callback open-language-settings();
+    // the page was opened: the readers are listed then, not at every redraw
+    callback opened();
+    callback show-licences();
+}
+
+component FolderButton inherits VerticalLayout {
+    in property <string> label;
+    in property <string> id;
+    in property <bool> enabled;
+    callback clicked();
+
+    alignment: center;
+    Button {
+        text: "Change";
+        label: root.label;
+        icon: Icons.folder-open;
+        tool: Tool.capture;
+        enabled: root.enabled;
+        accessible-id: root.id;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ScreenCapturePage inherits ToolPage {
+    init => { ScreenCaptureState.opened(); }
+    index: 0;
+    description: ScreenCaptureState.scrolling-capture
+        ? "Screenshots, long pages, text and screen recordings."
+        : "Screenshots, text and screen recordings.";
+    own-shortcuts: true;
+    open-label: "Capture now";
+    open-id: "capture-now";
+    open-art: true;
+    open => { ScreenCaptureState.capture(); }
+    property <bool> on: AppState.tools[0].on;
+    // one line under each shortcut, in the order of the catalog
+    property <[string]> notes: [
+        "Opens the frozen screen with every mode.",
+        "Starts with area selection; press again to stop.",
+        "Copies the window in front at once.",
+        "Copies it without opening the screen.",
+        "Puts the keyboard on the card.",
+    ];
+
+    SettingGroup {
+        title: "Shortcuts";
+        enabled: root.on;
+        RowList {
+            for row[index] in AppState.tools[0].rows: SettingRow {
+                title: row.label;
+                description: root.notes[index];
+                enabled: root.on;
+                ShortcutLine { data: row; tool: Tool.capture; enabled: root.on; }
+            }
+            SettingRow {
+                title: "Use the Windows capture keys";
+                description: "Print Screen, Alt+Print Screen, Win+Shift+S and Win+Shift+R open TinyToys instead of Snipping Tool.";
+                enabled: root.on;
+                Switch {
+                    label: "Use the Windows capture keys";
+                    tool: Tool.capture;
+                    enabled: root.on;
+                    checked: ScreenCaptureState.use-windows-keys;
+                    accessible-id: "set-capture-use-windows-keys";
+                    toggled(value) => { ScreenCaptureState.set-use-windows-keys(value); }
+                }
+            }
+        }
+    }
+    SettingGroup {
+        title: "After a capture";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Show the thumbnail card";
+                description: "Hides after 6 seconds.";
+                enabled: root.on;
+                Switch {
+                    label: "Show the thumbnail card";
+                    tool: Tool.capture;
+                    enabled: root.on;
+                    checked: ScreenCaptureState.show-card;
+                    accessible-id: "set-capture-show-card";
+                    toggled(value) => { ScreenCaptureState.set-show-card(value); }
+                }
+            }
+            SettingRow {
+                title: "Save every capture as a file";
+                description: "Off: a file is written only when you press Save.";
+                enabled: root.on;
+                Switch {
+                    label: "Save every capture as a file";
+                    tool: Tool.capture;
+                    enabled: root.on;
+                    checked: ScreenCaptureState.auto-save;
+                    accessible-id: "set-capture-auto-save";
+                    toggled(value) => { ScreenCaptureState.set-auto-save(value); }
+                }
+            }
+            SettingRow {
+                title: "Screenshots folder";
+                description: ScreenCaptureState.screenshots-folder + ". A synced folder also uploads what you save.";
+                enabled: root.on;
+                FolderButton {
+                    label: "Change screenshots folder";
+                    id: "set-capture-screenshots-folder";
+                    enabled: root.on;
+                    clicked => { ScreenCaptureState.choose-screenshots-folder(); }
+                }
+            }
+        }
+    }
+    SettingGroup {
+        title: "Recording";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Recordings folder";
+                description: ScreenCaptureState.recordings-folder;
+                enabled: root.on;
+                FolderButton {
+                    label: "Change recordings folder";
+                    id: "set-capture-recordings-folder";
+                    enabled: root.on;
+                    clicked => { ScreenCaptureState.choose-recordings-folder(); }
+                }
+            }
+            SettingRow {
+                title: "Frame rate";
+                description: "60 keeps scrolling text sharper and makes larger files.";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    Tabs {
+                        label: "Frame rate";
+                        tool: Tool.capture;
+                        enabled: root.on;
+                        items: [
+                            { text: "30", id: "set-capture-frame-rate-30" },
+                            { text: "60", id: "set-capture-frame-rate-60" },
+                        ];
+                        current: ScreenCaptureState.frame-rate;
+                        accessible-id: "set-capture-frame-rate";
+                        selection-requested(choice) => { ScreenCaptureState.choose-frame-rate(choice); }
+                    }
+                }
+            }
+        }
+    }
+    SettingGroup {
+        title: "Text recognition";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Windows languages";
+                description: ScreenCaptureState.ocr-windows;
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Windows settings";
+                        label: "Open Windows language settings";
+                        icon: Icons.open;
+                        tool: Tool.capture;
+                        enabled: root.on;
+                        accessible-id: "set-capture-ocr-windows-settings";
+                        clicked => { ScreenCaptureState.open-language-settings(); }
+                    }
+                }
+            }
+            SettingRow {
+                title: "Vietnamese";
+                description: ScreenCaptureState.ocr-vietnamese;
+                enabled: root.on;
+                if ScreenCaptureState.ocr-missing: VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: ScreenCaptureState.ocr-download-label;
+                        icon: Icons.arrow-download;
+                        tool: Tool.capture;
+                        enabled: root.on;
+                        accessible-id: "set-capture-ocr-download";
+                        clicked => { ScreenCaptureState.download-engine(); }
+                    }
+                }
+                if ScreenCaptureState.ocr-downloaded: VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Licences";
+                        label: "Text engine licences";
+                        tool: Tool.capture;
+                        enabled: root.on;
+                        accessible-id: "set-capture-ocr-licences";
+                        clicked => { ScreenCaptureState.show-licences(); }
+                    }
+                }
+                if ScreenCaptureState.ocr-downloaded: VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Remove";
+                        label: "Remove the text engine";
+                        icon: Icons.delete;
+                        tool: Tool.capture;
+                        enabled: root.on;
+                        accessible-id: "set-capture-ocr-remove";
+                        clicked => { ScreenCaptureState.remove-engine(); }
+                    }
+                }
+            }
+        }
+    }
+    SettingGroup {
+        title: "Good to know";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Administrator windows";
+                description: "While one is in front, Windows may handle its capture keys itself.";
+                enabled: root.on;
+            }
+            if ScreenCaptureState.scrolling-capture: SettingRow {
+                title: "Scrolling captures";
+                description: "TinyToys checks every join, but a page with repeating or changing content can still be joined wrongly. Look through long captures before you rely on them.";
+                enabled: root.on;
+            }
+            SettingRow {
+                title: "HDR screens";
+                description: "HDR captures are converted to standard colour and have not been checked on an HDR screen.";
+                enabled: root.on;
+            }
+        }
+    }
+}

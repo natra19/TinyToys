@@ -1,0 +1,297 @@
+// The environments view, in the place of the request, and the card of one variable. The list on
+// the left, the chosen environment on the right.
+import { ListView } from "std-widgets.slint";
+import { Tokens, Tool, Icons, Icon, Button, IconButton, Focusable, FocusRing } from "@tt-ui/widgets.slint";
+import { HttpData } from "data.slint";
+import { VariableTable } from "vars.slint";
+import { Hint, Badge } from "common.slint";
+
+component Choice inherits Focusable {
+    in property <string> text;
+    in property <string> note;
+    in property <bool> active;
+    in property <bool> selected;
+    callback chosen();
+    height: root.note == "" ? 30px : 52px;
+    accessible-role: AccessibleRole.list-item;
+    accessible-label: root.text + (root.active ? ", active" : "");
+    accessible-description: root.note;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.chosen(); }
+    key-pressed(e) => {
+        if (e.text == Key.Return || e.text == " ") { root.chosen(); return accept; }
+        reject
+    }
+    Rectangle {
+        border-radius: Tokens.radius-control;
+        background: root.selected ? Tokens.tool(Tool.http).tint : area.has-hover ? Tokens.hover : transparent;
+        HorizontalLayout {
+            padding-left: Tokens.space-2;
+            padding-right: Tokens.space-2;
+            spacing: Tokens.space-2;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: root.text;
+                    color: Tokens.text;
+                    font-weight: root.selected ? Tokens.weight-strong : Tokens.weight-normal;
+                    overflow: elide;
+                    accessible-role: AccessibleRole.none;
+                }
+                if root.note != "": Text {
+                    text: root.note;
+                    color: Tokens.text2;
+                    font-size: Tokens.font-small;
+                    wrap: word-wrap;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+            if root.active: VerticalLayout {
+                alignment: center;
+                Icon { source: Icons.checkmark; size: Tokens.icon-small; tint: Tokens.tool(Tool.http).text; }
+            }
+        }
+    }
+    area := TouchArea { clicked => { root.chosen(); } }
+    if root.ring: FocusRing { tool: Tool.http; inset: true; }
+}
+
+export component EnvironmentsView inherits Rectangle {
+    background: Tokens.surface;
+    HorizontalLayout {
+        Rectangle {
+            width: 208px;
+            background: Tokens.bg;
+            VerticalLayout {
+                padding: Tokens.space-2;
+                spacing: Tokens.space-2;
+                Button {
+                    text: "New environment";
+                    icon: Icons.add;
+                    tool: Tool.http;
+                    accessible-id: "http-env-new";
+                    clicked => { HttpData.act("env-new", 0); }
+                }
+                ListView {
+                    for item in HttpData.env-list: VerticalLayout {
+                        padding-bottom: 2px;
+                        if item.header: HorizontalLayout {
+                            padding-left: Tokens.space-2;
+                            Text {
+                                height: 30px;
+                                text: item.label;
+                                color: Tokens.text2;
+                                font-size: Tokens.font-small;
+                                font-weight: Tokens.weight-strong;
+                                vertical-alignment: bottom;
+                                overflow: elide;
+                            }
+                        }
+                        if !item.header: Choice {
+                            text: item.label;
+                            note: item.note;
+                            active: item.active;
+                            selected: item.selected;
+                            chosen => { HttpData.act("env-show", item.index); }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle { width: Tokens.hairline; background: Tokens.line; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            padding: Tokens.space-3;
+            padding-left: Tokens.space-4;
+            spacing: Tokens.space-2;
+            HorizontalLayout {
+                height: Tokens.control-height;
+                spacing: Tokens.space-2;
+                Text {
+                    text: HttpData.env-title;
+                    color: Tokens.text;
+                    font-size: Tokens.font-block;
+                    font-weight: Tokens.weight-strong;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-id: "http-env-title";
+                }
+                if HttpData.env-is-active || HttpData.env-globals: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        height: 22px;
+                        border-radius: Tokens.radius-small;
+                        background: Tokens.tool(Tool.http).tint;
+                        HorizontalLayout {
+                            padding-left: Tokens.space-2;
+                            padding-right: Tokens.space-2;
+                            Text {
+                                text: HttpData.env-globals ? "Always available" : "Active";
+                                color: Tokens.tool(Tool.http).text;
+                                font-size: Tokens.font-small;
+                                font-weight: Tokens.weight-strong;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+                if HttpData.env-can-use: Button {
+                    text: "Use environment";
+                    tool: Tool.http;
+                    accessible-id: "http-env-use";
+                    clicked => { HttpData.act("env-use", 0); }
+                }
+                if !HttpData.env-globals: IconButton {
+                    icon: Icons.more-horizontal;
+                    label: "Environment actions";
+                    hint: "Rename, duplicate or delete";
+                    tool: Tool.http;
+                    clicked => {
+                        HttpData.env-actions-x = self.absolute-position.x;
+                        HttpData.env-actions-y = self.absolute-position.y + self.height;
+                        HttpData.env-actions-open = true;
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                info := IconButton {
+                    icon: Icons.info;
+                    label: "Which value wins";
+                    hint: "Which value wins";
+                    tool: Tool.http;
+                    property <bool> open;
+                    clicked => { self.open = !self.open; }
+                }
+                IconButton {
+                    icon: Icons.dismiss;
+                    label: "Close environments";
+                    hint: "Close (Esc)";
+                    tool: Tool.http;
+                    clicked => { HttpData.act("environments", 0); }
+                }
+            }
+            Hint { text: HttpData.env-where; }
+            if info.open: Rectangle {
+                height: precedence.preferred-height + 2 * Tokens.space-2;
+                background: Tokens.quiet;
+                border-radius: Tokens.radius-control;
+                precedence := Text {
+                    x: Tokens.space-3;
+                    y: Tokens.space-2;
+                    width: parent.width - 2 * self.x;
+                    text: "When a name is set in more than one place, the one closest to the request wins: a value captured from a response, then the chosen environment, the folder, the collection, and last Globals.";
+                    color: Tokens.text;
+                    wrap: word-wrap;
+                }
+            }
+            if HttpData.env-none: Rectangle {
+                height: intro.preferred-height + 2 * Tokens.space-3;
+                background: Tokens.tool(Tool.http).tint;
+                border-radius: Tokens.radius-block;
+                intro := Text {
+                    x: Tokens.space-3;
+                    y: Tokens.space-3;
+                    width: parent.width - 2 * self.x;
+                    text: "No environments yet. An environment is a set of values, such as {{base_url}}, that you switch all at once: one for your PC, one for the live server. Create one with New environment.";
+                    color: Tokens.text;
+                    wrap: word-wrap;
+                }
+            }
+            if !HttpData.env-none: Text {
+                text: HttpData.env-example;
+                color: Tokens.text;
+                wrap: word-wrap;
+                accessible-id: "http-env-example";
+            }
+            VariableTable {
+                rows: HttpData.env-rows;
+                prefix: "env";
+            }
+            if HttpData.env-globals: Hint {
+                text: "Also available everywhere: {{$uuid}} {{$timestamp}} {{$isoTimestamp}} {{$randomInt}}";
+                wrap: word-wrap;
+            }
+            // takes the room the table leaves
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout {
+                spacing: Tokens.space-3;
+                height: Tokens.control-height;
+                Hint {
+                    horizontal-stretch: 1;
+                    text: "Secret values are encrypted for your Windows account and never written into a collection.";
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                }
+                Hint {
+                    text: HttpData.env-state;
+                    vertical-alignment: center;
+                    accessible-id: "http-env-state";
+                }
+                if HttpData.env-state == "Not saved": Button {
+                    text: "Save";
+                    tool: Tool.http;
+                    accessible-id: "http-env-save";
+                    clicked => { HttpData.act("env-save", 0); }
+                }
+            }
+        }
+    }
+}
+
+// Never takes the keyboard by itself: the timer opens it while the URL is being typed.
+export component VariableCard inherits Rectangle {
+    width: 340px;
+    height: content.preferred-height;
+    background: Tokens.raised;
+    border-width: Tokens.hairline;
+    border-color: Tokens.control-border;
+    border-radius: Tokens.radius-block;
+    drop-shadow-blur: 12px;
+    drop-shadow-color: #00000040;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Variable " + HttpData.var-name;
+    accessible-id: "http-var-card";
+    TouchArea {
+        changed has-hover => { if (self.has-hover) { HttpData.edited("card-hover", ""); } }
+    }
+    content := VerticalLayout {
+        padding: Tokens.space-3;
+        spacing: Tokens.space-2;
+        Text {
+            text: "{{" + HttpData.var-name + "}}";
+            color: Tokens.text;
+            font-family: Tokens.mono-font;
+            font-weight: Tokens.weight-strong;
+            overflow: elide;
+        }
+        for line in HttpData.var-lines: Text {
+            text: line;
+            color: Tokens.text;
+            wrap: char-wrap;
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: Tokens.space-2;
+            if HttpData.var-can-copy: Button {
+                text: "Copy value";
+                tool: Tool.http;
+                on-raised: true;
+                clicked => { HttpData.act("card-copy", 0); }
+            }
+            if HttpData.var-can-edit: Button {
+                text: "Edit";
+                tool: Tool.http;
+                on-raised: true;
+                clicked => { HttpData.act("card-edit", 0); }
+            }
+            close := Button {
+                text: "Close";
+                tool: Tool.http;
+                on-raised: true;
+                init => { if (HttpData.var-focus) { self.focus(); HttpData.var-focus = false; } }
+                clicked => { HttpData.act("card-close-variable", 0); }
+            }
+        }
+    }
+}

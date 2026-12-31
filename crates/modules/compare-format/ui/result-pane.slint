@@ -1,0 +1,134 @@
+// The right half of the Format tab: the result as text or tree, or why there is none.
+import { Tokens, Tool, Icons, Button, IconButton, TextField } from "@tt-ui/widgets.slint";
+import { TextViewer } from "@tt-ui/viewer.slint";
+import { PaneFrame, PaneHeader } from "pane.slint";
+import { FormatData } from "format-data.slint";
+
+component TreeBar inherits Rectangle {
+    // the pane is half of a small window
+    property <bool> narrow: self.width < 420px;
+    height: Tokens.control-height + 2 * Tokens.space-1;
+    HorizontalLayout {
+        padding: Tokens.space-1;
+        padding-left: Tokens.space-2;
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-1;
+        field := TextField {
+            horizontal-stretch: 1;
+            min-width: 64px;
+            preferred-width: 64px;
+            label: "Search tree";
+            placeholder: "Search";
+            tool: Tool.compare;
+            text: FormatData.search;
+            // Slint's paste would skip the privacy check
+            stored: true;
+            accessible-id: "cf-tree-search";
+            edited(text) => { FormatData.search-edited(text); }
+            key(e) => {
+                if (e.text == Key.Return) {
+                    FormatData.search-step(e.modifiers.shift ? -1 : 1);
+                    return accept;
+                }
+                reject
+            }
+            property <int> serial: FormatData.search-serial;
+            function follow() {
+                if (FormatData.search-serial != FormatData.search-done) {
+                    FormatData.search-done = FormatData.search-serial;
+                    self.focus();
+                    self.select-all();
+                }
+            }
+            init => { self.follow(); }
+            changed serial => { self.follow(); }
+        }
+        if FormatData.search-count != "": Text {
+            text: FormatData.search-count;
+            color: Tokens.text2;
+            font-size: Tokens.font-small;
+            vertical-alignment: center;
+            accessible-role: AccessibleRole.text;
+            accessible-label: self.text;
+            accessible-id: "cf-tree-count";
+            accessible-live-region: polite;
+        }
+        IconButton {
+            icon: Icons.chevron-down;
+            label: "Expand all";
+            tool: Tool.compare;
+            accessible-id: "cf-expand-all";
+            clicked => { FormatData.expand-all(); }
+        }
+        IconButton {
+            icon: Icons.chevron-up;
+            label: "Collapse all";
+            tool: Tool.compare;
+            accessible-id: "cf-collapse-all";
+            clicked => { FormatData.collapse-all(); }
+        }
+        Button {
+            text: root.narrow ? "Path" : "Copy path";
+            label: "Copy path";
+            hint: "Copy path (Ctrl+Shift+C)";
+            tool: Tool.compare;
+            enabled: FormatData.has-node;
+            accessible-id: "cf-copy-path";
+            clicked => { FormatData.copy-path(); }
+        }
+        Button {
+            text: root.narrow ? "Value" : "Copy value";
+            label: "Copy value";
+            hint: "Copy value (Ctrl+C)";
+            tool: Tool.compare;
+            enabled: FormatData.has-node;
+            accessible-id: "cf-copy-value";
+            clicked => { FormatData.copy-value(); }
+        }
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: Tokens.hairline;
+        background: Tokens.line;
+    }
+}
+
+export component ResultPane inherits PaneFrame {
+    // the tree has its own bar
+    if FormatData.result != 2: PaneHeader { title: "Result"; }
+    if FormatData.result == 2: TreeBar { }
+    if FormatData.result == 1: TextViewer {
+        vertical-stretch: 1;
+        id: "cf-result";
+        view: FormatData.result-view;
+        event(e) => { FormatData.result-event(e) }
+    }
+    if FormatData.result == 2: TextViewer {
+        vertical-stretch: 1;
+        id: "cf-tree";
+        view: FormatData.tree-view;
+        event(e) => { FormatData.tree-event(e) }
+    }
+    if FormatData.result == 0: VerticalLayout {
+        vertical-stretch: 1;
+        alignment: center;
+        padding: Tokens.space-4;
+        spacing: Tokens.space-2;
+        if FormatData.message != "": Text {
+            text: FormatData.message;
+            color: FormatData.message-is-error ? Tokens.danger : Tokens.text2;
+            font-weight: FormatData.message-is-error ? Tokens.weight-strong : Tokens.weight-normal;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            accessible-role: AccessibleRole.text;
+            accessible-label: self.text;
+            accessible-id: "cf-result";
+        }
+        if FormatData.hint != "": Text {
+            text: FormatData.hint;
+            color: Tokens.text2;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+}

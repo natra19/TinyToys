@@ -1,0 +1,44 @@
+// The Format tab: the tinted block, input beside result, and the footer.
+import { Tokens } from "@tt-ui/widgets.slint";
+import { FormatBlock } from "format-block.slint";
+import { InputPane } from "input-pane.slint";
+import { ResultPane } from "result-pane.slint";
+import { StatusLine } from "status-line.slint";
+import { FormatData } from "format-data.slint";
+
+export component FormatPage inherits VerticalLayout {
+    FormatBlock { }
+    // two halves of the same width, whatever they hold
+    body := Rectangle {
+        vertical-stretch: 1;
+        property <length> half: floor((self.width - Tokens.hairline) / 1px / 2) * 1px;
+        InputPane {
+            x: 0;
+            width: body.half;
+            height: parent.height;
+            state: FormatData.input;
+            view: FormatData.input-view;
+            label: "Input";
+            text <=> FormatData.input-text;
+            caret <=> FormatData.input-caret;
+            anchor <=> FormatData.input-anchor;
+            focus-done <=> FormatData.input-focus-done;
+            edited => { FormatData.edited(); }
+            paste => { FormatData.paste(); }
+            open => { FormatData.open(); }
+            clear => { FormatData.clear(); }
+            viewer-event(e) => { FormatData.input-event(e) }
+        }
+        Rectangle {
+            x: body.half;
+            width: Tokens.hairline;
+            background: Tokens.line;
+        }
+        ResultPane {
+            x: body.half + Tokens.hairline;
+            width: parent.width - self.x;
+            height: parent.height;
+        }
+    }
+    StatusLine { }
+}

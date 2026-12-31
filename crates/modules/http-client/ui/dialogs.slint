@@ -1,0 +1,216 @@
+// Everything drawn over the window: the method menu, the dialogs and the cards.
+import { Tokens, Tool, Button, ButtonKind, Checkbox, Tabs, Dialog, ContextMenu, ScrollArea } from "@tt-ui/widgets.slint";
+import { HttpData } from "data.slint";
+import { TrustOverlays } from "trust.slint";
+import { Field } from "field.slint";
+import { Hint } from "common.slint";
+import { Sheet } from "sheet.slint";
+import { TransferOverlays } from "transfer.slint";
+
+component CurlSheet inherits Sheet {
+    title: "Copy as cURL";
+    panel-width: 640px;
+    tabs-inside: true;
+    cancelled => { HttpData.act("dialog-cancel", 0); }
+    first-wanted => { shells.focus(); }
+    last-wanted => { if (copy.enabled) { copy.focus(); } else { cancel.focus(); } }
+    init => { cancel.focus(); }
+    HorizontalLayout {
+        alignment: start;
+        shells := Tabs {
+            label: "Shell";
+            tool: Tool.http;
+            items: [{ text: HttpData.shells[0] }, { text: HttpData.shells[1] }, { text: HttpData.shells[2] }];
+            current: HttpData.curl-shell;
+            selection-requested(i) => { HttpData.act("curl-shell", i); }
+        }
+    }
+    Rectangle {
+        height: 180px;
+        background: Tokens.bg;
+        border-radius: Tokens.radius-control;
+        clip: true;
+        accessible-role: AccessibleRole.text;
+        accessible-label: HttpData.curl-preview;
+        accessible-id: "http-dlg-body";
+        ScrollArea {
+            x: Tokens.space-2;
+            y: Tokens.space-2;
+            width: parent.width - 2 * self.x;
+            height: parent.height - 2 * self.y;
+            VerticalLayout {
+                alignment: start;
+                Text {
+                    text: HttpData.curl-preview;
+                    color: Tokens.text;
+                    font-family: Tokens.mono-font;
+                    font-size: Tokens.font-small;
+                    wrap: char-wrap;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+        }
+    }
+    Checkbox {
+        text: "Include secret values";
+        tool: Tool.http;
+        checked: HttpData.curl-secrets;
+        toggled => { HttpData.act("curl-secrets", 0); }
+    }
+    Text {
+        text: HttpData.curl-secrets
+            ? "This command holds your token. Anyone who gets it can use it. It is kept out of clipboard history."
+            : "Secrets stay as {{names}}. Other variables are filled in.";
+        color: Tokens.text2;
+        wrap: word-wrap;
+    }
+    if HttpData.curl-warning != "": Text { text: HttpData.curl-warning; color: Tokens.warning; wrap: word-wrap; }
+    HorizontalLayout {
+        alignment: end;
+        spacing: Tokens.space-2;
+        cancel := Button {
+            text: "Cancel";
+            tool: Tool.http;
+            on-raised: true;
+            accessible-id: "http-dlg-cancel";
+            clicked => { HttpData.act("dialog-cancel", 0); }
+        }
+        copy := Button {
+            text: HttpData.curl-secrets ? "Copy with secrets" : "Copy";
+            kind: ButtonKind.primary;
+            tool: Tool.http;
+            enabled: HttpData.curl-preview != "";
+            accessible-id: "http-dlg-copy";
+            clicked => { HttpData.act("dialog-confirm", 0); }
+        }
+    }
+}
+
+export component Overlays inherits Rectangle {
+    in property <bool> method-open;
+    in property <length> menu-x;
+    in property <length> menu-y;
+    callback method-closed();
+    callback menu-closed();
+
+    TrustOverlays { width: root.width; height: root.height; }
+    TransferOverlays { width: root.width; height: root.height; }
+    if HttpData.menu-open: ContextMenu {
+        width: root.width;
+        height: root.height;
+        at-x: HttpData.menu-x;
+        at-y: HttpData.menu-y;
+        label: "Row menu";
+        tool: Tool.http;
+        items: HttpData.menu-items;
+        closed => {
+            HttpData.menu-open = false;
+            root.menu-closed();
+        }
+        picked(id) => { HttpData.act("menu-pick", id.to-float()); }
+    }
+    if root.method-open: ContextMenu {
+        width: root.width;
+        height: root.height;
+        at-x: root.menu-x;
+        at-y: root.menu-y;
+        label: "Method";
+        tool: Tool.http;
+        items: [
+            { id: "0", label: "GET", enabled: true },
+            { id: "1", label: "POST", enabled: true },
+            { id: "2", label: "PUT", enabled: true },
+            { id: "3", label: "PATCH", enabled: true },
+            { id: "4", label: "DELETE", enabled: true },
+            { id: "5", label: "HEAD", enabled: true },
+            { id: "6", label: "OPTIONS", enabled: true },
+            { id: "7", label: "TRACE", enabled: true },
+            { id: "8", label: "QUERY", enabled: true },
+            { separator: true },
+            { id: "custom", label: "Custom method…", enabled: true },
+        ];
+        closed => { root.method-closed(); }
+        picked(id) => {
+            if (id == "custom") {
+                HttpData.act("custom-method", 0);
+            } else {
+                HttpData.act("method", id.to-float());
+            }
+        }
+    }
+    if HttpData.card-title != "": Sheet {
+        width: root.width;
+        height: root.height;
+        title: HttpData.card-title;
+        panel-width: 640px;
+        tabs-inside: true;
+        cancelled => { HttpData.act("card-close", 0); }
+        first-wanted => { done.focus(); }
+        last-wanted => { done.focus(); }
+        init => { done.focus(); }
+        ScrollArea {
+            height: min(self.natural-height, root.height - 200px);
+            VerticalLayout {
+                spacing: Tokens.space-2;
+                padding-right: Tokens.space-3;
+                for line in HttpData.card-lines: Text {
+                    text: line;
+                    color: Tokens.text;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: end;
+            done := Button {
+                text: "Close";
+                tool: Tool.http;
+                on-raised: true;
+                accessible-id: "http-dlg-close";
+                clicked => { HttpData.act("card-close", 0); }
+            }
+        }
+    }
+    if HttpData.dialog == 2: Dialog {
+        width: root.width;
+        height: root.height;
+        tool: Tool.http;
+        title: "Clear history?";
+        body: "Every entry and every kept response body is deleted. This cannot be undone.";
+        confirm-text: "Clear history";
+        title-id: "http-dlg-title";
+        body-id: "http-dlg-body";
+        cancel-id: "http-dlg-cancel";
+        confirm-id: "http-dlg-clear";
+        cancelled => { HttpData.act("dialog-cancel", 0); }
+        confirmed => { HttpData.act("dialog-confirm", 0); }
+    }
+    if HttpData.dialog == 3: CurlSheet { width: root.width; height: root.height; }
+    if HttpData.dialog == 4: Sheet {
+        width: root.width;
+        height: root.height;
+        title: "Custom method";
+        panel-width: 360px;
+        tabs-inside: true;
+        cancelled => { HttpData.act("dialog-cancel", 0); }
+        first-wanted => { method.focus-all(); }
+        last-wanted => { dismiss.focus(); }
+        method := Field {
+            key: "custom-method";
+            id: "http-custom-method";
+            label: "Custom method";
+            init => { self.focus-all(); }
+        }
+        Text { text: HttpData.dialog-body; color: Tokens.text2; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: Tokens.space-2;
+            dismiss := Button {
+                text: "Cancel";
+                tool: Tool.http;
+                on-raised: true;
+                clicked => { HttpData.act("dialog-cancel", 0); }
+            }
+        }
+    }
+}

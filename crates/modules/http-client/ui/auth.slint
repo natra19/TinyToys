@@ -1,0 +1,339 @@
+// The Auth controls, for a request and for the settings of a collection or folder: the methods
+// as a list on the left, the fields of the chosen one on the right.
+import { Tokens, Tool, Icons, Button, IconButton, Tabs } from "@tt-ui/widgets.slint";
+import { Focusable, FocusReveal, FocusRing } from "@tt-ui/widgets/base.slint";
+import { ScrollArea } from "@tt-ui/widgets/scroll.slint";
+import { HttpData } from "data.slint";
+import { Field } from "field.slint";
+import { Hint } from "common.slint";
+
+export component Labelled inherits HorizontalLayout {
+    in property <string> text;
+    in property <length> label-width: 110px;
+    spacing: Tokens.space-3;
+    height: Tokens.control-height;
+    Text {
+        width: root.label-width;
+        text: root.text;
+        color: Tokens.text;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    @children
+}
+
+// a field that scrolls itself into view when it gets the keyboard
+component SeenField inherits Field {
+    changed has-focus => {
+        if (self.has-focus) {
+            FocusReveal.reveal(self.absolute-position.x, self.absolute-position.y, self.height);
+        }
+    }
+}
+
+component Eye inherits IconButton {
+    icon: HttpData.auth-revealed ? Icons.eye-off : Icons.eye;
+    label: HttpData.auth-revealed ? "Hide value" : "Show value";
+    tool: Tool.http;
+    clicked => { HttpData.act("reveal", 0); }
+}
+
+// One Tab stop; the arrows choose.
+component Methods inherits Focusable {
+    in property <[string]> items;
+    in property <int> current;
+    callback selected(int);
+    property <length> line: 28px;
+    width: 184px;
+    height: self.items.length * self.line;
+    accessible-role: AccessibleRole.list;
+    accessible-label: "Auth type";
+    accessible-id: "http-auth-type";
+    accessible-value: self.current >= 0 && self.current < self.items.length ? self.items[self.current] : "";
+    accessible-item-count: self.items.length;
+
+    function choose(index: int) {
+        if (index >= 0 && index < self.items.length && index != self.current) {
+            self.selected(index);
+        }
+    }
+    changed current => {
+        if (self.ring) {
+            FocusReveal.reveal(self.absolute-position.x, self.absolute-position.y + self.current * self.line, self.line);
+        }
+    }
+    key-pressed(e) => {
+        if (e.text == Key.DownArrow) { self.choose(self.current + 1); return accept; }
+        if (e.text == Key.UpArrow) { self.choose(self.current - 1); return accept; }
+        if (e.text == Key.Home) { self.choose(0); return accept; }
+        if (e.text == Key.End) { self.choose(self.items.length - 1); return accept; }
+        reject
+    }
+
+    for item[index] in root.items: cell := Rectangle {
+        property <bool> on: index == root.current;
+        y: index * root.line;
+        height: root.line;
+        border-radius: Tokens.radius-item;
+        background: self.on ? Tokens.tool(Tool.http).tint : touch.has-hover ? Tokens.hover : transparent;
+        accessible-role: AccessibleRole.list-item;
+        accessible-label: item;
+        accessible-item-index: index;
+        accessible-item-selected: self.on;
+        accessible-item-selectable: true;
+        accessible-action-default => { root.selected(index); }
+        if cell.on: Rectangle {
+            x: 0;
+            width: 3px;
+            height: parent.height - 2 * Tokens.space-1;
+            y: Tokens.space-1;
+            border-radius: self.width / 2;
+            background: Tokens.tool(Tool.http).mid;
+        }
+        Text {
+            x: Tokens.space-3;
+            width: parent.width - self.x - Tokens.space-1;
+            height: parent.height;
+            text: item;
+            color: Tokens.text;
+            font-weight: cell.on ? Tokens.weight-strong : 400;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: AccessibleRole.none;
+        }
+        if cell.on && root.ring: FocusRing { }
+        touch := TouchArea {
+            clicked => {
+                root.focus();
+                root.choose(index);
+            }
+        }
+    }
+}
+
+component MethodColumn inherits VerticalLayout {
+    property <[string]> kinds: HttpData.auth-no-inherit
+        ? ["None", "Basic", "Bearer token", "API key", "OAuth 2", "Digest", "AWS signature", "Client certificate"]
+        : [HttpData.auth-inherit-label, "None", "Basic", "Bearer token", "API key", "OAuth 2", "Digest",
+            "AWS signature", "Client certificate"];
+    property <int> offset: HttpData.auth-no-inherit ? 1 : 0;
+    alignment: start;
+    Methods {
+        items: root.kinds;
+        current: HttpData.auth-kind - root.offset;
+        selected(i) => { HttpData.act("auth-kind", i + root.offset); }
+    }
+}
+
+component AuthFields inherits VerticalLayout {
+    spacing: Tokens.space-2;
+    alignment: start;
+    property <length> labels: 148px;
+    if HttpData.auth-note != "": Hint { text: HttpData.auth-note; wrap: word-wrap; }
+    if HttpData.inherit-open: HorizontalLayout {
+        alignment: start;
+        Button {
+            text: "Open";
+            tool: Tool.http;
+            accessible-id: "http-inherit-open";
+            clicked => { HttpData.act("inherit-open", 0); }
+        }
+    }
+    if HttpData.auth-kind == 2 || HttpData.auth-kind == 4: Labelled {
+        label-width: root.labels;
+        text: HttpData.auth-kind == 2 ? "User name" : "Name";
+        SeenField {
+            key: "auth-name";
+            label: parent.text;
+            value: HttpData.auth-name;
+        }
+    }
+    if HttpData.auth-kind >= 2 && HttpData.auth-kind <= 4: Labelled {
+        label-width: root.labels;
+        text: HttpData.auth-kind == 2 ? "Password" : HttpData.auth-kind == 3 ? "Token" : "Value";
+        SeenField {
+            key: "auth-secret";
+            label: parent.text;
+            secret: true;
+            revealed: HttpData.auth-revealed;
+            value: HttpData.auth-secret;
+        }
+        Eye { }
+    }
+    if HttpData.auth-kind == 4: Labelled {
+        label-width: root.labels;
+        text: "Send in";
+        Tabs {
+            label: "Send in";
+            tool: Tool.http;
+            items: [{ text: "Header" }, { text: "Query" }];
+            current: HttpData.auth-placement;
+            selection-requested(i) => { HttpData.act("placement", i); }
+        }
+        // a row of fixed width would hold the whole column to it
+        Rectangle { horizontal-stretch: 1; }
+    }
+    if HttpData.certificate != "": Labelled {
+        label-width: root.labels;
+        text: "Certificate";
+        Text {
+            horizontal-stretch: 1;
+            min-width: 40px;
+            text: HttpData.certificate;
+            color: Tokens.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Button {
+            text: "Choose certificate";
+            tool: Tool.http;
+            accessible-id: "http-choose-certificate";
+            clicked => { HttpData.act("choose-certificate", 0); }
+        }
+    }
+    for row in HttpData.auth-rows: Labelled {
+        label-width: root.labels;
+        text: row.label;
+        if row.choices.length > 0: Tabs {
+            label: row.label;
+            tool: Tool.http;
+            items: [{ text: row.choices[0] }, { text: row.choices[1] }];
+            current: row.chosen;
+            selection-requested(i) => { HttpData.act("auth-choice:" + row.id, i); }
+        }
+        if row.choices.length > 0: Rectangle { horizontal-stretch: 1; }
+        if row.choices.length == 0: SeenField {
+            key: "auth-x:" + row.id;
+            label: row.label;
+            secret: row.secret;
+            revealed: HttpData.auth-revealed;
+            placeholder: row.placeholder;
+            value: row.value;
+        }
+        if row.secret: Eye { }
+    }
+    if HttpData.auth-hint != "": Hint { text: HttpData.auth-hint; wrap: word-wrap; }
+    if HttpData.auth-kind >= 2 && HttpData.auth-kind <= 7: Hint { text: "Stored outside the collection"; }
+    if HttpData.auth-kind == 0 && HttpData.inherit-secret: Labelled {
+        label-width: root.labels;
+        text: "Value";
+        SeenField {
+            key: "inherit-secret";
+            label: "Inherited secret";
+            secret: true;
+            revealed: HttpData.auth-revealed;
+            placeholder: "No value on this PC";
+            value: HttpData.inherit-value;
+        }
+        Eye { }
+    }
+}
+
+component Divider inherits Rectangle {
+    width: Tokens.hairline;
+    background: Tokens.line;
+}
+
+// `Get token` and its state stay in view below the fields.
+component TokenBar inherits Rectangle {
+    height: 49px;
+    Rectangle { y: 0; height: Tokens.hairline; background: Tokens.line; }
+    HorizontalLayout {
+        padding: Tokens.space-1;
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-3;
+        spacing: Tokens.space-2;
+        if !HttpData.token-waiting: Button {
+            text: "Get token";
+            tool: Tool.http;
+            accessible-id: "http-get-token";
+            clicked => { HttpData.act("get-token", 0); }
+        }
+        if !HttpData.token-waiting: Button {
+            text: "Forget token";
+            tool: Tool.http;
+            accessible-id: "http-forget-token";
+            clicked => { HttpData.act("forget-token", 0); }
+        }
+        if HttpData.token-waiting: Button {
+            text: "Cancel";
+            tool: Tool.http;
+            accessible-id: "http-cancel-token";
+            clicked => { HttpData.act("cancel-token", 0); }
+        }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 40px;
+            text: HttpData.token-status;
+            color: Tokens.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// The request's Auth tab: the list and the fields scroll apart.
+export component AuthPane inherits Rectangle {
+    clip: true;
+    // the chosen method stays in sight, also after the splitter moved
+    property <int> chosen: HttpData.auth-kind - (HttpData.auth-no-inherit ? 1 : 0);
+    function follow() {
+        if (methods.height <= 0px) { return; }
+        if (Tokens.space-2 + root.chosen * 28px < -methods.content-y) {
+            methods.content-y = -(root.chosen * 28px);
+        } else if (Tokens.space-2 + (root.chosen + 1) * 28px > methods.height - methods.content-y) {
+            methods.content-y = methods.height - (root.chosen + 1) * 28px - 2 * Tokens.space-2;
+        }
+    }
+    changed chosen => { self.follow(); }
+    changed height => { self.follow(); }
+    HorizontalLayout {
+        methods := ScrollArea {
+            width: 184px + 2 * Tokens.space-2;
+            VerticalLayout {
+                padding: Tokens.space-2;
+                MethodColumn { }
+            }
+        }
+        Divider { }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Rectangle {
+                vertical-stretch: 1;
+                preferred-height: 0px;
+                min-height: 0px;
+                fields := ScrollArea {
+                    drag-scroll: false;
+                    AuthFields {
+                        padding: Tokens.space-2;
+                        padding-left: Tokens.space-3;
+                        padding-right: Tokens.space-3;
+                    }
+                }
+                // only the browser grant has the redirect settings at the end
+                if HttpData.auth-kind == 5 && HttpData.auth-rows.length > 0 && HttpData.auth-rows[0].chosen == 0
+                    && fields.natural-height + fields.content-y > fields.height + 8px: Rectangle {
+                    y: parent.height - self.height;
+                    height: 20px;
+                    background: Tokens.surface;
+                    Hint {
+                        width: parent.width;
+                        height: parent.height;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        text: "Scroll for redirect settings ↓";
+                    }
+                }
+            }
+            if HttpData.token-status != "": TokenBar { }
+        }
+    }
+}
+
+// The same inside a view that scrolls as a whole (the settings of a collection or folder).
+export component AuthPage inherits HorizontalLayout {
+    spacing: Tokens.space-3;
+    MethodColumn { }
+    Divider { }
+    AuthFields { horizontal-stretch: 1; }
+}

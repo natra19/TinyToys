@@ -1,0 +1,219 @@
+// The place list: the time pill on the axis, the rows and the column through them. One Tab stop.
+import { Tokens, Tool, Icons, Icon, ScrollArea } from "@tt-ui/widgets.slint";
+import { ZonesData, ZoneCommand } from "zones-data.slint";
+import { ZoneDim } from "zones-dim.slint";
+import { PlaceRow } from "zones-row.slint";
+import { FocusRequest } from "parts.slint";
+
+export component PlaceList inherits FocusScope {
+    in property <bool> narrow;
+    callback add-requested();
+
+    property <bool> keyboard;
+    property <int> requested: FocusRequest.serial;
+    property <int> wanted: ZonesData.list-focus;
+    property <int> count: ZonesData.rows.length;
+    property <length> label-width: self.narrow ? ZoneDim.label-narrow : ZoneDim.label-wide;
+    property <length> cell-width: (self.width - self.label-width - ZoneDim.grid-inset) / max(1, ZonesData.columns);
+    property <length> row-height: clamp(floor(scroller.height / max(1, self.count) / 1px) * 1px,
+        ZoneDim.row-min, ZoneDim.row-max);
+    property <length> rows-height: self.count * self.row-height;
+    // one choice for the whole grid
+    property <bool> short-days: max(mon.preferred-width, tue.preferred-width, wed.preferred-width,
+        thu.preferred-width, fri.preferred-width, sat.preferred-width, sun.preferred-width)
+        > self.cell-width - 2px;
+    property <bool> more: self.count < 4 && scroller.height - self.rows-height >= ZoneDim.add-block + Tokens.space-2;
+
+    function touched() {
+        self.focus();
+        self.keyboard = false;
+    }
+    function reveal() {
+        scroller.content-y = clamp(scroller.content-y, -ZonesData.selected * self.row-height,
+            max(-ZonesData.selected * self.row-height, scroller.height - (ZonesData.selected + 1) * self.row-height));
+    }
+    function run(command: ZoneCommand) -> EventResult {
+        self.keyboard = true;
+        ZonesData.command(command);
+        accept
+    }
+
+    changed requested => { self.focus(); }
+    changed wanted => { self.focus(); }
+    property <int> wanted-quiet: ZonesData.list-focus-quiet;
+    changed wanted-quiet => { self.touched(); }
+    init => { if (FocusRequest.follow) { self.focus(); } }
+    property <int> reveal-serial: ZonesData.reveal;
+    property <int> selected: ZonesData.selected;
+    changed reveal-serial => { self.reveal(); }
+    changed selected => { self.reveal(); }
+    changed row-height => { self.reveal(); }
+    property <length> room: scroller.height;
+    changed room => { self.reveal(); }
+
+    focus-on-click: false;
+    focus-changed-event(reason) => {
+        if (self.has-focus && reason != FocusReason.window-activation) {
+            self.keyboard = reason != FocusReason.pointer-click;
+        }
+    }
+    accessible-role: list;
+    accessible-label: "Places";
+    accessible-id: "place-list";
+
+    key-pressed(event) => {
+        // nothing behind an open overlay acts
+        if (event.modifiers.meta || ZonesData.covered) { return reject; }
+        if (event.modifiers.alt) {
+            if (event.modifiers.control) { return reject; }
+            if (event.text == Key.UpArrow) { return self.run(ZoneCommand.move-up); }
+            if (event.text == Key.DownArrow) { return self.run(ZoneCommand.move-down); }
+            return reject;
+        }
+        if (event.text == Key.LeftArrow) {
+            return self.run(event.modifiers.control ? ZoneCommand.previous-hour : ZoneCommand.previous-quarter);
+        }
+        if (event.text == Key.RightArrow) {
+            return self.run(event.modifiers.control ? ZoneCommand.next-hour : ZoneCommand.next-quarter);
+        }
+        if (event.modifiers.control) { return reject; }
+        if (event.text == Key.UpArrow) { return self.run(ZoneCommand.select-previous); }
+        if (event.text == Key.DownArrow) { return self.run(ZoneCommand.select-next); }
+        if (event.text == Key.PageUp) { return self.run(ZoneCommand.previous-day); }
+        if (event.text == Key.PageDown) { return self.run(ZoneCommand.next-day); }
+        if (event.text == Key.Home || event.text == "n" || event.text == "N") { return self.run(ZoneCommand.now); }
+        if (event.text == "h" || event.text == "H") { return self.run(ZoneCommand.set-home); }
+        if (event.text == Key.Delete) { return self.run(ZoneCommand.remove); }
+        reject
+    }
+
+    mon := Text { text: "Mon"; font-size: Tokens.font-small; font-weight: Tokens.weight-strong; visible: false; accessible-role: none; }
+    tue := Text { text: "Tue"; font-size: Tokens.font-small; font-weight: Tokens.weight-strong; visible: false; accessible-role: none; }
+    wed := Text { text: "Wed"; font-size: Tokens.font-small; font-weight: Tokens.weight-strong; visible: false; accessible-role: none; }
+    thu := Text { text: "Thu"; font-size: Tokens.font-small; font-weight: Tokens.weight-strong; visible: false; accessible-role: none; }
+    fri := Text { text: "Fri"; font-size: Tokens.font-small; font-weight: Tokens.weight-strong; visible: false; accessible-role: none; }
+    sat := Text { text: "Sat"; font-size: Tokens.font-small; font-weight: Tokens.weight-strong; visible: false; accessible-role: none; }
+    sun := Text { text: "Sun"; font-size: Tokens.font-small; font-weight: Tokens.weight-strong; visible: false; accessible-role: none; }
+
+    VerticalLayout {
+        axis := Rectangle {
+            height: ZoneDim.axis-height;
+            property <length> centre: root.label-width + (ZonesData.column + 0.5) * root.cell-width;
+            TouchArea {
+                x: root.label-width;
+                width: root.cell-width * ZonesData.columns;
+                function pick() {
+                    ZonesData.pick(-1, clamp(floor(self.mouse-x / root.cell-width), 0, ZonesData.columns - 1));
+                }
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                        root.touched();
+                        self.pick();
+                    }
+                }
+                moved => { if (self.pressed) { self.pick(); } }
+            }
+            // the stem down to the column
+            Rectangle {
+                x: axis.centre - self.width / 2;
+                y: handle.y + handle.height;
+                width: Tokens.stroke;
+                animate x { duration: Tokens.move; }
+                height: parent.height - self.y;
+                background: Tokens.tool(Tool.converter).mid;
+            }
+            handle := Rectangle {
+                x: axis.centre - self.width / 2;
+                y: Tokens.stroke;
+                width: at.preferred-width + 2 * ZoneDim.handle-padding;
+                height: ZoneDim.handle-height;
+                border-radius: Tokens.radius-item;
+                background: Tokens.tool(Tool.converter).mid;
+                animate x { duration: Tokens.move; }
+                accessible-role: text;
+                accessible-id: "zone-moment";
+                accessible-label: ZonesData.home-time;
+                at := Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: ZonesData.home-time;
+                    color: Tokens.tool(Tool.converter).on-mid;
+                    font-size: Tokens.font-small;
+                    font-weight: Tokens.weight-strong;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+        scroller := ScrollArea {
+            vertical-stretch: 1;
+            min-height: ZoneDim.row-min;
+            drag-scroll: false;
+            Rectangle {
+                height: root.rows-height + (root.more ? Tokens.space-2 + ZoneDim.add-block : 0px);
+                for row[index] in ZonesData.rows: PlaceRow {
+                    y: index * root.row-height;
+                    width: parent.width;
+                    height: root.row-height;
+                    data: row;
+                    index: index;
+                    count: root.count;
+                    label-width: root.label-width;
+                    cell-width: root.cell-width;
+                    narrow: root.narrow;
+                    short-days: root.short-days;
+                    focus-ring: root.has-focus && root.keyboard;
+                    touched => { root.touched(); }
+                }
+                // the moment, through all rows
+                Rectangle {
+                    x: root.label-width + ZonesData.column * root.cell-width;
+                    y: 0px;
+                    width: root.cell-width;
+                    height: max(0px, root.rows-height - Tokens.stroke);
+                    border-width: Tokens.stroke;
+                    border-color: Tokens.tool(Tool.converter).mid;
+                    border-radius: ZoneDim.pill-radius;
+                    animate x { duration: Tokens.move; }
+                }
+                if root.more: Rectangle {
+                    y: root.rows-height + Tokens.space-2;
+                    width: parent.width;
+                    height: ZoneDim.add-block;
+                    border-radius: Tokens.radius-block;
+                    background: Tokens.raised;
+                    accessible-role: button;
+                    accessible-label: "Add a city to compare its hours";
+                    accessible-action-default => { root.add-requested(); }
+                    TouchArea { clicked => { root.add-requested(); } }
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: Tokens.space-2;
+                        VerticalLayout {
+                            alignment: center;
+                            Icon { source: Icons.add; }
+                        }
+                        HorizontalLayout {
+                            Text {
+                                text: "Add a city";
+                                color: Tokens.tool(Tool.converter).text;
+                                font-size: ZoneDim.sentence-font;
+                                font-weight: Tokens.weight-strong;
+                                vertical-alignment: center;
+                                accessible-role: none;
+                            }
+                            Text {
+                                text: " to compare its hours";
+                                color: Tokens.text2;
+                                font-size: ZoneDim.sentence-font;
+                                vertical-alignment: center;
+                                accessible-role: none;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,118 @@
+import { Tokens, Button, ButtonKind, ToolHeader, SettingGroup, RowList, SettingRow, Disclosure, InlineMessage, Severity } from "@tt-ui/widgets.slint";
+import { AppState, ToolState } from "../state.slint";
+import { ToolArt } from "../art.slint";
+import { ToolIcons } from "icons.slint";
+import { PageBody } from "page.slint";
+import { ShortcutLine } from "shortcut-line.slint";
+
+/// Header with the master switch and the Shortcuts group. A tool adds its own groups as
+/// children, in its own file under `pages/`.
+export component ToolPage inherits Rectangle {
+    in property <int> index;
+    in property <string> description;
+    in property <bool> narrow;
+    in property <string> shortcuts-title: "Shortcuts";
+    /// Under the title of each shortcut row.
+    in property <string> shortcut-note;
+    /// A button of the header, in place of the illustration.
+    in property <string> open-label;
+    in property <string> open-id;
+    /// The illustration stays beside that button.
+    in property <bool> open-art;
+    /// The tool lists its shortcuts in a group of its own.
+    in property <bool> own-shortcuts;
+    callback open();
+    property <ToolState> tool: AppState.tools[self.index];
+    property <bool> more;
+    property <bool> has-extra: self.index == 2;
+
+    PageBody {
+        header := ToolHeader {
+            title: root.tool.name;
+            description: root.description;
+            icon: ToolIcons.large(root.tool.hue);
+            tool: root.tool.hue;
+            on: root.tool.on;
+            status: root.tool.status;
+            show-art: !root.narrow || root.open-label != "";
+            switch-id: "switch-" + root.tool.slug;
+            toggled(value) => { AppState.toggle-tool(root.index, value); }
+            if root.open-label == "" && !root.narrow: Rectangle {
+                width: 144px;
+                height: 48px;
+                ToolArt {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    hue: root.tool.hue;
+                    on: root.tool.on;
+                    scale: 2 / 3;
+                }
+            }
+            if root.open-label != "": VerticalLayout {
+                spacing: Tokens.space-2;
+                if root.open-art && !root.narrow: HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 144px;
+                        height: 48px;
+                        ToolArt {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            hue: root.tool.hue;
+                            on: root.tool.on;
+                            scale: 2 / 3;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    Button {
+                        text: root.open-label;
+                        kind: ButtonKind.primary;
+                        tool: root.tool.hue;
+                        enabled: root.tool.on;
+                        accessible-id: root.open-id;
+                        clicked => { root.open(); }
+                    }
+                }
+            }
+        }
+        if root.tool.failed: VerticalLayout {
+            padding-top: Tokens.space-4;
+            InlineMessage {
+                text: "This tool stopped after an error. Switch it off and on to try again.";
+                severity: Severity.error;
+            }
+        }
+        if !root.own-shortcuts: SettingGroup {
+            title: root.shortcuts-title;
+            enabled: root.tool.on;
+            RowList {
+                for row in root.tool.rows: VerticalLayout {
+                    if !row.extra || root.more: SettingRow {
+                        title: row.label;
+                        description: root.shortcut-note;
+                        enabled: root.tool.on;
+                        ShortcutLine { data: row; tool: root.tool.hue; enabled: root.tool.on; }
+                    }
+                }
+            }
+            if root.has-extra: HorizontalLayout {
+                alignment: start;
+                padding-top: Tokens.space-1;
+                Disclosure {
+                    text: root.more ? "Hide paste shortcuts" : "More paste shortcuts";
+                    open: root.more;
+                    tool: root.tool.hue;
+                    accessible-id: "more-shortcuts";
+                    toggled(value) => {
+                        // a recording editor may be about to disappear
+                        AppState.cancel-recording();
+                        root.more = value;
+                    }
+                }
+            }
+        }
+        @children
+    }
+}

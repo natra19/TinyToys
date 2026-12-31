@@ -1,0 +1,37 @@
+// `Frozen` and `Paused`: shape and word differ, never colour alone.
+import { Signal } from "signal.slint";
+import { Tokens, Icon, Icons } from "@tt-ui/widgets.slint";
+
+export component StateBadge inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    width: line.preferred-width;
+    height: 20px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: Tokens.radius-small;
+    border-width: Tokens.hairline;
+    border-color: Signal.edge;
+    background: Signal.surface;
+
+    accessible-role: AccessibleRole.text;
+    accessible-label: self.text;
+
+    line := HorizontalLayout {
+        padding-left: Tokens.space-1;
+        padding-right: Tokens.space-1;
+        spacing: Tokens.space-1;
+        VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; size: 12px; tint: Signal.ink; }
+        }
+        Text {
+            text: root.text;
+            color: Signal.ink;
+            font-size: Tokens.font-small;
+            font-weight: Tokens.weight-strong;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}

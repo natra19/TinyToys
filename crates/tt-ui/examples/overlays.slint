@@ -1,0 +1,85 @@
+// The in-window context menu and dialog over a scrolling list: fixture of tests/overlays.rs.
+import { Tokens, Tool, Button, ContextMenu, MenuItem, Dialog, ScrollArea, Icons } from "@tt-ui/widgets.slint";
+
+export component Overlays inherits Window {
+    in property <[MenuItem]> menu-items;
+    in property <length> menu-x: 40px;
+    in property <length> menu-y: 40px;
+    in-out property <bool> menu-open;
+    in-out property <bool> dialog-open;
+    in property <string> dialog-title;
+    in property <string> dialog-body;
+    in property <[string]> dialog-lines;
+    in property <string> confirm-text;
+    in property <string> primary-text;
+    in property <string> cancel-text: "Cancel";
+    in-out property <length> scrolled <=> area.content-y;
+    in-out property <string> log;
+    out property <bool> behind-focused: behind.has-focus;
+    public function focus-behind() { behind.focus(); }
+
+    background: Tokens.surface;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    VerticalLayout {
+        padding: Tokens.space-3;
+        spacing: Tokens.space-2;
+        behind := Button {
+            text: "Behind";
+            hint: "Select a process first.";
+            clicked => { root.log += "behind "; }
+        }
+        area := ScrollArea {
+            VerticalLayout {
+                for n in 40: Text {
+                    height: Tokens.control-height;
+                    text: "Row " + n;
+                    color: Tokens.text;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    if root.menu-open: ContextMenu {
+        width: parent.width;
+        height: parent.height;
+        accessible-id: "proc-menu";
+        tool: Tool.performance;
+        items: root.menu-items;
+        at-x: root.menu-x;
+        at-y: root.menu-y;
+        picked(id) => { root.log += "picked:" + id + " "; }
+        closed => {
+            root.log += "closed ";
+            root.menu-open = false;
+            behind.focus();
+        }
+    }
+    if root.dialog-open: Dialog {
+        width: parent.width;
+        height: parent.height;
+        tool: Tool.performance;
+        title: root.dialog-title;
+        body: root.dialog-body;
+        lines: root.dialog-lines;
+        confirm-text: root.confirm-text;
+        primary-text: root.primary-text;
+        cancel-text: root.cancel-text;
+        confirmed => {
+            root.log += "confirmed ";
+            root.dialog-open = false;
+            behind.focus();
+        }
+        primary => {
+            root.log += "primary ";
+            root.dialog-open = false;
+            behind.focus();
+        }
+        cancelled => {
+            root.log += "cancelled ";
+            root.dialog-open = false;
+            behind.focus();
+        }
+    }
+}

@@ -1,0 +1,5 @@
+# compared byte for byte by tests
+crates/tt-core/tests/golden/** -text
+# bundled third-party files, byte for byte (the build checks the hash)
+third_party/** -text
+third_party/**/*.exe binary

@@ -1,0 +1,78 @@
+import { Tokens, Tool } from "../tokens.slint";
+import { Focusable } from "base.slint";
+import { ChoiceItem } from "choice.slint";
+
+/// A segmented choice inside a page; window tabs are `TabStrip`. One tab stop; Left and Right move. The owner of `current` applies `selection-requested`.
+/// Set `focus-on-tab-navigation: false` where the window handles Tab itself.
+export component Tabs inherits Focusable {
+    in property <[ChoiceItem]> items;
+    in property <int> current;
+    in property <string> label;
+    in property <Tool> tool;
+    callback selection-requested(int);
+
+    function step(delta: int) {
+        if (self.items.length > 0) {
+            self.selection-requested(mod(self.current + delta + self.items.length, self.items.length));
+        }
+    }
+
+    width: frame.preferred-width;
+    height: Tokens.control-height;
+    horizontal-stretch: 0;
+
+    accessible-role: tab-list;
+    accessible-label: self.label;
+    accessible-enabled: self.enabled;
+    accessible-item-count: self.items.length;
+
+    key-pressed(event) => {
+        if (event.text == Key.RightArrow) { self.step(1); return accept; }
+        if (event.text == Key.LeftArrow) { self.step(-1); return accept; }
+        reject
+    }
+
+    frame := Rectangle {
+        border-radius: Tokens.radius-control;
+        // the focus shows on the frame: a ring in the chosen part would have that part's color
+        border-width: root.ring ? Tokens.stroke : Tokens.hairline;
+        border-color: root.ring ? Tokens.tool(root.tool).mid : root.enabled ? Tokens.control-border : Tokens.line;
+        background: root.enabled ? Tokens.raised : Tokens.disabled-bg;
+        HorizontalLayout {
+            padding: Tokens.stroke + Tokens.hairline;
+            spacing: Tokens.stroke;
+            for item[index] in root.items: Rectangle {
+                property <bool> on: index == root.current;
+                min-width: caption.preferred-width + 2 * Tokens.space-3;
+                border-radius: Tokens.radius-small;
+                background: self.on ? (root.enabled ? Tokens.tool(root.tool).mid : Tokens.off)
+                    : touch.has-hover && root.enabled ? Tokens.hover : transparent;
+
+                accessible-role: tab;
+                accessible-id: item.id;
+                accessible-label: item.text;
+                accessible-enabled: root.enabled;
+                accessible-item-selectable: true;
+                accessible-item-selected: self.on;
+                accessible-item-index: index;
+                accessible-action-default => { if (root.enabled) { root.selection-requested(index); } }
+
+                touch := TouchArea {
+                    enabled: root.enabled;
+                    clicked => { root.selection-requested(index); }
+                }
+                caption := Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: item.text;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    font-weight: parent.on ? Tokens.weight-strong : Tokens.weight-normal;
+                    color: !root.enabled ? (parent.on ? Tokens.off-text : Tokens.disabled)
+                        : parent.on ? Tokens.tool(root.tool).on-mid : Tokens.text;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+}

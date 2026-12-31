@@ -1,0 +1,188 @@
+import { Tokens, Tool } from "../tokens.slint";
+import { Pressable, FocusRing } from "base.slint";
+import { Button, ButtonKind } from "button.slint";
+import { KeyCaps } from "keycaps.slint";
+
+export enum ShortcutState { idle, recording, error }
+
+/// Shows a shortcut and asks Rust to record, clear or reset it; Rust captures the keys.
+/// While recording, `keys` holds the keys held so far.
+/// Accessible ids: the group has the given one, its buttons add "-keys", "-clear" and "-reset".
+export component ShortcutEditor inherits Rectangle {
+    in property <[string]> keys;
+    in property <ShortcutState> state: ShortcutState.idle;
+    in property <string> label;
+    /// Why a shortcut was refused; while recording, why the last key press was not accepted.
+    in property <string> error-text;
+    in property <bool> enabled: true;
+    in property <Tool> tool;
+    callback start();
+    callback clear();
+    callback reset();
+    callback cancel();
+    /// While recording: true when the key button has focus, so that keys are being recorded.
+    callback capture-changed(bool);
+
+    property <bool> recording: self.state == ShortcutState.recording;
+    property <bool> cancel-focused;
+    property <bool> problem: self.state == ShortcutState.error || (self.recording && self.error-text != "");
+    // the Cancel button goes away with the recording, possibly while focused
+    changed recording => { self.cancel-focused = false; }
+    property <bool> focused: record.has-focus || clear-button.has-focus || reset-button.has-focus
+        || root.cancel-focused;
+    property <bool> capturing: record.has-focus;
+    changed capturing => { if (self.recording) { self.capture-changed(self.capturing); } }
+    changed focused => { if (!self.focused && self.recording) { self.cancel(); } }
+    changed enabled => { if (!self.enabled && self.recording) { self.cancel(); } }
+
+    min-height: column.min-height;
+    preferred-width: column.preferred-width;
+    accessible-role: groupbox;
+    accessible-label: self.label + " shortcut";
+    accessible-description: self.state == ShortcutState.error ? self.error-text : "";
+    accessible-enabled: self.enabled;
+
+    // Esc cancels wherever the focus is inside the editor
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape && root.state != ShortcutState.idle) {
+                root.cancel();
+                return accept;
+            }
+            reject
+        }
+    column := VerticalLayout {
+        alignment: center;
+        spacing: root.state == ShortcutState.idle ? 0px : Tokens.space-1;
+        HorizontalLayout {
+            alignment: end;
+            record := Pressable {
+                enabled: root.enabled;
+                min-width: max(cap-row.preferred-width + 2 * Tokens.space-1, root.recording ? Tokens.number-width + Tokens.space-group : 0px);
+                height: Tokens.control-height + Tokens.stroke;
+                accessible-role: button;
+                accessible-id: root.accessible-id + "-keys";
+                accessible-label: root.label + " shortcut";
+                accessible-value: root.recording ? "Recording" : root.keys.length == 0 ? "Not set" : "Set";
+                accessible-enabled: self.enabled;
+                accessible-action-default => { if (self.enabled) { self.activated(); } }
+                activated => {
+                    self.focus();
+                    root.start();
+                }
+                // Tab leaves for Clear and Reset; every other key belongs to the recorder.
+                capture-key-pressed(event) => {
+                    if (!root.recording || event.text == Key.Tab || event.text == Key.Backtab) { return reject; }
+                    accept
+                }
+
+                Rectangle {
+                    property <bool> empty: root.keys.length == 0;
+                    y: (parent.height - self.height) / 2;
+                    height: self.empty ? Tokens.control-height : parent.height;
+                    border-radius: Tokens.radius-control;
+                    // high contrast has no fills, so the button keeps an outline there
+                    border-width: root.state == ShortcutState.error || root.recording
+                        || (Tokens.high-contrast && (self.empty || record.hovered)) ? Tokens.hairline : 0px;
+                    border-color: root.state == ShortcutState.error ? Tokens.danger
+                        : root.recording || record.hovered ? Tokens.tool(root.tool).mid : Tokens.text;
+                    background: root.recording ? Tokens.tool(root.tool).tint
+                        : self.empty ? (record.hovered ? Tokens.hover : Tokens.quiet)
+                        : record.hovered ? Tokens.quiet : transparent;
+                }
+                cap-row := HorizontalLayout {
+                    alignment: center;
+                    padding-left: root.keys.length == 0 ? Tokens.space-2 : Tokens.space-1;
+                    padding-right: self.padding-left;
+                    if root.keys.length > 0: KeyCaps { keys: root.keys; enabled: root.enabled; }
+                    if root.keys.length == 0: Text {
+                        text: root.recording ? "Press keys" : "Set shortcut";
+                        color: root.enabled ? Tokens.text : Tokens.disabled;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+                if record.ring: FocusRing { tool: root.tool; }
+            }
+        }
+        recline := Rectangle {
+            property <bool> shown: root.state != ShortcutState.idle;
+            property <bool> stack-buttons: self.shown
+                && self.width > 0px
+                && self.width < Tokens.field-width + action-buttons.preferred-width + Tokens.space-5;
+            property <length> pad-l: Tokens.space-3;
+            property <length> pad-r: Tokens.space-1;
+            property <length> pad-v: Tokens.space-1;
+            property <length> inner-w: max(0px, self.width - self.pad-l - self.pad-r);
+            property <length> content-h: self.stack-buttons
+                ? msg.preferred-height + Tokens.space-1 + action-buttons.preferred-height
+                : max(msg.preferred-height, action-buttons.preferred-height);
+
+            border-radius: Tokens.radius-item;
+            background: self.shown ? Tokens.tool(root.tool).tint : transparent;
+            height: self.shown ? self.content-h + 2 * self.pad-v : 0px;
+            min-width: self.shown ? max(Tokens.field-width, action-buttons.preferred-width) + self.pad-l + self.pad-r : 0px;
+            preferred-width: self.shown
+                ? Tokens.field-width + action-buttons.preferred-width + Tokens.space-2 + self.pad-l + self.pad-r
+                : 0px;
+            // the buttons always exist so that `focused` can see them; hidden they take no focus
+            msg := Text {
+                visible: recline.shown;
+                x: recline.pad-l;
+                y: recline.stack-buttons ? recline.pad-v : (recline.height - self.height) / 2;
+                width: recline.stack-buttons
+                    ? recline.inner-w
+                    : max(0px, recline.inner-w - action-buttons.preferred-width - Tokens.space-2);
+                height: recline.shown ? self.preferred-height : 0px;
+                text: root.problem ? root.error-text : "Press the new shortcut. Esc to cancel.";
+                color: root.problem ? Tokens.danger : Tokens.text;
+                font-size: Tokens.font-small;
+                font-weight: root.problem ? Tokens.weight-strong : Tokens.weight-normal;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                accessible-id: root.accessible-id + "-message";
+            }
+            Rectangle {
+                visible: recline.shown;
+                x: recline.stack-buttons
+                    ? recline.pad-l
+                    : max(recline.pad-l, recline.width - recline.pad-r - self.width);
+                y: recline.stack-buttons
+                    ? recline.pad-v + msg.height + Tokens.space-1
+                    : (recline.height - self.height) / 2;
+                width: action-buttons.preferred-width;
+                height: recline.shown ? action-buttons.preferred-height : 0px;
+                action-buttons := HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    clear-button := Button {
+                        text: "Clear";
+                        tool: root.tool;
+                        enabled: root.enabled && recline.shown;
+                        on-block: true;
+                        accessible-id: root.accessible-id + "-clear";
+                        clicked => { root.clear(); }
+                    }
+                    reset-button := Button {
+                        text: "Reset to default";
+                        tool: root.tool;
+                        enabled: root.enabled && recline.shown;
+                        on-block: true;
+                        accessible-id: root.accessible-id + "-reset";
+                        clicked => { root.reset(); }
+                    }
+                    if root.recording: Button {
+                        text: "Cancel";
+                        tool: root.tool;
+                        on-block: true;
+                        accessible-id: root.accessible-id + "-cancel";
+                        clicked => { root.cancel(); }
+                        changed has-focus => { root.cancel-focused = self.has-focus; }
+                    }
+                }
+            }
+        }
+    }
+    }
+}

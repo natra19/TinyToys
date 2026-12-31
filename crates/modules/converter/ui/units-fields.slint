@@ -1,0 +1,170 @@
+// The two large fields of the Units tab: the input and the editable result.
+import { Tokens, Tool, FocusTip } from "@tt-ui/widgets.slint";
+import { TipBox } from "@tt-ui/widgets/base.slint";
+import { Dim } from "parts.slint";
+
+/// A single line of text that scrolls sideways to keep the cursor in sight.
+component ScrollingInput inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <length> font-size;
+    out property <bool> has-focus: input.has-focus;
+    in property <bool> select-on-focus;
+    callback edited(string);
+    callback key(KeyEvent) -> EventResult;
+    callback focused();
+
+    clip: true;
+    forward-focus: input;
+    public function grab() { input.focus(); }
+
+    input := TextInput {
+        property <length> shift;
+        x: min(0px, max(self.shift, parent.width - self.width));
+        width: max(parent.width, self.preferred-width);
+        height: parent.height;
+        vertical-alignment: center;
+        single-line: true;
+        color: Tokens.text;
+        font-size: root.font-size;
+        font-weight: Tokens.weight-strong;
+        selection-background-color: Tokens.tool(Tool.converter).mid;
+        selection-foreground-color: Tokens.tool(Tool.converter).on-mid;
+        accessible-role: none;
+        edited => { root.edited(self.text); }
+        key-pressed(event) => { root.key(event) }
+        cursor-position-changed(at) => {
+            if (at.x + self.shift < 0px) {
+                self.shift = -at.x;
+            } else if (at.x + self.shift > parent.width - Tokens.stroke) {
+                self.shift = parent.width - at.x - Tokens.stroke;
+            }
+        }
+        changed has-focus => {
+            if (self.has-focus) {
+                if (root.select-on-focus) { self.select-all(); }
+                root.focused();
+            }
+        }
+    }
+}
+
+/// What is typed: a number, or a value with its units.
+export component UnitInput inherits Rectangle {
+    in-out property <string> text <=> field.text;
+    in property <string> label;
+    in property <string> placeholder;
+    out property <bool> has-focus: field.has-focus;
+    callback edited(string);
+    callback key(KeyEvent) -> EventResult;
+    callback focused();
+
+    height: Dim.input-height;
+    forward-focus: field;
+    border-radius: Tokens.radius-control;
+    border-width: field.has-focus ? Tokens.stroke : Tokens.hairline;
+    border-color: field.has-focus ? Tokens.tool(Tool.converter).mid : Tokens.control-border;
+    background: Tokens.raised;
+
+    accessible-role: text-input;
+    accessible-label: self.label;
+    accessible-value <=> field.text;
+    accessible-placeholder-text: self.placeholder;
+    accessible-action-default => { field.grab(); }
+    accessible-action-set-value(value) => {
+        field.text = value;
+        self.edited(value);
+    }
+
+    if field.text == "": Text {
+        x: Tokens.space-2 + Tokens.stroke;
+        width: parent.width - 2 * self.x;
+        height: parent.height;
+        text: root.placeholder;
+        color: Tokens.text2;
+        font-size: Tokens.font-live;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    field := ScrollingInput {
+        x: Tokens.space-2 + Tokens.stroke;
+        width: parent.width - 2 * self.x;
+        height: parent.height;
+        font-size: Tokens.font-live;
+        edited(text) => { root.edited(text); }
+        key(event) => { root.key(event) }
+        focused => { root.focused(); }
+    }
+}
+
+/// The result: large digits over a line, editable. A long value steps down in size, and past
+/// the smallest size scrolls, with the whole value as its tooltip.
+export component ResultField inherits Rectangle {
+    in-out property <string> text <=> field.text;
+    in property <string> label;
+    out property <bool> has-focus: field.has-focus;
+    callback edited(string);
+    callback key(KeyEvent) -> EventResult;
+
+    property <length> room: field.width - Tokens.stroke;
+    // the width at the largest size; the others scale from it
+    property <length> wide: measure.preferred-width;
+    property <length> size: self.wide <= self.room ? Tokens.font-focal
+        : self.wide * (Tokens.font-live / Tokens.font-focal) <= self.room ? Tokens.font-live
+        : self.wide * (Tokens.font-title / Tokens.font-focal) <= self.room ? Tokens.font-title
+        : self.wide * (Tokens.font-block / Tokens.font-focal) <= self.room ? Tokens.font-block
+        : Tokens.font-body;
+    out property <bool> cut: self.wide * (Tokens.font-body / Tokens.font-focal) > self.room;
+    property <string> tip: self.cut ? field.text : "";
+    property <bool> tip-wanted: field.has-focus && self.cut;
+    property <int> tip-serial;
+    changed tip-wanted => {
+        if (self.tip-wanted) {
+            self.tip-serial = FocusTip.show(self.tip, self.absolute-position.x,
+                self.absolute-position.y + self.height + Tokens.tooltip-offset);
+        } else {
+            FocusTip.hide(self.tip-serial);
+        }
+    }
+
+    height: Dim.input-height;
+    forward-focus: field;
+    background: field.has-focus ? Tokens.raised : transparent;
+
+    accessible-role: text-input;
+    accessible-label: self.label;
+    accessible-value <=> field.text;
+    accessible-description: self.tip;
+    accessible-action-default => { field.grab(); }
+    accessible-action-set-value(value) => {
+        field.text = value;
+        self.edited(value);
+    }
+
+    measure := Text {
+        x: 0px;
+        y: 0px;
+        visible: false;
+        text: field.text;
+        font-size: Tokens.font-focal;
+        font-weight: Tokens.weight-strong;
+        accessible-role: none;
+    }
+    field := ScrollingInput {
+        x: Tokens.stroke;
+        width: parent.width - 2 * self.x;
+        height: parent.height;
+        font-size: root.size;
+        select-on-focus: true;
+        edited(text) => { root.edited(text); }
+        key(event) => { root.key(event) }
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: field.has-focus ? Tokens.stroke + Tokens.hairline : Tokens.stroke;
+        background: field.has-focus ? Tokens.tool(Tool.converter).mid : Tokens.control-border;
+    }
+    if root.cut: Tooltip {
+        TipBox { text: root.tip; }
+    }
+}

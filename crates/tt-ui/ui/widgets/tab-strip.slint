@@ -1,0 +1,142 @@
+// Style v4 tabs: icon and name, a pale tint and a 2 px bar that slide to the selected tab.
+// Keys and accessibility are those of `Tabs` (tabs.slint).
+import { Tokens, Tool } from "../tokens.slint";
+import { Focusable, FocusRing, FocusTip, Icon, TipBox } from "base.slint";
+import { ChoiceItem } from "choice.slint";
+
+/// One tab stop; Left and Right move. The owner of `current` applies `selection-requested`.
+export component TabStrip inherits Focusable {
+    in property <[ChoiceItem]> items;
+    /// One per item, in order; a shorter list leaves the rest without an icon.
+    in property <[image]> icons;
+    /// One per item, like `icons`: the pointer's tooltip and the description of the tab, and
+    /// shown below the selected tab while the strip has keyboard focus.
+    in property <[string]> tips;
+    /// Off in a narrow window, so that the strip fits.
+    in property <bool> show-icons: true;
+    /// At each side of a tab; less where a window is narrow.
+    in property <length> item-padding: Tokens.space-3;
+    in property <int> current;
+    in property <string> label;
+    in property <Tool> tool;
+    callback selection-requested(int);
+
+    // where the selected tab is; the marker follows
+    property <length> marker-x;
+    property <length> marker-width;
+    // nothing slides while the strip first appears
+    property <bool> moved;
+    changed current => { self.moved = true; }
+
+    function step(delta: int) {
+        if (self.items.length > 0) {
+            self.selection-requested(mod(self.current + delta + self.items.length, self.items.length));
+        }
+    }
+
+    width: row.preferred-width;
+    height: Tokens.control-height;
+    horizontal-stretch: 0;
+
+    accessible-role: tab-list;
+    accessible-label: self.label;
+    accessible-enabled: self.enabled;
+    accessible-item-count: self.items.length;
+
+    key-pressed(event) => {
+        if (event.text == Key.RightArrow) { self.step(1); return accept; }
+        if (event.text == Key.LeftArrow) { self.step(-1); return accept; }
+        reject
+    }
+
+    if root.marker-width > 0px: Rectangle {
+        x: root.marker-x;
+        width: root.marker-width;
+        border-radius: Tokens.radius-item;
+        background: Tokens.tool(root.tool).tint;
+        animate x, width { duration: root.moved ? Tokens.move : 0ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+        Rectangle {
+            x: Tokens.space-2;
+            y: parent.height - self.height;
+            width: parent.width - 2 * self.x;
+            height: Tokens.stroke;
+            border-radius: self.height / 2;
+            background: root.enabled ? Tokens.tool(root.tool).mid : Tokens.disabled;
+        }
+    }
+
+    row := HorizontalLayout {
+        spacing: Tokens.space-1;
+        for item[index] in root.items: cell := Rectangle {
+            property <bool> on: index == root.current;
+            property <length> at: self.on ? self.x : -1px;
+            property <length> span: self.on ? self.width : 0px;
+            function place() {
+                if (self.on) {
+                    root.marker-x = self.x;
+                    root.marker-width = self.width;
+                }
+            }
+            changed at => { self.place(); }
+            changed span => { self.place(); }
+            init => { self.place(); }
+
+            property <string> tip: index < root.tips.length ? root.tips[index] : "";
+            property <string> focus-tip: self.on && root.ring ? self.tip : "";
+            property <int> tip-serial;
+            function show-tip() {
+                if (self.focus-tip != "") {
+                    self.tip-serial = FocusTip.show(self.focus-tip, self.absolute-position.x,
+                        self.absolute-position.y + self.height + Tokens.tooltip-offset);
+                } else {
+                    FocusTip.hide(self.tip-serial);
+                }
+            }
+            changed focus-tip => { self.show-tip(); }
+
+            border-radius: Tokens.radius-item;
+            background: !self.on && touch.has-hover && root.enabled ? Tokens.hover : transparent;
+            animate background { duration: Tokens.move; }
+
+            accessible-role: tab;
+            accessible-id: item.id;
+            accessible-label: item.text;
+            accessible-description: self.tip;
+            accessible-enabled: root.enabled;
+            accessible-item-selectable: true;
+            accessible-item-selected: self.on;
+            accessible-item-index: index;
+            accessible-action-default => { if (root.enabled) { root.selection-requested(index); } }
+
+            touch := TouchArea {
+                enabled: root.enabled;
+                clicked => { root.selection-requested(index); }
+            }
+            HorizontalLayout {
+                padding-left: root.item-padding;
+                padding-right: root.item-padding;
+                spacing: Tokens.space-2;
+                alignment: center;
+                if root.show-icons && index < root.icons.length: VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        source: root.icons[index];
+                        size: Tokens.icon-small;
+                        tint: root.enabled ? Tokens.tool(root.tool).text : Tokens.disabled;
+                    }
+                }
+                Text {
+                    text: item.text;
+                    vertical-alignment: center;
+                    font-weight: cell.on ? Tokens.weight-strong : Tokens.weight-normal;
+                    color: root.enabled ? Tokens.text : Tokens.disabled;
+                    accessible-role: none;
+                }
+            }
+            if root.ring && self.on: FocusRing { tool: root.tool; radius: Tokens.radius-item; inset: true; }
+            if self.tip != "": Tooltip {
+                TipBox { text: cell.tip; }
+            }
+        }
+    }
+}

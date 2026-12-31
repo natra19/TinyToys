@@ -1,0 +1,223 @@
+// The Performance tab: the device rail and the pane of the selected device.
+import { Tokens, ScrollArea, Pressable, Icon, Icons } from "@tt-ui/widgets.slint";
+import { PerfData, RailItem, RailKey } from "data.slint";
+import { Signal, Size } from "signal.slint";
+import { Pane } from "pane.slint";
+import { HistoryPane, HistData } from "history.slint";
+
+component Entry inherits Pressable {
+    in property <RailItem> item;
+    in property <bool> current;
+    in property <bool> ringed;
+    property <color> mark: Signal.resource(self.item.kind);
+    property <color> ink: self.current ? Signal.selection-ink : Signal.ink;
+    height: Size.compact ? 50px : Size.wide ? 83px : 65px;
+    accessible-role: list-item;
+    accessible-id: self.item.id;
+    accessible-label: self.item.label;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.current;
+    accessible-action-default => { self.activated(); }
+    focus-on-tab-navigation: false;
+
+    Rectangle {
+        border-radius: Tokens.radius-item;
+        background: root.current ? (Tokens.high-contrast ? Signal.selection : Signal.tint(root.mark, 0.12))
+            : root.hovered ? Signal.quiet : transparent;
+        clip: true;
+        if root.current: Rectangle {
+            x: 0;
+            width: 3px;
+            background: Tokens.high-contrast ? Signal.selection-ink : root.mark;
+        }
+    }
+    HorizontalLayout {
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-2;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            min-width: 0;
+            spacing: 2px;
+            HorizontalLayout {
+                spacing: Tokens.space-1;
+                VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        source: root.item.kind == 0 ? Icons.developer-board : root.item.kind == 1 ? Icons.ram
+                            : root.item.kind == 2 ? Icons.hard-drive : root.item.kind == 3 ? Icons.wifi-1
+                            : root.item.kind == 4 ? Icons.cube : Icons.battery-8;
+                        size: 14px;
+                        tint: root.current && Tokens.high-contrast ? root.ink : root.mark;
+                    }
+                }
+                Text {
+                    text: root.item.name;
+                    color: root.ink;
+                    font-size: Tokens.font-small;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                    accessible-role: none;
+                }
+            }
+            Text {
+                text: root.item.value;
+                color: root.ink;
+                font-size: Tokens.font-block;
+                font-weight: Tokens.weight-strong;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+        if !Size.compact: Rectangle {
+            width: Size.wide ? 85px : 62px;
+            Image {
+                x: 0;
+                y: (parent.height - self.height) / 2;
+                width: self.source.width * 1phx;
+                height: self.source.height * 1phx;
+                source: root.item.spark;
+                accessible-role: none;
+            }
+        }
+    }
+    if root.ring || root.ringed: Rectangle {
+        border-width: Tokens.stroke;
+        border-color: root.current && Tokens.high-contrast ? Signal.selection-ink : Signal.accent;
+        border-radius: Tokens.radius-item;
+    }
+}
+
+/// The History entry, at the bottom and outside the scrolling list.
+component HistoryEntry inherits Pressable {
+    in property <bool> ringed;
+    property <color> ink: HistData.shown ? Signal.selection-ink : Signal.ink;
+    height: 32px;
+    accessible-role: list-item;
+    accessible-id: "hist-entry";
+    accessible-label: "History";
+    accessible-item-selectable: true;
+    accessible-item-selected: HistData.shown;
+    accessible-action-default => { self.activated(); }
+    focus-on-tab-navigation: false;
+
+    Rectangle {
+        border-radius: Tokens.radius-item;
+        background: HistData.shown ? Signal.selection : root.hovered ? Signal.quiet : transparent;
+        clip: true;
+        if HistData.shown: Rectangle {
+            x: 0;
+            width: 3px;
+            background: Tokens.high-contrast ? Signal.selection-ink : Signal.accent;
+        }
+    }
+    HorizontalLayout {
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-3;
+        spacing: Tokens.space-2;
+        VerticalLayout {
+            alignment: center;
+            Icon { source: Icons.clock; size: Tokens.icon-small; tint: root.ink; }
+        }
+        Text {
+            text: "History";
+            color: root.ink;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+        Text {
+            text: "Ctrl+H";
+            color: HistData.shown ? Signal.selection-ink2 : Signal.ink2;
+            font-size: Tokens.font-small;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    if root.ring || root.ringed: Rectangle {
+        border-width: Tokens.stroke;
+        border-color: HistData.shown && Tokens.high-contrast ? Signal.selection-ink : Signal.accent;
+        border-radius: Tokens.radius-item;
+    }
+}
+
+component Rail inherits Rectangle {
+    property <length> pad: Size.compact ? 5px : 8px;
+    background: Signal.surface;
+    border-radius: Tokens.radius-block;
+    border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+    border-color: Signal.rule;
+    keys := FocusScope {
+        accessible-role: list;
+        accessible-label: "Devices";
+        accessible-id: "perf-devices";
+        property <int> serial: PerfData.focus-serial;
+        changed serial => { self.focus(); }
+        init => { if (PerfData.take-focus) { self.focus(); } }
+        key-pressed(e) => {
+            if (e.text == Key.UpArrow) { PerfData.rail-key(RailKey.up); return accept; }
+            if (e.text == Key.DownArrow) { PerfData.rail-key(RailKey.down); return accept; }
+            if (e.text == Key.Home) { PerfData.rail-key(RailKey.home); return accept; }
+            if (e.text == Key.End) { PerfData.rail-key(RailKey.end); return accept; }
+            reject
+        }
+        // the size of the sparklines, told even before there is one
+        probe := Rectangle {
+            width: Size.wide ? 85px : 62px;
+            height: Size.wide ? 48px : 34px;
+            property <int> pw: round(self.width / 1phx);
+            property <int> ph: round(self.height / 1phx);
+            function tell() { PerfData.graph-sized(-1, self.pw, self.ph); }
+            changed pw => { self.tell(); }
+            changed ph => { self.tell(); }
+            init => { self.tell(); }
+        }
+        devices := ScrollArea {
+            x: root.pad;
+            y: root.pad;
+            width: parent.width - 2 * root.pad;
+            height: parent.height - entry.height - 3 * root.pad;
+            VerticalLayout {
+                alignment: start;
+                spacing: Tokens.space-1;
+                for item[i] in PerfData.devices: Entry {
+                    item: item;
+                    current: i == PerfData.selected && !HistData.shown;
+                    ringed: i == PerfData.selected && !HistData.shown && keys.has-focus;
+                    activated => { keys.focus(); PerfData.device-chosen(i); }
+                }
+            }
+        }
+        entry := HistoryEntry {
+            x: root.pad;
+            y: parent.height - self.height - root.pad;
+            width: parent.width - 2 * root.pad;
+            ringed: HistData.shown && keys.has-focus;
+            activated => { keys.focus(); HistData.entry-clicked(); }
+        }
+    }
+}
+
+export component PerformancePage inherits Rectangle {
+    in property <length> window-width;
+    property <length> left: Size.inset + Size.rail + Size.gap;
+    Rail {
+        x: Size.inset;
+        y: Size.inset;
+        width: Size.rail;
+        height: parent.height - 2 * Size.inset;
+    }
+    if HistData.shown: HistoryPane {
+        x: root.left;
+        y: Size.inset;
+        width: parent.width - root.left - Size.inset;
+        height: parent.height - 2 * Size.inset;
+    }
+    if !HistData.shown: Pane {
+        x: root.left;
+        width: parent.width - root.left;
+        height: parent.height;
+    }
+}

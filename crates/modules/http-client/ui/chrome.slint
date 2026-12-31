@@ -1,0 +1,222 @@
+// The sidebar, the request tabs and the URL row.
+import { Tokens, Tool, Icons, Button, ButtonKind, IconButton, FocusRing, Icon, Focusable } from "@tt-ui/widgets.slint";
+import { HttpData, TabItem } from "data.slint";
+import { Field } from "field.slint";
+import { Badge, Ink } from "common.slint";
+import { EnvButton } from "env_picker.slint";
+
+component RequestTab inherits Rectangle {
+    in property <TabItem> tab;
+    in property <int> index;
+    property <bool> on: self.index == HttpData.active && !HttpData.history-open;
+    background: self.on ? Tokens.surface : area.has-hover ? Tokens.hover : transparent;
+    accessible-role: AccessibleRole.tab;
+    accessible-label: root.tab.method + " " + root.tab.title + (root.tab.unsaved ? ", Unsaved" : "");
+    accessible-item-selectable: true;
+    accessible-item-selected: self.on;
+    accessible-item-index: root.index;
+    accessible-action-default => { HttpData.act("tab", root.index); }
+    area := TouchArea {
+        clicked => { HttpData.act("tab", root.index); }
+    }
+    HorizontalLayout {
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-1;
+        spacing: Tokens.space-2;
+        Text {
+            text: root.tab.method;
+            color: Ink.method(root.tab.method);
+            font-size: Tokens.font-small;
+            font-weight: Tokens.weight-strong;
+            vertical-alignment: center;
+            accessible-role: AccessibleRole.none;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.tab.title;
+            color: Tokens.text;
+            font-italic: root.tab.preview;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: AccessibleRole.none;
+        }
+        if root.tab.unsaved && root.width >= 200px: Text {
+            text: "Unsaved";
+            color: Tokens.text2;
+            font-size: Tokens.font-small;
+            vertical-alignment: center;
+            accessible-role: AccessibleRole.none;
+        }
+        if root.tab.unsaved && root.width < 200px: VerticalLayout {
+            alignment: center;
+            Rectangle { width: 8px; height: 8px; border-radius: 4px; background: Tokens.tool(Tool.http).mid; }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.dismiss;
+                label: "Close " + root.tab.title;
+                tool: Tool.http;
+                height: 26px;
+                width: 26px;
+                clicked => { HttpData.act("close-tab", root.index); }
+            }
+        }
+    }
+    if root.on: Rectangle {
+        y: parent.height - self.height;
+        height: Tokens.stroke;
+        background: Tokens.tool(Tool.http).mid;
+    }
+}
+
+export component TabBar inherits Rectangle {
+    height: 40px;
+    background: Tokens.bg;
+    accessible-role: AccessibleRole.tab-list;
+    accessible-label: "Request tabs";
+    accessible-id: "http-tabs";
+    HorizontalLayout {
+        padding-right: Tokens.space-2;
+        spacing: Tokens.space-1;
+        if HttpData.drawer: VerticalLayout {
+            alignment: center;
+            padding-left: Tokens.space-1;
+            IconButton {
+                icon: Icons.apps-list;
+                label: "Sidebar";
+                hint: "Sidebar (Ctrl+B)";
+                tool: Tool.http;
+                clicked => { HttpData.act("sidebar", 0); }
+            }
+        }
+        scroller := Flickable {
+            horizontal-stretch: 1;
+            // tabs shrink to 120 before the strip scrolls
+            property <length> each: clamp(self.width / max(1, HttpData.tabs.length), 120px, 220px);
+            content-width: self.each * HttpData.tabs.length;
+            property <int> active: HttpData.active;
+            changed active => {
+                if (self.active * self.each + self.content-x < 0px) {
+                    self.content-x = -self.active * self.each;
+                } else if ((self.active + 1) * self.each + self.content-x > self.width) {
+                    self.content-x = self.width - (self.active + 1) * self.each;
+                }
+            }
+            for tab[index] in HttpData.tabs: RequestTab {
+                x: index * scroller.each;
+                y: 0;
+                width: scroller.each;
+                height: scroller.height;
+                tab: tab;
+                index: index;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.add;
+                label: "New tab";
+                hint: "New tab (Ctrl+T)";
+                tool: Tool.http;
+                clicked => { HttpData.act("new-tab", 0); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            EnvButton { }
+        }
+    }
+}
+
+export component UrlRow inherits Rectangle {
+    height: 52px;
+    background: Tokens.surface;
+    public function focus-url() { url.focus-all(); }
+    out property <bool> url-focused: url.has-focus;
+    property <int> serial: HttpData.url-focus-serial;
+    changed serial => { url.focus-all(); }
+    HorizontalLayout {
+        padding: 10px;
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-3;
+        spacing: Tokens.space-2;
+        method := Focusable {
+            width: 112px;
+            accessible-role: AccessibleRole.combobox;
+            accessible-label: "Method";
+            accessible-id: "http-method";
+            accessible-value: HttpData.method;
+            accessible-action-default => { HttpData.act("method-menu", 0); }
+            key-pressed(e) => {
+                if (e.text == Key.Return || e.text == " ") { HttpData.act("method-menu", 0); return accept; }
+                reject
+            }
+            Rectangle {
+                border-width: Tokens.hairline;
+                border-color: Tokens.control-border;
+                border-radius: Tokens.radius-control;
+                background: press.has-hover ? Tokens.hover : Tokens.raised;
+                HorizontalLayout {
+                    padding-left: Tokens.space-2;
+                    padding-right: Tokens.space-2;
+                    spacing: Tokens.space-1;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: HttpData.method;
+                        color: Ink.method(HttpData.method);
+                        font-weight: Tokens.weight-strong;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        accessible-role: AccessibleRole.none;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Icon { source: Icons.chevron-down; size: Tokens.icon-small; }
+                    }
+                }
+            }
+            press := TouchArea { clicked => { HttpData.act("method-menu", 0); } }
+            if method.ring: FocusRing { tool: Tool.http; }
+        }
+        url := Field {
+            horizontal-stretch: 1;
+            key: "url";
+            id: "http-url";
+            label: "URL";
+            placeholder: "Enter a URL, or paste a cURL command";
+            value: HttpData.url;
+            marks: HttpData.url-marks;
+            report-caret: true;
+        }
+        if HttpData.unchecked: VerticalLayout {
+            alignment: center;
+            Badge { text: HttpData.drawer ? "Unchecked" : "Certificate not checked"; }
+        }
+        Button {
+            width: 88px;
+            text: HttpData.sending ? "Cancel" : "Send";
+            hint: HttpData.sending ? "Cancel (Esc)" : "Send (Ctrl+Enter)";
+            kind: HttpData.sending ? ButtonKind.secondary : ButtonKind.primary;
+            tool: Tool.http;
+            accessible-id: "http-send";
+            clicked => { HttpData.act("send", 0); }
+        }
+        IconButton {
+            icon: Icons.save;
+            label: "Save";
+            hint: "Save (Ctrl+S)";
+            tool: Tool.http;
+            accessible-id: "http-save";
+            clicked => { HttpData.act("save", 0); }
+        }
+        if !HttpData.drawer: IconButton {
+            icon: Icons.copy;
+            label: "Copy as cURL";
+            hint: "Copy as cURL (Ctrl+Shift+C)";
+            tool: Tool.http;
+            accessible-id: "http-curl";
+            clicked => { HttpData.act("copy-curl", 0); }
+        }
+    }
+}
