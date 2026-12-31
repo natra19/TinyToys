@@ -107,10 +107,12 @@ Invoke-Tool $makepri @('new', '/pr', $layout, '/cf', $config, '/mn', $manifestPa
     '/of', (Join-Path $layout 'resources.pri'), '/o')
 
 # added after makepri, which would read "-x64" in a file name as a resource qualifier
-# the same names as apps/tinytoys/build.rs gives them
-foreach ($name in 'tinytoys.exe', 'PresentMon-2.6.1-x64.exe', 'PresentMon-LICENSE.txt',
-    'PresentMon-THIRD_PARTY.txt', 'PresentMon-CEREAL.txt') {
-    Copy-Item (Join-Path $release $name) $layout
+Copy-Item (Join-Path $release 'tinytoys.exe') $layout
+# the same names as apps/tinytoys/build.rs gives them, which also checks the hash of the program
+$presentmon = Join-Path $root 'third_party\presentmon'
+Copy-Item (Join-Path $presentmon 'PresentMon-2.6.1-x64.exe') $layout
+foreach ($name in 'LICENSE.txt', 'THIRD_PARTY.txt', 'CEREAL.txt') {
+    Copy-Item (Join-Path $presentmon $name) (Join-Path $layout "PresentMon-$name")
 }
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $layout 'LICENSE.txt')
 Copy-Item (Join-Path $root 'NOTICE') (Join-Path $layout 'NOTICE.txt')

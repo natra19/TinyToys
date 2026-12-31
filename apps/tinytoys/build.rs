@@ -89,11 +89,13 @@ fn delay_load_media_foundation() {
 }
 
 fn bundle_presentmon() -> Result<(), Box<dyn Error>> {
-    // OUT_DIR is <profile>/build/<package>-<hash>/out
+    // OUT_DIR is <profile>/build/<package>-<hash>/out, in newer Cargo versions
+    // <profile>/build/<package>/<hash>/out
     let out = std::env::var("OUT_DIR")?;
     let profile = Path::new(&out)
         .ancestors()
-        .nth(3)
+        .find(|folder| folder.ends_with("build"))
+        .and_then(Path::parent)
         .ok_or("OUT_DIR has no profile folder")?;
     for (name, placed) in PRESENTMON_FILES {
         let source = Path::new(PRESENTMON_DIR).join(name);
