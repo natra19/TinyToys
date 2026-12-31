@@ -52,7 +52,7 @@ jobs:
           # without any of them the script builds its local test identity
           ./packaging/build.ps1 -Portable -Installer @identity
       # Straight from this job: release files do not count towards the artifact storage quota.
-      # The msix is unsigned (the Store signs it), so Windows will not install it.
+      # The msix stays out: it is unsigned (the Store signs it), so Windows will not install it.
       - name: Draft the release
         if: github.event_name == 'push'
         env:
@@ -60,8 +60,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           Set-Location target/tinytoys-msix
-          Get-ChildItem *.msix | Rename-Item -NewName { $_.BaseName + '_store-upload.msix' }
-          $files = Get-ChildItem *_setup.exe, *_portable.zip, *_store-upload.msix
+          $files = Get-ChildItem *_setup.exe, *_portable.zip
           $files | ForEach-Object { "$((Get-FileHash $_).Hash.ToLowerInvariant())  $($_.Name)" } |
               Set-Content SHA256SUMS.txt
           # the section of this version in the changelog, then the downloads
