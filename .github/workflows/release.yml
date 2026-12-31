@@ -1,5 +1,6 @@
 name: Release
 
+# The checks and tests are run before tagging, not here.
 # A tag "v<version>" drafts a release. A manual run is a dry run: it does everything but that.
 on:
   push:
@@ -14,52 +15,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check:
-    runs-on: windows-2025
-    timeout-minutes: 90
-    steps:
-      - name: Allow long paths in git
-        run: git config --global core.longpaths true
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # one command per step: a step only fails on the exit code of its last command
-      - name: Format
-        run: cargo fmt --all --check
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      # the release binary is used because cargo-deny-action runs on Linux only, where the
-      # Windows toolchain of rust-toolchain.toml cannot be installed
-      - name: Get cargo-deny
-        env:
-          VERSION: 0.22.3
-          SHA256: 244ce1116e926a0c16dec32fffcaac92f6580c14768c8609c3be6861291d724c
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $name = "cargo-deny-$env:VERSION-x86_64-pc-windows-msvc"
-          $archive = Join-Path $env:RUNNER_TEMP "$name.tar.gz"
-          Invoke-WebRequest "https://github.com/EmbarkStudios/cargo-deny/releases/download/$env:VERSION/$name.tar.gz" -OutFile $archive
-          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:SHA256) { throw 'cargo-deny: wrong SHA-256' }
-          tar -xzf $archive -C $env:RUNNER_TEMP
-          if ($LASTEXITCODE -ne 0) { throw 'cargo-deny: cannot unpack' }
-          Join-Path $env:RUNNER_TEMP $name | Add-Content $env:GITHUB_PATH
-      - name: Check dependencies
-        run: cargo deny --locked check
-
-  test:
-    runs-on: windows-2025
-    timeout-minutes: 120
-    steps:
-      - name: Allow long paths in git
-        run: git config --global core.longpaths true
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Test
-        run: cargo test --workspace --locked
-
   package:
     runs-on: windows-2025
     timeout-minutes: 90
@@ -107,7 +62,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [check, test, package]
+    needs: package
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
