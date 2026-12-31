@@ -3,13 +3,15 @@
 Builds the TinyToys MSIX package for the Microsoft Store (x64).
 .DESCRIPTION
 Without the three identity parameters the package carries local test
-values and cannot be uploaded.
+values and cannot be uploaded. -Portable also writes a zip of the same
+binary that runs without installing.
 #>
 param(
     [string]$IdentityName,
     [string]$Publisher,
     [string]$PublisherDisplayName,
     [string]$Version,
+    [switch]$Portable,
     # sign with a throwaway self-signed certificate, for local installs only
     [switch]$TestSign
 )
@@ -114,6 +116,15 @@ Copy-Item (Join-Path $root 'LICENSE') (Join-Path $layout 'LICENSE.txt')
 Copy-Item (Join-Path $root 'NOTICE') (Join-Path $layout 'NOTICE.txt')
 & (Join-Path $PSScriptRoot 'notices.ps1') -OutFile (Join-Path $layout 'THIRD-PARTY-NOTICES.txt')
 
+if ($Portable) {
+    # picked from the package layout, so it holds the same binary and notices
+    $zip = Join-Path $work "TinyToys_${cargoVersion}_x64_portable.zip"
+    $files = 'tinytoys.exe', 'PresentMon-2.6.1-x64.exe', 'PresentMon-LICENSE.txt',
+        'PresentMon-THIRD_PARTY.txt', 'PresentMon-CEREAL.txt', 'LICENSE.txt', 'NOTICE.txt',
+        'THIRD-PARTY-NOTICES.txt' | ForEach-Object { Join-Path $layout $_ }
+    Compress-Archive -LiteralPath $files -DestinationPath $zip -Force
+}
+
 $suffix = if ($local) { '_localtest' } else { '' }
 $package = Join-Path $work "TinyToys_${Version}_x64$suffix.msix"
 Invoke-Tool $makeappx @('pack', '/o', '/h', 'SHA256', '/d', $layout, '/p', $package)
@@ -152,5 +163,9 @@ if ($TestSign) {
 Write-Output "Package: $package"
 Write-Output "Version: $Version"
 Write-Output "SHA-256: $((Get-FileHash $package -Algorithm SHA256).Hash.ToLowerInvariant())"
+if ($Portable) {
+    Write-Output "Portable: $zip"
+    Write-Output "SHA-256: $((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant())"
+}
 if ($local) { Write-Warning 'Local test identity: this package cannot be uploaded to the Store.' }
 elseif ($TestSign) { Write-Warning 'Test-signed: upload a package built without -TestSign.' }
