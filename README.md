@@ -8,7 +8,7 @@ TinyToys brings 12 tools to the Windows system tray. Choose the ones you use and
 - **Performance** can log CPU and memory use so you can investigate a slowdown later.
 - **HTTP Client** breaks down request times by stage, including each redirect.
 
-[Build from source](#build-from-source) · [Default shortcuts](#default-shortcuts) · [Privacy and permissions](#privacy-and-permissions)
+[Build from source](#build-from-source) · [Default shortcuts](#default-shortcuts)
 
 <img src="assets/readme/overview.png" width="800" alt="Overview with switches and keyboard shortcuts for individual tools">
 
@@ -65,14 +65,6 @@ cargo run --release -p tinytoys
 TinyToys starts in the system tray. Click its icon to open settings.
 
 Screen recording requires Windows 10 version 2004 or later. On Windows N editions, install the Media Feature Pack for MP4.
-
-## Privacy and permissions
-
-TinyToys has no telemetry or cloud sync. It uses the network only when you send a request or fetch a token in HTTP Client, or download an OCR language. Links open in your browser.
-
-Text recognition runs locally. When you install Vietnamese OCR, TinyToys downloads a third-party Tesseract build from NuGet and language data from GitHub. It verifies both against fixed hashes.
-
-Most tools work without administrator rights. The few features that need them, such as the FPS counter in Performance or adding a Windows OCR language, are off by default and always ask before you turn them on.
 
 ## Default shortcuts
 
