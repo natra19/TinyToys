@@ -1,0 +1,127 @@
+// Thumbnail card for the Thumbnails layout (Direction C without the large preview pane).
+// Hover and selection never move or scale the thumbnail slot.
+import { Tokens, Icon, Icons } from "@tt-ui/widgets.slint";
+import { GlassSelection } from "@tt-ui/widgets/glass.slint";
+import { SwitcherData, ItemView } from "data.slint";
+import { AppIcon, GlassText, Metrics } from "parts.slint";
+
+export component ThumbCard inherits Rectangle {
+    in property <ItemView> item;
+    callback clicked();
+
+    property <color> ink: self.item.selected ? Tokens.glass-selected-ink : Tokens.glass-ink;
+    property <length> pad: SwitcherData.card-slot-pad;
+    property <length> slot-w: SwitcherData.card-slot-width;
+    property <length> slot-h: SwitcherData.card-slot-height;
+    property <length> meta-y: self.pad + self.slot-h + 6px;
+    property <length> title-y: self.meta-y + 24px;
+
+    visible: self.item.shown;
+    accessible-role: list-item;
+    accessible-label: self.item.shown ? self.item.name : "";
+    accessible-id: self.item.id;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.item.selected;
+    accessible-action-default => { root.clicked(); }
+
+    if root.item.selected: GlassSelection {
+        border-radius: Metrics.row-radius;
+        bar: 0px;
+    }
+
+    // Stand-in while a thumbnail is unavailable (minimized, off-screen, or waiting).
+    if !root.item.thumb-live: Rectangle {
+        x: root.pad;
+        y: root.pad;
+        width: root.slot-w;
+        height: root.slot-h;
+        background: Tokens.glass-well;
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px;
+            HorizontalLayout {
+                alignment: center;
+                AppIcon {
+                    has-icon: root.item.has-icon;
+                    icon: root.item.thumb-icon;
+                    shadow: root.item.thumb-shadow;
+                    size: SwitcherData.preview-icon-size;
+                    shadow-pad: SwitcherData.preview-shadow-pad;
+                }
+            }
+            if root.item.minimized && root.slot-h >= 100px: HorizontalLayout {
+                alignment: center;
+                GlassText {
+                    width: self.text-width;
+                    height: 18px;
+                    text: "Minimized";
+                    ink: Tokens.glass-ink2;
+                    font-size: Tokens.font-small;
+                }
+            }
+        }
+    }
+
+    // Hairline just outside the thumbnail slot on solid/contrast so nothing covers or rounds it.
+    if !Tokens.glass || Tokens.high-contrast: Rectangle {
+        x: root.pad - 1px;
+        y: root.pad - 1px;
+        width: root.slot-w + 2px;
+        height: root.slot-h + 2px;
+        border-width: Tokens.hairline;
+        border-color: root.item.selected && Tokens.high-contrast ? Tokens.glass-selected-ink : Tokens.glass-line;
+    }
+
+    // Digit, app icon, and optional minimized/warning mark.
+    HorizontalLayout {
+        x: root.pad;
+        y: root.meta-y;
+        width: root.slot-w;
+        height: 20px;
+        spacing: 8px;
+        if root.item.digit != "": GlassText {
+            width: 14px;
+            text: root.item.digit;
+            ink: root.item.selected ? root.ink : Tokens.glass-ink2;
+            font-size: Metrics.font-hint;
+            centred: true;
+        }
+        VerticalLayout {
+            alignment: center;
+            AppIcon {
+                has-icon: root.item.has-icon;
+                icon: root.item.icon;
+                shadow: root.item.shadow;
+                size: SwitcherData.row-icon-size;
+                shadow-pad: SwitcherData.row-shadow-pad;
+            }
+        }
+        Rectangle { horizontal-stretch: 1; accessible-role: none; }
+        if root.item.minimized || root.item.warning: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.item.warning ? Icons.warning : Icons.subtract;
+                tint: root.ink;
+                size: 16px;
+            }
+        }
+    }
+
+    // Two lines reserved for the window title so wrapping never shifts card geometry.
+    Text {
+        x: root.pad;
+        y: root.title-y;
+        width: root.slot-w;
+        height: 38px;
+        text: root.item.title;
+        color: root.ink;
+        font-size: Metrics.font-hint;
+        wrap: word-wrap;
+        overflow: elide;
+        accessible-role: none;
+    }
+
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+}

@@ -70,5 +70,25 @@ pub(super) fn run(settings: &mut Settings, document: &Table) {
     }
 }
 
+/// Earlier versions defaulted `use_windows_keys` to true and wrote no `windows_keys_asked`.
+/// Existing files keep what they had without asking; fresh or empty files stay unanswered.
+pub(super) fn windows_keys(settings: &mut Settings, document: &Table) {
+    if document.is_empty() {
+        return;
+    }
+    let table = document.get("screen_capture").and_then(Value::as_table);
+    if table.is_some_and(|table| table.contains_key("windows_keys_asked")) {
+        return;
+    }
+    settings.screen_capture.windows_keys_asked = true;
+    let has_valid_choice = table
+        .and_then(|table| table.get("use_windows_keys"))
+        .and_then(Value::as_bool)
+        .is_some();
+    if !has_valid_choice {
+        settings.screen_capture.use_windows_keys = true;
+    }
+}
+
 #[cfg(test)]
 mod tests;

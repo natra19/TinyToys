@@ -56,7 +56,11 @@ pub enum Appearance {
 pub struct View {
     /// The window under the pointer.
     pub outline: Option<Outline>,
+    /// Extra outlines kept visible at the same time (for ticked monitors in Screen mode).
+    pub outlines: Vec<Outline>,
     pub selection: Option<Selection>,
+    /// Monitor rectangles inside `selection` that stay dimmed because they were not ticked.
+    pub masked: Vec<Rect>,
     /// The pixel the magnifier shows; `None` hides it.
     pub magnifier: Option<Point>,
     pub cursor: Cursor,

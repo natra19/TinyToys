@@ -1,24 +1,95 @@
 //! [`System`] on the real desktop.
 
-use std::any::Any;
+use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use slint::winit_030::WinitWindowAccessor;
 use slint::winit_030::winit::platform::windows::WindowExtWindows;
 use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::{ComponentHandle, PhysicalPosition};
 use tt_core::Modifiers;
-use tt_core::switcher::{RectF, Snapshot, fit_preview};
+use tt_core::switcher::{PixelRect, RectF, Snapshot, fit_preview};
 use tt_ui::pictures;
+use tt_win::app_tabs::{self, CancelToken, StartRead};
 use tt_win::focus::Target;
 use tt_win::window_style::{Rect, cursor_position, monitor_at, move_window, set_tool_window};
 use tt_win::windows_list::{self, WindowState};
 use tt_win::{input, thumbnail};
 
-use super::{Deliver, IconJob, IconSet, IconSizes, Loaded, Ready, Screen, SizedIcon, System};
+use super::{
+    Deliver, IconJob, IconSet, IconSizes, Loaded, PreviewHandle, ReadTab, ReadTabs, Ready, Screen,
+    SizedIcon, System, TabToken,
+};
 use crate::ui::{SwitcherWindow, Tokens};
+
+struct LiveThumbnail {
+    inner: thumbnail::Thumbnail,
+    source_size: (i32, i32),
+    last_rect: Cell<Option<PixelRect>>,
+    last_opacity: Cell<Option<u8>>,
+    visible: Cell<bool>,
+}
+
+impl PreviewHandle for LiveThumbnail {
+    fn update(&self, area: RectF, scale: f32, opacity: u8) {
+        if opacity == 0 {
+            self.hide();
+            return;
+        }
+        let Some(at) = fit_preview(area, scale, self.source_size) else {
+            self.hide();
+            return;
+        };
+        if self.visible.get()
+            && self.last_rect.get() == Some(at)
+            && self.last_opacity.get() == Some(opacity)
+        {
+            return;
+        }
+        let res = if self.visible.get() && self.last_rect.get() == Some(at) {
+            self.inner.set_opacity(opacity)
+        } else {
+            self.inner.show_with_opacity(at, opacity)
+        };
+        match res {
+            Ok(()) => {
+                self.visible.set(true);
+                self.last_rect.set(Some(at));
+                self.last_opacity.set(Some(opacity));
+            }
+            Err(error) => tracing::debug!(%error, "preview update failed"),
+        }
+    }
+
+    fn set_opacity(&self, opacity: u8) {
+        if opacity == 0 {
+            self.hide();
+            return;
+        }
+        if self.visible.get() && self.last_opacity.get() == Some(opacity) {
+            return;
+        }
+        if let Err(error) = self.inner.set_opacity(opacity) {
+            tracing::debug!(%error, "preview opacity not updated");
+        } else {
+            self.last_opacity.set(Some(opacity));
+        }
+    }
+
+    fn hide(&self) {
+        if !self.visible.get() {
+            return;
+        }
+        if let Err(error) = self.inner.hide() {
+            tracing::debug!(%error, "preview not hidden");
+        } else {
+            self.visible.set(false);
+            self.last_opacity.set(Some(0));
+        }
+    }
+}
 
 /// Where the window waits until it is cloaked.
 const OFF_SCREEN: i32 = -20_000;
@@ -225,23 +296,89 @@ impl System for Live {
         tt_win::shell_items::animations_enabled()
     }
 
-    fn preview(&self, on: isize, source: isize, area: RectF, scale: f32) -> Option<Box<dyn Any>> {
+    fn preview(
+        &self,
+        on: isize,
+        source: isize,
+        area: RectF,
+        scale: f32,
+        opacity: u8,
+    ) -> Option<Box<dyn PreviewHandle>> {
         let thumbnail = thumbnail::Thumbnail::register(on, source)
             .and_then(|thumbnail| {
                 let size = thumbnail.source_size()?;
-                Ok(fit_preview(area, scale, size).map(|at| (thumbnail, at)))
+                Ok(fit_preview(area, scale, size).map(|at| (thumbnail, size, at)))
             })
             .and_then(|fitted| {
                 fitted
-                    .map(|(thumbnail, at)| thumbnail.show(at).map(|()| thumbnail))
+                    .map(|(thumbnail, source_size, at)| {
+                        let shown = if opacity == 0 {
+                            thumbnail.hide()
+                        } else if opacity == u8::MAX {
+                            thumbnail.show(at)
+                        } else {
+                            thumbnail.show_with_opacity(at, opacity)
+                        };
+                        shown.map(|()| LiveThumbnail {
+                            inner: thumbnail,
+                            source_size,
+                            last_rect: Cell::new((opacity > 0).then_some(at)),
+                            last_opacity: Cell::new(Some(opacity)),
+                            visible: Cell::new(opacity > 0),
+                        })
+                    })
                     .transpose()
             });
         match thumbnail {
-            Ok(shown) => shown.map(|thumbnail| Box::new(thumbnail) as Box<dyn Any>),
+            Ok(shown) => shown.map(|thumbnail| Box::new(thumbnail) as Box<dyn PreviewHandle>),
             Err(error) => {
                 tracing::debug!(%error, "no preview");
                 None
             }
+        }
+    }
+
+    fn supports_tabs(&self, process: &str, class: &str) -> bool {
+        if class.is_empty() {
+            app_tabs::supports(process)
+        } else {
+            app_tabs::supports_window(process, class)
+        }
+    }
+
+    fn read_tabs(
+        &self,
+        window: isize,
+        token: CancelToken,
+        on_done: Box<dyn FnOnce(ReadTabs) + Send>,
+    ) -> StartRead {
+        app_tabs::read_async(window, token, move |tabs| {
+            let converted = ReadTabs {
+                items: tabs
+                    .items
+                    .into_iter()
+                    .map(|tab| ReadTab {
+                        title: tab.title.clone(),
+                        active: tab.active,
+                        token: TabToken::Live(tab),
+                    })
+                    .collect(),
+                truncated: tabs.truncated,
+            };
+            on_done(converted);
+        })
+    }
+
+    fn select_tab(&self, window: isize, token: TabToken) {
+        match token {
+            TabToken::Live(tab) => {
+                // Dedicated short deadline: Quick Switch is already closing, and the window switch
+                // never waits for tab activation.
+                let select_token = CancelToken::with_limit(Duration::from_millis(500));
+                let _ = app_tabs::select_async(window, tab, select_token, |_| {});
+            }
+            #[cfg(test)]
+            TabToken::Fake(_) => {}
         }
     }
 }

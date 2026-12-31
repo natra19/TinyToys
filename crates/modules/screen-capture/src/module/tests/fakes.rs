@@ -37,6 +37,7 @@ pub(super) struct Log {
     pub(super) captures: Vec<u64>,
     pub(super) later: Vec<(u64, Event)>,
     pub(super) finished: Vec<(u32, u32, Finish)>,
+    pub(super) last_shot: Option<Arc<Picture>>,
     pub(super) chrome: Chrome,
     pub(super) view: View,
     pub(super) composing: bool,
@@ -279,6 +280,7 @@ impl Output for FakeOutput {
         let mut log = self.0.borrow_mut();
         let crop = shot.document.crop();
         log.finished.push((crop.width, crop.height, finish));
+        log.last_shot = Some(shot.base);
         log.lines.push("output".to_owned());
     }
     fn open_card(&mut self) {

@@ -4,6 +4,8 @@ import { ChromeWindow, KeyScope, Floating, BarButton, BarSeparator } from "overl
 
 export component SelectionWindow inherits ChromeWindow {
     in property <bool> show-scrolling;
+    in property <bool> record-enabled: true;
+    in property <string> record-tip: "Record this area  R";
     callback act(string);
     callback key(string, bool, bool);
     out property <length> natural-width: row.preferred-width;
@@ -51,7 +53,8 @@ export component SelectionWindow inherits ChromeWindow {
                     clicked => { root.act("read"); }
                 }
                 BarButton {
-                    icon: @image-url("record-icons/record.svg"); label: "Record this area"; tip: "Record this area  R";
+                    icon: @image-url("record-icons/record.svg"); label: "Record this area"; tip: root.record-tip;
+                    enabled: root.record-enabled;
                     accessible-id: "cap-record";
                     clicked => { root.act("record"); }
                 }

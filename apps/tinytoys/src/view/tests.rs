@@ -238,6 +238,7 @@ fn every_page_has_its_controls() {
             &[
                 "shortcut-search",
                 "needs-attention",
+                "shortcut-open-tinytoys-keys",
                 "shortcut-awake-toggle-keys",
             ],
         ),
@@ -361,4 +362,40 @@ fn a_key_that_is_no_shortcut_says_why_while_recording() {
         .unwrap_or_default()
         .to_lowercase();
     assert!(shown.contains(&expected.to_lowercase()), "{shown}");
+}
+
+#[test]
+fn overview_open_shortcut_updates_live_and_leads_to_shortcuts_page() {
+    let mut setup = setup_with(Fault::None, &[]);
+    let (window, view) = open(&mut setup);
+    let state = window.global::<AppState>();
+    let caps = || -> Vec<String> {
+        state
+            .get_open_hotkey_keys()
+            .iter()
+            .map(|s| s.to_string())
+            .collect()
+    };
+    assert_eq!(caps(), ["Alt", "Shift", "Space"]);
+    assert_eq!(state.get_open_hotkey_note(), "");
+
+    // Clearing updates Overview immediately to Not set.
+    let open_idx = crate::catalog::index_of("open-tinytoys").expect("action");
+    setup.controller.clear_hotkey(open_idx);
+    view.refresh(&window, &mut setup.controller);
+    assert!(caps().is_empty());
+    assert_eq!(state.get_open_hotkey_note(), "Not set");
+
+    // Reassigning updates Overview immediately.
+    setup
+        .controller
+        .set_hotkey(open_idx, Some("Ctrl+Alt+K".parse().expect("hotkey")))
+        .expect("free");
+    view.refresh(&window, &mut setup.controller);
+    assert_eq!(caps(), ["Ctrl", "Alt", "K"]);
+
+    // Activating the Overview button navigates to the Shortcuts page with the row visible.
+    get(&window, "open-tinytoys-shortcut").invoke_accessible_default_action();
+    assert_eq!(window.get_page(), 13);
+    get(&window, "shortcut-open-tinytoys-keys");
 }

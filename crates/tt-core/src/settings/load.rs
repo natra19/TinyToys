@@ -54,6 +54,7 @@ pub(super) fn from_document(
     );
     let loaded = settings.document.clone();
     migrate::run(&mut settings, &loaded);
+    migrate::windows_keys(&mut settings, &loaded);
     if shifted_switcher(&settings.document) {
         warnings.push(SettingsWarning::ShiftInSwitcherHotkey);
     }

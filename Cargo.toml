@@ -3,7 +3,7 @@ resolver = "3"
 members = ["apps/tinytoys", "crates/tt-core", "crates/tt-format", "crates/tt-http", "crates/tt-win", "crates/tt-ui", "crates/modules/*", "crates/shell/window-switcher", "crates/shell/quick-access", "e2e"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.95"
 license = "GPL-3.0-only"

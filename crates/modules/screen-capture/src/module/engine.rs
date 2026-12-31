@@ -14,7 +14,9 @@ use tt_win::capture_overlay::CloseReason;
 use super::recording::Recording;
 use super::scrolling::Area;
 use crate::annotate::Prefs;
-use crate::flow::{Action, Desk, Failure, Flow, Input, Mode, Monitor, Step, WindowInfo};
+use crate::flow::{
+    Action, Desk, Failure, Flow, Input, LastRegion, Mode, Monitor, Step, WindowInfo,
+};
 use crate::output::{Finish, Options};
 use crate::overlay::{Event, Overlay};
 use crate::record::card::Clip;
@@ -126,7 +128,7 @@ pub(crate) struct Engine<E: Env> {
     pub(super) scrolling: Option<scroll::Session>,
     countdown: Option<Countdown>,
     prefs: Prefs,
-    last_region: Option<Rect>,
+    last_region: Option<LastRegion>,
     pub(super) record_settings: record::Settings,
     pub(super) recording: Option<Recording>,
     /// The GIF of the last recording, while it is made or waits for another try.
@@ -197,11 +199,11 @@ impl<E: Env> Engine<E> {
             self.end();
             return;
         }
-        let Some(region) = self.last_region else {
+        let Some(region) = self.last_region.clone() else {
             self.start();
             return;
         };
-        match self.shot_of(region) {
+        match self.shot_of(&region) {
             Ok(Some(shot)) => self.output.finish(shot, Finish::Copy),
             Ok(None) => self.start(),
             Err(failure) => self.env.notice(notice_of(failure)),
@@ -209,8 +211,37 @@ impl<E: Env> Engine<E> {
     }
 
     /// `None` when the region is on no monitor any more.
-    fn shot_of(&mut self, region: Rect) -> Result<Option<Shot>, Failure> {
+    fn shot_of(&mut self, last: &LastRegion) -> Result<Option<Shot>, Failure> {
         let desk = self.env.freeze()?;
+        if let Some(allowed) = &last.screens {
+            let present: Vec<Monitor> = desk
+                .monitors()
+                .iter()
+                .copied()
+                .filter(|m| allowed.contains(&m.bounds))
+                .collect();
+            let Some(&monitor) = present.first() else {
+                return Ok(None);
+            };
+            let joined = present
+                .iter()
+                .fold(Rect::default(), |all, m| all.union(m.bounds));
+            let Some(region) = last.rect.intersect(joined) else {
+                return Ok(None);
+            };
+            let allowed_present: Vec<Rect> = present.iter().map(|m| m.bounds).collect();
+            let place = Place {
+                work: monitor.work,
+                dpi: monitor.dpi,
+            };
+            let shot = Shot::new(
+                desk.picture_from(region, &allowed_present)?,
+                self.env.now(),
+                place,
+            );
+            return shot.map(Some).ok_or(Failure::Memory);
+        }
+        let region = last.rect;
         let found = desk
             .monitors()
             .iter()
@@ -279,8 +310,8 @@ impl<E: Env> Engine<E> {
         let desk = self.env.freeze()?;
         let overlay = self.env.overlay(desk.as_ref(), self.capture)?;
         let pointer = self.env.pointer();
-        let mut flow =
-            Flow::new(desk, pointer, self.prefs, self.last_region).ok_or(Failure::Screen)?;
+        let mut flow = Flow::new(desk, pointer, self.prefs, self.last_region.clone())
+            .ok_or(Failure::Screen)?;
         flow.set_choices(self.record_settings.choices);
         flow.set_video(self.env.studio().available());
         Ok(Session {

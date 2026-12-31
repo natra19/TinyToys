@@ -143,6 +143,10 @@ pub(super) fn build(
     let mut chips = Vec::new();
     let outline = view.outline.as_ref().filter(|o| !o.rect.is_empty());
     let selection = view.selection.filter(|s| !s.rect.is_empty());
+    for extra in view.outlines.iter().filter(|o| !o.rect.is_empty()) {
+        outline_items(&desktop, extra.rect, &mut items);
+        chips.extend(outline_chip(&desktop, extra.rect, &extra.label, measure));
+    }
     if let Some(outline) = outline {
         outline_items(&desktop, outline.rect, &mut items);
         chips.extend(outline_chip(
@@ -153,7 +157,13 @@ pub(super) fn build(
         ));
     }
     if let Some(selection) = selection {
-        selection_items(&desktop, selection.rect, selection.handles, &mut items);
+        selection_items(
+            &desktop,
+            selection.rect,
+            selection.handles,
+            &view.masked,
+            &mut items,
+        );
         chips.extend(size_chip(&desktop, selection.rect, measure));
     }
     items.append(&mut chips);
@@ -186,12 +196,27 @@ fn outline_items(desktop: &Desktop<'_>, rect: Rect, items: &mut Vec<Item>) {
     });
 }
 
-fn selection_items(desktop: &Desktop<'_>, rect: Rect, handles: Handles, items: &mut Vec<Item>) {
+fn selection_items(
+    desktop: &Desktop<'_>,
+    rect: Rect,
+    handles: Handles,
+    masked: &[Rect],
+    items: &mut Vec<Item>,
+) {
     let Some(monitor) = desktop.monitor(rect.origin) else {
         return;
     };
     let line = scale_px(1, monitor.percent);
-    items.push(Item::Clear(rect));
+    let mut clears = vec![rect];
+    for &mask in masked {
+        clears = clears
+            .into_iter()
+            .flat_map(|piece| subtract(piece, mask))
+            .collect();
+    }
+    for piece in clears {
+        items.push(Item::Clear(piece));
+    }
     // Outside the selection, so that its own pixels stay as they are.
     items.extend(desktop.ring(rect, 2 * line, Ink::Dark, line));
     items.extend(desktop.ring(rect, line, Ink::Light, line));

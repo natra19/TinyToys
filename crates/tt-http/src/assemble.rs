@@ -21,7 +21,7 @@ use crate::vars::{Dynamic, Resolver, VarError, Variables};
 /// The `User-Agent` of a request that types none and has not unchecked it: Chrome's on Windows, in
 /// its reduced form, so that nothing a server sees names this app. Update the major version to
 /// the current Chrome before every release.
-pub const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
+pub const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36";
 /// Sent unless typed or unchecked.
 pub const ACCEPT_ENCODING: &str = "gzip, deflate, br, zstd";
 /// For event streams: our zstd decoder holds output back, so events would show late.

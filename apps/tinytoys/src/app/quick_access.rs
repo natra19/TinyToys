@@ -134,6 +134,8 @@ pub(super) fn wire(app: &Rc<App>) {
                 popup.prepare();
             }
         });
+    } else if let Some(popup) = app.quick_access.get() {
+        popup.set_enabled(false);
     }
 }
 
@@ -191,10 +193,19 @@ impl App {
         }
     }
 
-    /// After a change of the settings.
+    /// After a change of the settings: keeps the warm popup alive only while Quick Access is on.
     pub(super) fn close_quick_access_when_off(&self) {
-        if self.quick_access_enabled() == Some(false) {
-            self.close_quick_access();
+        if let Some(enabled) = self.quick_access_enabled()
+            && let Some(popup) = self.quick_access.get()
+        {
+            popup.set_enabled(enabled);
+        }
+    }
+
+    /// Re-warms pinned icons for newly connected monitor scales when displays change.
+    pub(super) fn quick_access_display_changed(&self) {
+        if let Some(popup) = self.quick_access.get() {
+            popup.display_changed();
         }
     }
 

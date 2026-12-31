@@ -1,0 +1,181 @@
+// The window and tab rows lying on the columns.
+import { Tokens, Icon, Icons } from "@tt-ui/widgets.slint";
+import { SwitcherData, ItemView, TabView } from "data.slint";
+import { GlassText, Metrics } from "parts.slint";
+
+export component ColumnRow inherits Rectangle {
+    in property <ItemView> item;
+    callback clicked();
+    callback hovered(bool);
+
+    property <color> ink: self.item.selected ? Tokens.glass-selected-ink : Tokens.glass-ink;
+    // the marker's room is always kept: selecting a row must not move its text
+    property <length> pad-left: 12px;
+    property <length> pad-right: 8px;
+    property <length> gap: 6px;
+    property <bool> has-digit: self.item.digit != "";
+    property <bool> has-mark: self.item.minimized || self.item.warning;
+    property <bool> has-tab-badge: self.item.tab-badge != "";
+    property <length> chrome-width:
+        self.pad-left
+        + self.pad-right
+        + (self.has-digit ? (14px + self.gap) : 0px)
+        + (self.has-tab-badge ? (28px + self.gap) : 0px)
+        + (self.has-mark ? (Tokens.icon-small + self.gap) : 0px);
+    property <length> settled-width: self.item.target-width > 0px ? self.item.target-width : self.item.width;
+    // Lay out titles for their final settled width right away, clipped by the animated row
+    // container, so nothing reflows from 1 to 2 lines when motion ends.
+    property <length> final-text-width: max(0px, self.settled-width - self.chrome-width);
+
+    x: self.item.x;
+    y: self.item.y - Metrics.header;
+    width: self.item.width;
+    height: SwitcherData.row-height;
+    clip: true;
+    visible: self.item.shown;
+    animate y {
+        duration: SwitcherData.motion ? Tokens.move : 0ms;
+        easing: cubic-bezier(0, 0, 0.2, 1);
+    }
+
+    accessible-role: list-item;
+    accessible-label: self.item.shown ? self.item.name : "";
+    accessible-id: self.item.id;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.item.selected;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        width: parent.width;
+        height: parent.height;
+        padding-left: root.pad-left;
+        padding-right: root.pad-right;
+        spacing: root.gap;
+        if root.has-digit: GlassText {
+            width: 14px;
+            text: root.item.digit;
+            ink: root.item.selected ? root.ink : Tokens.glass-ink2;
+            font-size: Tokens.font-small;
+            centred: true;
+        }
+        // One line in the wide column, up to two wrapped lines in a slim column.
+        Rectangle {
+            min-width: 0px;
+            horizontal-stretch: 1;
+            clip: true;
+            Text {
+                x: 0px;
+                y: max(0px, (parent.height - self.height) / 2);
+                width: root.final-text-width;
+                height: min(self.preferred-height, parent.height);
+                text: root.item.title;
+                color: root.ink;
+                font-size: root.item.wide ? Metrics.font-hint : Tokens.font-small;
+                wrap: root.item.wide ? no-wrap : word-wrap;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+        if root.has-tab-badge: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: max(20px, tab-badge-text.preferred-width + 8px);
+                height: 18px;
+                border-radius: 9px;
+                border-width: Tokens.hairline;
+                border-color: Tokens.high-contrast ? root.ink : Tokens.glass-line;
+                background: Tokens.high-contrast ? transparent : Tokens.glass-well;
+                tab-badge-text := Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.item.tab-badge;
+                    color: root.item.selected ? root.ink : Tokens.glass-ink2;
+                    font-size: 11px;
+                    font-weight: Tokens.weight-strong;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+        if root.has-mark: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.item.warning ? Icons.warning : Icons.subtract;
+                tint: root.ink;
+                size: Tokens.icon-small;
+            }
+        }
+    }
+
+    area := TouchArea {
+        clicked => { root.clicked(); }
+        changed has-hover => { root.hovered(self.has-hover); }
+    }
+}
+
+export component ColumnTabRow inherits Rectangle {
+    in property <TabView> tab;
+    callback clicked();
+    callback hovered(bool);
+
+    property <color> ink: self.tab.selected ? Tokens.glass-selected-ink
+        : self.tab.active ? Tokens.glass-ink : Tokens.glass-ink2;
+
+    x: self.tab.x;
+    y: (self.tab.entered ? self.tab.y : self.tab.anchor-y) - Metrics.header;
+    width: self.tab.width;
+    height: SwitcherData.tab-row-height;
+    clip: true;
+    opacity: (self.tab.shown && self.tab.entered) ? 1.0 : 0.0;
+    visible: self.opacity > 0.01;
+    animate y {
+        duration: SwitcherData.motion ? Tokens.move : 0ms;
+        easing: cubic-bezier(0, 0, 0.2, 1);
+    }
+    animate opacity {
+        duration: SwitcherData.motion ? (self.tab.shown ? Tokens.move : 55ms) : 0ms;
+        easing: cubic-bezier(0, 0, 0.2, 1);
+    }
+
+    accessible-role: list-item;
+    accessible-label: self.tab.shown ? self.tab.name : "";
+    accessible-id: self.tab.id;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.tab.selected;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        width: parent.width;
+        height: parent.height;
+        padding-left: 10px;
+        padding-right: 8px;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 5px;
+                height: 5px;
+                border-radius: 3px;
+                background: root.tab.active
+                    ? (Tokens.high-contrast
+                        ? (root.tab.selected ? Tokens.hc-highlight-text : Tokens.hc-highlight)
+                        : Tokens.glass-accent)
+                    : transparent;
+                accessible-role: none;
+            }
+        }
+        GlassText {
+            horizontal-stretch: 1;
+            text: root.tab.title;
+            ink: root.ink;
+            font-size: Tokens.font-small;
+            strong: root.tab.active;
+        }
+    }
+
+    area := TouchArea {
+        clicked => { root.clicked(); }
+        changed has-hover => { root.hovered(self.has-hover); }
+    }
+}

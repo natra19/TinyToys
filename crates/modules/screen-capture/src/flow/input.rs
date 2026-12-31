@@ -29,8 +29,15 @@ pub(crate) enum Action {
     Window,
     /// Enters Screen mode (or selects the only monitor at once).
     Screen,
-    /// Chooses a specific monitor from the Screen picker map (sorted index).
+    /// Chooses a specific monitor from the Screen picker map (sorted index), or toggles it
+    /// when one or more screens are already ticked.
     PickScreen(usize),
+    /// Toggles a monitor's tick in the Screen picker without taking immediately.
+    ToggleScreen(usize),
+    /// Toggles all monitors' ticks (used when pressing Space on `All screens`).
+    ToggleAllScreens,
+    /// Takes the currently ticked set of monitors (their bounding box with unticked monitors masked).
+    TakeTickedScreens,
     /// Chooses all monitors joined in Windows' arrangement.
     PickAllScreens,
     /// Pointer hovered/left a screen entry in the Screen picker panel.
@@ -93,9 +100,11 @@ pub(crate) enum Input {
     Pressed {
         at: Point,
         clicks: u8,
+        control: bool,
     },
     Released {
         at: Point,
+        control: bool,
     },
     DragLost,
     Key {

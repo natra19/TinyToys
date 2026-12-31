@@ -1,13 +1,33 @@
 // The window switcher: a header, a grouped list and one preview. The only file `build.rs`
 // compiles.
 import { Tokens } from "@tt-ui/widgets.slint";
-import { GlassGround, GlassRim } from "@tt-ui/widgets/glass.slint";
+import { GlassGround, GlassRim, GlassSelection } from "@tt-ui/widgets/glass.slint";
 import { SwitcherData } from "data.slint";
 import { Header } from "header.slint";
-import { GlassText, Caption, ItemRow, Metrics, PreviewPlate, PreviewStandIn } from "parts.slint";
+import { ThumbCard } from "cards.slint";
+import { ColumnCard } from "columns.slint";
+import { ColumnRow, ColumnTabRow } from "column-rows.slint";
+import {
+    GlassText,
+    Caption,
+    FoldAppRow,
+    FoldChildRow,
+    FoldTabRow,
+    Metrics,
+    PreviewPlate,
+    PreviewStandIn,
+} from "parts.slint";
 
 export { Tokens } from "@tt-ui/widgets.slint";
-export { SwitcherData, GroupView, ItemView } from "data.slint";
+export {
+    SwitcherData,
+    ColumnView,
+    FoldAppView,
+    GroupView,
+    ItemView,
+    TabMoreView,
+    TabView,
+} from "data.slint";
 
 export component SwitcherWindow inherits Window {
     title: "Quick Switch";
@@ -28,6 +48,18 @@ export component SwitcherWindow inherits Window {
     property <string> tip-text;
     property <length> tip-x;
     property <length> tip-y;
+    // Shown to a resting pointer only: one that is on its way past other rows must not have
+    // them covered and uncovered.
+    property <bool> tip-rested;
+    changed tip-row => {
+        self.tip-rested = false;
+        tip-timer.restart();
+    }
+    tip-timer := Timer {
+        interval: 500ms;
+        running: root.tip-row >= 0 && !root.tip-rested;
+        triggered => { root.tip-rested = true; }
+    }
     // the tooltip stays left of the preview's separator
     property <length> tip-end: (SwitcherData.pane-line > 0px ? SwitcherData.pane-line : self.width) - Tokens.space-1;
 
@@ -68,23 +100,159 @@ export component SwitcherWindow inherits Window {
                 accessible-label: group.name;
                 accessible-id: group.id;
             }
-            for entry[index] in SwitcherData.items: ItemRow {
-                x: entry.x;
-                y: entry.y - Metrics.header;
-                width: entry.width;
-                height: SwitcherData.row-height;
-                item: entry;
-                clicked => { SwitcherData.item-clicked(index); }
-                hovered(over) => {
-                    if (over) {
-                        root.tip-row = index;
-                        root.tip-text = entry.full-title;
-                        root.tip-x = entry.x;
-                        root.tip-y = entry.y + SwitcherData.row-height;
-                    } else if (root.tip-row == index) {
-                        root.tip-row = -1;
+            if SwitcherData.layout-mode == 0 || SwitcherData.layout-mode == 2: Rectangle {
+                if SwitcherData.has-selection: GlassSelection {
+                    x: SwitcherData.selection-x;
+                    y: SwitcherData.selection-y - Metrics.header;
+                    width: SwitcherData.selection-width;
+                    height: SwitcherData.selection-height;
+                    border-radius: Metrics.row-radius;
+                    bar: Metrics.marker;
+                    animate x, y, width, height {
+                        duration: SwitcherData.motion ? Tokens.move : 0ms;
+                        easing: cubic-bezier(0, 0, 0.2, 1);
                     }
                 }
+                for app[app-idx] in SwitcherData.fold-apps: FoldAppRow {
+                    app: app;
+                    clicked => { SwitcherData.app-clicked(app-idx); }
+                    hovered(over) => {
+                        if (over) {
+                            root.tip-row = app-idx;
+                            root.tip-text = app.full-title;
+                            root.tip-x = app.x;
+                            root.tip-y = app.y + SwitcherData.row-height;
+                        } else if (root.tip-row == app-idx) {
+                            root.tip-row = -1;
+                        }
+                    }
+                }
+                for entry[index] in SwitcherData.items: FoldChildRow {
+                    item: entry;
+                    clicked => { SwitcherData.item-clicked(index); }
+                    hovered(over) => {
+                        if (over) {
+                            root.tip-row = 1000 + index;
+                            root.tip-text = entry.full-title;
+                            root.tip-x = entry.x;
+                            root.tip-y = entry.y + SwitcherData.child-row-height;
+                        } else if (root.tip-row == 1000 + index) {
+                            root.tip-row = -1;
+                        }
+                    }
+                }
+                for tab[tidx] in SwitcherData.tabs: FoldTabRow {
+                    tab: tab;
+                    clicked => { SwitcherData.tab-clicked(tidx); }
+                    hovered(over) => {
+                        if (over) {
+                            root.tip-row = 5000 + tidx;
+                            root.tip-text = tab.full-title;
+                            root.tip-x = tab.x;
+                            root.tip-y = tab.y + SwitcherData.tab-row-height;
+                        } else if (root.tip-row == 5000 + tidx) {
+                            root.tip-row = -1;
+                        }
+                    }
+                }
+                for tm in SwitcherData.tab-mores: GlassText {
+                    x: tm.x + 12px;
+                    y: tm.y - Metrics.header;
+                    width: max(0px, tm.width - 12px);
+                    height: 18px;
+                    text: tm.label;
+                    ink: Tokens.glass-ink2;
+                    font-size: Tokens.font-small;
+                }
+            }
+            if SwitcherData.layout-mode == 3: Rectangle {
+                for col[app] in SwitcherData.columns: ColumnCard {
+                    column: col;
+                    clicked => { SwitcherData.column-clicked(app); }
+                }
+                for entry[index] in SwitcherData.items: ColumnRow {
+                    item: entry;
+                    clicked => { SwitcherData.item-clicked(index); }
+                    hovered(over) => {
+                        if (over) {
+                            root.tip-row = index;
+                            root.tip-text = entry.full-title;
+                            root.tip-x = entry.x;
+                            root.tip-y = entry.y + SwitcherData.row-height;
+                        } else if (root.tip-row == index) {
+                            root.tip-row = -1;
+                        }
+                    }
+                }
+                for tab[tidx] in SwitcherData.tabs: ColumnTabRow {
+                    tab: tab;
+                    clicked => { SwitcherData.tab-clicked(tidx); }
+                    hovered(over) => {
+                        if (over) {
+                            root.tip-row = 5000 + tidx;
+                            root.tip-text = tab.full-title;
+                            root.tip-x = tab.x;
+                            root.tip-y = tab.y + SwitcherData.tab-row-height;
+                        } else if (root.tip-row == 5000 + tidx) {
+                            root.tip-row = -1;
+                        }
+                    }
+                }
+                for tm in SwitcherData.tab-mores: GlassText {
+                    x: tm.x + 10px;
+                    y: tm.y - Metrics.header;
+                    width: max(0px, tm.width - 10px);
+                    height: 18px;
+                    text: tm.label;
+                    ink: Tokens.glass-ink2;
+                    font-size: Tokens.font-small;
+                }
+                if SwitcherData.cols-more-left != "" || SwitcherData.cols-more-right != "": Rectangle {
+                    x: 20px;
+                    y: parent.height - 28px;
+                    width: parent.width - 40px;
+                    height: 20px;
+                    accessible-role: text;
+                    accessible-id: "sw-page";
+                    accessible-label: SwitcherData.cols-more-left + " " + SwitcherData.cols-more-right;
+                    if SwitcherData.cols-more-left != "": GlassText {
+                        x: 0px;
+                        width: parent.width / 2;
+                        height: parent.height;
+                        text: SwitcherData.cols-more-left;
+                        ink: Tokens.glass-ink2;
+                        font-size: Metrics.font-hint;
+                    }
+                    if SwitcherData.cols-more-right != "": GlassText {
+                        x: parent.width / 2;
+                        width: parent.width / 2;
+                        height: parent.height;
+                        text: SwitcherData.cols-more-right;
+                        ink: Tokens.glass-ink2;
+                        font-size: Metrics.font-hint;
+                        to-right: true;
+                    }
+                }
+            }
+            if SwitcherData.layout-mode == 1: Rectangle {
+                for entry[index] in SwitcherData.items: ThumbCard {
+                    x: entry.x;
+                    y: entry.y - Metrics.header;
+                    width: entry.width;
+                    height: SwitcherData.card-height;
+                    item: entry;
+                    clicked => { SwitcherData.item-clicked(index); }
+                }
+            }
+            if SwitcherData.layout-mode == 1 && SwitcherData.page-label != "": GlassText {
+                x: 20px;
+                y: parent.height - 28px;
+                width: parent.width - 40px;
+                height: 20px;
+                text: SwitcherData.page-label;
+                ink: Tokens.glass-ink2;
+                font-size: Metrics.font-hint;
+                centred: true;
             }
             if SwitcherData.single && SwitcherData.has-preview: Caption {
                 x: SwitcherData.caption-x;
@@ -117,19 +285,19 @@ export component SwitcherWindow inherits Window {
             height: SwitcherData.body-height;
             background: Tokens.glass-line;
         }
-        if !SwitcherData.single && SwitcherData.has-preview: Caption {
+        if SwitcherData.layout-mode == 0 && !SwitcherData.single && SwitcherData.has-preview: Caption {
             x: SwitcherData.caption-x;
             y: SwitcherData.caption-y;
             width: SwitcherData.caption-width;
         }
-        if SwitcherData.has-preview && !SwitcherData.preview-live: PreviewStandIn {
+        if SwitcherData.layout-mode == 0 && SwitcherData.has-preview && (!SwitcherData.preview-live || SwitcherData.preview-fading): PreviewStandIn {
             x: SwitcherData.preview-x;
             y: SwitcherData.preview-y;
             width: SwitcherData.preview-width;
             height: SwitcherData.preview-height;
         }
         // just outside the slot, so that nothing covers or rounds the thumbnail
-        if SwitcherData.has-preview && (!Tokens.glass || Tokens.high-contrast): Rectangle {
+        if SwitcherData.layout-mode == 0 && SwitcherData.has-preview && (!Tokens.glass || Tokens.high-contrast): Rectangle {
             x: SwitcherData.preview-x - 1px;
             y: SwitcherData.preview-y - 1px;
             width: SwitcherData.preview-width + 2px;
@@ -169,7 +337,7 @@ export component SwitcherWindow inherits Window {
             }
         }
 
-        if root.tip-row >= 0: Rectangle {
+        if root.tip-row >= 0 && root.tip-rested: Rectangle {
             x: clamp(root.tip-x, Tokens.space-1, max(Tokens.space-1, root.tip-end - self.width));
             y: clamp(root.tip-y + Tokens.tooltip-offset, Tokens.space-1, root.height - self.height - Tokens.space-1);
             width: min(min(Metrics.tip-width, root.tip-end - Tokens.space-1), tip.preferred-width + 2 * Tokens.space-2);

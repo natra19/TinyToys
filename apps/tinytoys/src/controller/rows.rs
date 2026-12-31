@@ -152,6 +152,17 @@ impl<R: Registrar> Controller<R> {
         }
     }
 
+    /// The really registered shortcut shown for Open TinyToys in the Overview title row:
+    /// never shows an unregistered setting.
+    pub(crate) fn open_window_keys(&self) -> (Vec<&'static str>, &'static str) {
+        match self.hotkeys.state(ShellAction::OpenWindow.id()) {
+            Some(HotkeyState::Active(hotkey)) => (hotkey.labels(), ""),
+            Some(HotkeyState::Fallback { fallback, .. }) => (fallback.labels(), ""),
+            Some(HotkeyState::Taken(_) | HotkeyState::Duplicate { .. }) => (Vec::new(), IN_USE),
+            Some(HotkeyState::NotSet) | None => (Vec::new(), "Not set"),
+        }
+    }
+
     /// The registered shortcut text shown in the sidebar for a shell feature.
     pub(crate) fn shell_shortcut(&self, shell: ShellAction) -> String {
         if !shell.enabled(self.settings()) {
@@ -205,6 +216,7 @@ impl<R: Registrar> Controller<R> {
             Owner::Tool(module) => position(module)?,
             Owner::Shell(ShellAction::QuickAccess) => TOOLS.len(),
             Owner::Shell(ShellAction::WindowSwitcher) => TOOLS.len() + 1,
+            Owner::Shell(ShellAction::OpenWindow) => TOOLS.len() + 2,
         };
         Some((text, page))
     }

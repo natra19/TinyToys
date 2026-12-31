@@ -45,14 +45,22 @@ pub fn round_corners(window: isize) -> Result<(), ThumbnailError> {
     Ok(())
 }
 
-/// How opaque the whole window is. Makes it a layered window on first use.
+/// How opaque the whole window is. Below 255 it is a layered window, and at 255 an ordinary one
+/// again: DWM draws no Acrylic behind a layered window. Paint it after going back to 255.
 pub fn set_alpha(window: isize, alpha: u8) -> Result<(), ThumbnailError> {
     let target = hwnd(window);
+    let layered = WS_EX_LAYERED.0 as isize;
     // SAFETY: style and attribute calls on a window; a bad handle fails below.
     unsafe {
         let style = GetWindowLongPtrW(target, GWL_EXSTYLE);
-        if style & WS_EX_LAYERED.0 as isize == 0 {
-            SetWindowLongPtrW(target, GWL_EXSTYLE, style | WS_EX_LAYERED.0 as isize);
+        if alpha == u8::MAX {
+            if style & layered != 0 {
+                SetWindowLongPtrW(target, GWL_EXSTYLE, style & !layered);
+            }
+            return Ok(());
+        }
+        if style & layered == 0 {
+            SetWindowLongPtrW(target, GWL_EXSTYLE, style | layered);
         }
         SetLayeredWindowAttributes(target, COLORREF(0), alpha, LWA_ALPHA)?;
     }

@@ -49,9 +49,25 @@ pub(super) fn drag(flow: &mut Flow, from: Point, to: Point) -> Step {
     flow.handle(Input::Pressed {
         at: from,
         clicks: 1,
+        control: false,
     });
     flow.handle(Input::Moved { at: to });
-    flow.handle(Input::Released { at: to })
+    flow.handle(Input::Released {
+        at: to,
+        control: false,
+    })
+}
+
+pub(super) fn ctrl_click(flow: &mut Flow, p: Point) -> Step {
+    flow.handle(Input::Pressed {
+        at: p,
+        clicks: 1,
+        control: true,
+    });
+    flow.handle(Input::Released {
+        at: p,
+        control: true,
+    })
 }
 
 pub(super) fn click(flow: &mut Flow, p: Point) -> Step {
@@ -178,6 +194,7 @@ fn a_double_click_inside_copies() {
     let step = flow.handle(Input::Pressed {
         at: at(200, 200),
         clicks: 2,
+        control: false,
     });
     assert_eq!(step, Step::Finish(Finish::Copy));
 }
@@ -245,11 +262,17 @@ fn the_screen_and_last_region_keys() {
     key_of(&mut flow, Key::Enter);
     assert_eq!(selected(&flow), Some(rect(0, 0, 800, 600)));
 
-    let last = Some(rect(10, 20, 30, 40));
+    let last_rect = rect(10, 20, 30, 40);
     let desk = Box::new(FakeDesk::default());
-    let mut flow = Flow::new(desk, at(0, 0), Prefs::default(), last).expect("monitors");
+    let mut flow = Flow::new(
+        desk,
+        at(0, 0),
+        Prefs::default(),
+        Some(LastRegion::plain(last_rect)),
+    )
+    .expect("monitors");
     char_of(&mut flow, 'L');
-    assert_eq!(selected(&flow), last);
+    assert_eq!(selected(&flow), Some(last_rect));
 }
 
 #[test]
@@ -308,11 +331,27 @@ fn window_mode_picker_lists_minimised_last_outlines_hovered_and_captures_covered
         title: "Minimised Mail".to_owned(),
         blocked: false,
         minimized: true,
+        unlisted: false,
+    });
+    let taskbar = rect(0, 560, 800, 40);
+    desk.windows.push(WindowInfo {
+        id: 98,
+        pid: 198,
+        bounds: taskbar,
+        title: String::new(),
+        blocked: false,
+        minimized: false,
+        unlisted: true,
     });
     let mut flow = flow_on(desk);
     char_of(&mut flow, '2');
     let picker = flow.chrome().window_picker.expect("window picker");
-    assert_eq!(picker.windows.len(), 3);
+    assert_eq!(picker.windows.len(), 3, "the taskbar is not listed");
+    assert_eq!(
+        flow.window_at(at(400, 580)).map(|w| w.id),
+        Some(98),
+        "a click on it still takes it"
+    );
     assert!(!picker.windows[0].minimized);
     assert!(!picker.windows[1].minimized);
     assert!(picker.windows[2].minimized);
@@ -366,11 +405,15 @@ fn esc_drops_a_drag_first() {
     flow.handle(Input::Pressed {
         at: at(100, 100),
         clicks: 1,
+        control: false,
     });
     flow.handle(Input::Moved { at: at(200, 200) });
     assert_eq!(esc(&mut flow), Step::Stay);
     assert_eq!(selected(&flow), None);
-    flow.handle(Input::Released { at: at(200, 200) });
+    flow.handle(Input::Released {
+        at: at(200, 200),
+        control: false,
+    });
     assert_eq!(selected(&flow), None, "the release belongs to no drag");
 }
 
@@ -383,4 +426,306 @@ fn no_memory_ends_the_capture() {
     drag(&mut flow, at(100, 100), at(200, 200));
     assert_eq!(char_of(&mut flow, 'A'), Step::Fail(Failure::Memory));
     assert_eq!(flow.shot(TAKEN).err(), Some(Failure::Memory));
+}
+
+/// User's L-shape 3-monitor fixture: A (-1920,-1080), B (0,-1080), C primary (0,0 at 125 %).
+fn l_shape_desk() -> FakeDesk {
+    FakeDesk {
+        monitors: vec![
+            Monitor {
+                bounds: rect(-1920, -1080, 1920, 1080),
+                work: rect(-1920, -1080, 1920, 1040),
+                dpi: 96,
+            },
+            Monitor {
+                bounds: rect(0, -1080, 1920, 1080),
+                work: rect(0, -1080, 1920, 1040),
+                dpi: 96,
+            },
+            Monitor {
+                bounds: rect(0, 0, 1920, 1080),
+                work: rect(0, 0, 1920, 1020),
+                dpi: 120,
+            },
+        ],
+        windows: Vec::new(),
+        ..FakeDesk::default()
+    }
+}
+
+#[test]
+fn l_shape_fixture_can_pick_every_single_tile_and_every_real_monitor() {
+    let desk = l_shape_desk();
+    let expected = [
+        rect(-1920, -1080, 1920, 1080),
+        rect(0, -1080, 1920, 1080),
+        rect(0, 0, 1920, 1080),
+    ];
+    // Pick each tile from the Screen picker panel.
+    for (idx, want) in expected.iter().enumerate() {
+        let mut flow = flow_on(desk.clone());
+        char_of(&mut flow, '3');
+        flow.handle(Input::Do(Action::PickScreen(idx)));
+        assert_eq!(selected(&flow), Some(*want), "tile {idx}");
+    }
+    // Plain-click each real monitor directly on the desktop.
+    let centers = [at(-960, -540), at(960, -540), at(960, 540)];
+    for (point, want) in centers.into_iter().zip(expected) {
+        let mut flow = flow_on(desk.clone());
+        char_of(&mut flow, '3');
+        click(&mut flow, point);
+        assert_eq!(selected(&flow), Some(want), "real monitor at {point:?}");
+    }
+}
+
+#[test]
+fn multi_screen_ticking_all_subsets_ctrl_click_space_and_esc_order() {
+    let desk = l_shape_desk();
+    let a = rect(-1920, -1080, 1920, 1080);
+    let b = rect(0, -1080, 1920, 1080);
+    let c = rect(0, 0, 1920, 1080);
+
+    // Every non-empty subset via ticks + Enter / TakeTickedScreens.
+    let subsets: &[(&[usize], Rect, Vec<Rect>, bool)] = &[
+        (&[0], a, vec![], true),
+        (&[1], b, vec![], true),
+        (&[2], c, vec![], true),
+        (&[0, 1], rect(-1920, -1080, 3840, 1080), vec![], true),
+        (&[1, 2], rect(0, -1080, 1920, 2160), vec![], true),
+        (&[0, 2], rect(-1920, -1080, 3840, 2160), vec![b], false),
+        (&[0, 1, 2], rect(-1920, -1080, 3840, 2160), vec![], true),
+    ];
+    for (indices, want_rect, want_masked, record_allowed) in subsets {
+        let mut flow = flow_on(desk.clone());
+        char_of(&mut flow, '3');
+        for &idx in *indices {
+            flow.handle(Input::Do(Action::ToggleScreen(idx)));
+        }
+        let picker = flow.chrome().screen_picker.expect("picker stays open");
+        assert_eq!(picker.ticked, *indices);
+        // Ticked monitors keep their outlines on the real desktop.
+        assert_eq!(flow.view().outlines.len(), indices.len());
+        assert_eq!(flow.view().escape, Escape::Reported);
+
+        key_of(&mut flow, Key::Enter);
+        assert_eq!(selected(&flow), Some(*want_rect), "subset {indices:?}");
+        assert_eq!(flow.view().masked, *want_masked, "masked for {indices:?}");
+        assert!(
+            matches!(
+                flow.chrome().bar,
+                Some(crate::toolbar::Bar::Selected(_, allowed)) if allowed == *record_allowed
+            ),
+            "record_allowed for {indices:?}"
+        );
+    }
+
+    // Ctrl+click on a real monitor ticks it; once ticked, plain click on a tile or monitor toggles too.
+    let mut flow = flow_on(desk.clone());
+    char_of(&mut flow, '3');
+    ctrl_click(&mut flow, at(-960, -540)); // tick A
+    assert_eq!(
+        flow.chrome().screen_picker.as_ref().unwrap().ticked,
+        vec![0]
+    );
+    click(&mut flow, at(960, 540)); // plain click on C now toggles C too
+    assert_eq!(
+        flow.chrome().screen_picker.as_ref().unwrap().ticked,
+        vec![0, 2]
+    );
+    // Plain PickScreen on A unticks A rather than taking it.
+    flow.handle(Input::Do(Action::PickScreen(0)));
+    assert_eq!(
+        flow.chrome().screen_picker.as_ref().unwrap().ticked,
+        vec![2]
+    );
+    // Space toggles the focused tile (focus is on 0 after PickScreen(0)).
+    key_of(&mut flow, Key::Space);
+    assert_eq!(
+        flow.chrome().screen_picker.as_ref().unwrap().ticked,
+        vec![0, 2]
+    );
+
+    // First Esc clears ticks and stays in Screen mode; second Esc closes the overlay.
+    assert_eq!(flow.view().escape, Escape::Reported);
+    assert_eq!(esc(&mut flow), Step::Stay);
+    assert!(
+        flow.chrome()
+            .screen_picker
+            .as_ref()
+            .unwrap()
+            .ticked
+            .is_empty()
+    );
+    assert_eq!(flow.view().escape, Escape::Closes);
+    assert_eq!(esc(&mut flow), Step::Close);
+}
+
+#[test]
+fn unticked_monitor_sentinel_colour_never_appears_in_any_output_or_filter_or_last_region() {
+    use tt_core::capture::document::{HideStyle, Shape};
+
+    // Compact L-shape (same geometry, fast pixel checks): A (-60,-40 60x40), B (0,-40 60x40), C (0,0 60x40).
+    let a = rect(-60, -40, 60, 40);
+    let b = rect(0, -40, 60, 40);
+    let c = rect(0, 0, 60, 40);
+    // Unique sentinel BGRA on unticked monitor B (never produced on A or C).
+    let sentinel = [0x11u8, 0xEE, 0x33, 0xFF];
+    let other_b = [0xF0u8, 0x10, 0xE8, 0xFF];
+    let make_desk = |b_color: [u8; 4]| FakeDesk {
+        monitors: vec![
+            Monitor {
+                bounds: a,
+                work: a,
+                dpi: 96,
+            },
+            Monitor {
+                bounds: b,
+                work: b,
+                dpi: 96,
+            },
+            Monitor {
+                bounds: c,
+                work: c,
+                dpi: 120,
+            },
+        ],
+        windows: Vec::new(),
+        monitor_colors: vec![
+            (a, [40, 80, 180, 255]),
+            (b, b_color),
+            (c, [180, 80, 40, 255]),
+        ],
+        ..FakeDesk::default()
+    };
+
+    let render_doc = |d: &FakeDesk,
+                      base: &tt_core::capture::Picture,
+                      doc: &tt_core::capture::document::Document| {
+        let mut cache = crate::render::TextCache::new(d.raster());
+        crate::render::render(
+            crate::render::Scene {
+                base,
+                document: doc,
+                draft: None,
+            },
+            doc.crop(),
+            &mut cache,
+        )
+        .expect("rendered")
+    };
+
+    let run_outputs = |d: FakeDesk| {
+        let mut flow = flow_on(d.clone());
+        char_of(&mut flow, '3');
+        flow.handle(Input::Do(Action::ToggleScreen(0)));
+        flow.handle(Input::Do(Action::ToggleScreen(2)));
+        flow.handle(Input::Do(Action::TakeTickedScreens));
+        assert_eq!(selected(&flow), Some(rect(-60, -40, 120, 80)));
+        assert_eq!(flow.view().masked, vec![b]);
+
+        // Record is refused while hidden monitors are present.
+        assert_eq!(char_of(&mut flow, 'R'), Step::Stay);
+        assert_eq!(flow.mode(), Mode::Screen);
+        assert!(flow.chrome().panel.is_some());
+
+        let shot = flow.shot(TAKEN).expect("masked shot");
+        let flat = render_doc(&d, &shot.base, &shot.document);
+        let thumb = crate::output::resample::thumbnail(&flat, 60, 40).expect("thumbnail");
+
+        let cross = rect(40, 10, 40, 60); // straddles A, B, C and gap
+        let mut drawn = shot.document.clone();
+        drawn
+            .add(
+                Shape::Hide {
+                    area: cross,
+                    style: HideStyle::Blur { sigma: 12 },
+                },
+                tt_core::capture::document::Style::default(),
+            )
+            .expect("blur");
+        let blurred = render_doc(&d, &shot.base, &drawn);
+
+        let mut pix_doc = shot.document.clone();
+        pix_doc
+            .add(
+                Shape::Hide {
+                    area: cross,
+                    style: HideStyle::Pixelate { cell: 8 },
+                },
+                tt_core::capture::document::Style::default(),
+            )
+            .expect("pixelate");
+        let pixelated = render_doc(&d, &shot.base, &pix_doc);
+
+        assert_eq!(char_of(&mut flow, 'A'), Step::Stay);
+        let annotated = flow.shot(TAKEN).expect("annotated shot");
+
+        let last = flow.region().expect("last region");
+        assert_eq!(last.screens, Some(vec![a, c]));
+        let mut replay =
+            Flow::new(Box::new(d), at(0, 0), Prefs::default(), Some(last)).expect("monitors");
+        char_of(&mut replay, 'L');
+        assert_eq!(replay.view().masked, vec![b]);
+        let replay_shot = replay.shot(TAKEN).expect("replayed shot");
+
+        // Resizing the selection drops the screen set and visibly clears the mask.
+        replay.handle(Input::Key {
+            key: Key::Left,
+            shift: false,
+            control: true,
+        });
+        assert!(replay.view().masked.is_empty());
+        assert!(matches!(
+            replay.chrome().bar,
+            Some(crate::toolbar::Bar::Selected(_, true))
+        ));
+
+        (
+            shot.base,
+            flat,
+            thumb,
+            blurred,
+            pixelated,
+            annotated.base,
+            replay_shot.base,
+        )
+    };
+
+    let (base1, flat1, thumb1, blur1, pix1, ann1, replay1) = run_outputs(make_desk(sentinel));
+    let (base2, flat2, thumb2, blur2, pix2, ann2, replay2) = run_outputs(make_desk(other_b));
+
+    // Every pixel of unticked monitor B is [0,0,0,0], byte-for-byte identical to the lower-left gap.
+    for y in 0..40u32 {
+        for x in 60..120u32 {
+            let off = ((y * 120 + x) * 4) as usize;
+            assert_eq!(&base1.bgra()[off..off + 4], &[0, 0, 0, 0]);
+        }
+    }
+    for y in 40..80u32 {
+        for x in 0..60u32 {
+            let off = ((y * 120 + x) * 4) as usize;
+            assert_eq!(&base1.bgra()[off..off + 4], &[0, 0, 0, 0]);
+        }
+    }
+    assert!(tt_core::capture::qr::read(&flat1).is_empty());
+
+    // Sentinel absent AND every output is bit-for-bit identical regardless of what is on monitor B.
+    for (p1, p2, label) in [
+        (&*base1, &*base2, "shot.base"),
+        (&flat1, &flat2, "flattened document"),
+        (&thumb1, &thumb2, "card thumbnail"),
+        (&blur1, &blur2, "blur across hidden monitor"),
+        (&pix1, &pix2, "pixelate across hidden monitor"),
+        (&*ann1, &*ann2, "inline annotate base"),
+        (&*replay1, &*replay2, "L-key last region"),
+    ] {
+        for px in p1.bgra().as_chunks::<4>().0 {
+            assert_ne!(*px, sentinel, "sentinel leaked into {label}");
+        }
+        assert_eq!(
+            p1.bgra(),
+            p2.bgra(),
+            "changing unticked monitor B changed {label}"
+        );
+    }
 }

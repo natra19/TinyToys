@@ -73,6 +73,12 @@ impl Desk for LiveDesk {
         self.frozen.picture(area).map_err(|e| failure(&e))
     }
 
+    fn picture_from(&self, area: Rect, allowed: &[Rect]) -> Result<Picture, Failure> {
+        self.frozen
+            .picture_from(area, allowed)
+            .map_err(|e| failure(&e))
+    }
+
     fn window_picture(&self, window: isize) -> Result<Picture, WindowError> {
         grab::window(window).map_err(|error| match error {
             GrabError::Closed | GrabError::NotCapturable => WindowError::Closed,
@@ -185,13 +191,17 @@ impl Env for Live {
             .collect();
         let windows = windows
             .into_iter()
-            .map(|w| WindowInfo {
-                id: w.window,
-                pid: w.pid,
-                bounds: w.bounds,
-                title: grab::window_title(w.window),
-                blocked: w.blocks_capture,
-                minimized: w.minimized,
+            .map(|w| {
+                let title = grab::window_title(w.window);
+                WindowInfo {
+                    id: w.window,
+                    pid: w.pid,
+                    bounds: w.bounds,
+                    unlisted: w.shell || w.tool_window || title.trim().is_empty(),
+                    title,
+                    blocked: w.blocks_capture,
+                    minimized: w.minimized,
+                }
             })
             .collect();
         Ok(Box::new(LiveDesk {
@@ -237,6 +247,7 @@ impl Env for Live {
                 None => grab::window_frame(window)?,
             },
             title: String::new(),
+            unlisted: false,
             blocked: known.is_some_and(|w| w.blocks_capture),
             minimized: false,
         })

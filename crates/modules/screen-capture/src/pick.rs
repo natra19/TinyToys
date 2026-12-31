@@ -101,8 +101,8 @@ impl ScreenMap {
                 let raw_y = offset_y + (monitor.bounds.origin.y - desktop.origin.y) as f32 * scale;
                 let raw_w = monitor.bounds.width as f32 * scale;
                 let raw_h = monitor.bounds.height as f32 * scale;
-                let width = (raw_w - TILE_GAP).max(28.0);
-                let height = (raw_h - TILE_GAP).max(24.0);
+                let width = (raw_w - TILE_GAP).max(56.0);
+                let height = (raw_h - TILE_GAP).max(36.0);
                 ScreenTile {
                     number: i + 1,
                     monitor,
@@ -127,6 +127,24 @@ impl ScreenMap {
 
     pub(crate) fn all_size_text(&self) -> String {
         format!("{} \u{d7} {}", self.desktop.width, self.desktop.height)
+    }
+
+    /// Bounding rectangle of the tiles at `indices` in Windows' arrangement.
+    pub(crate) fn bounds_of(&self, indices: &[usize]) -> Option<Rect> {
+        let joined = indices
+            .iter()
+            .filter_map(|&i| self.tiles.get(i))
+            .fold(Rect::default(), |all, tile| all.union(tile.bounds()));
+        (!joined.is_empty()).then_some(joined)
+    }
+
+    /// Monitors that intersect `area` but are NOT listed in `allowed`.
+    pub(crate) fn hidden_in(&self, area: Rect, allowed: &[Rect]) -> Vec<Rect> {
+        self.tiles
+            .iter()
+            .map(ScreenTile::bounds)
+            .filter(|bounds| !allowed.contains(bounds) && bounds.intersect(area).is_some())
+            .collect()
     }
 
     /// Spatial arrow navigation across the arranged monitors and `All screens` (to the right).
@@ -226,14 +244,10 @@ pub(crate) fn filter_windows(
     let mut visible = Vec::new();
     let mut minimized = Vec::new();
     for w in windows {
-        if gone.contains(&w.id) {
+        if w.unlisted || gone.contains(&w.id) {
             continue;
         }
-        let title = if w.title.trim().is_empty() {
-            "Untitled window".to_owned()
-        } else {
-            w.title.clone()
-        };
+        let title = w.title.clone();
         if !needle.is_empty() && !title.to_lowercase().contains(&needle) {
             continue;
         }

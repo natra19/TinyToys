@@ -147,6 +147,9 @@ export component Sidebar inherits Rectangle {
     function trigger-reveal() {
         self.reveal-serial += 1;
     }
+    public function focus-list() {
+        keys.focus();
+    }
     function reveal-actual(abs-y: length, row-height: length) {
         nav-scroll.reveal-range(
             abs-y - nav-scroll.absolute-position.y - nav-scroll.content-y,

@@ -446,6 +446,7 @@ fn render_screen_pickers(stage: &mut Stage, kind: ThemeKind, percent: u32) {
             monitor,
             map,
             active,
+            ticked: Vec::new(),
             thumbs: Arc::new(ScreenThumbs { per_monitor, all }),
         };
         let win = themed!(stage, ScreenPickerWindow);

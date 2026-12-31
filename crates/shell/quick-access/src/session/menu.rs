@@ -42,7 +42,7 @@ impl Session {
             .as_ref()
             .and_then(|s| s.selected.clone());
         if let Some(sel) = sel {
-            let (x, y) = self.view.selected_point(&self.ui);
+            let (x, y) = self.warm.view.selected_point(&self.ui);
             self.open_menu(|state| state.menu_of(&sel), x, y);
         }
     }

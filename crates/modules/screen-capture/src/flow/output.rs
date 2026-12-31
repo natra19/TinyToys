@@ -5,7 +5,7 @@ use tt_core::capture::geometry::CORNERS_ONLY_BELOW;
 use tt_core::capture::names::Stamp;
 use tt_win::capture_overlay::{Cursor, Escape, Handles, Outline, Selection as Box, View};
 
-use super::{Drag, Failure, Flow, Mode, Stage};
+use super::{Drag, Failure, Flow, LastRegion, Mode, Stage};
 use crate::annotate::Editor;
 use crate::pick::{ScreenPick, filter_windows};
 use crate::shot::{Place, Shot};
@@ -19,12 +19,16 @@ impl Flow {
         };
         let selected = self.selection.as_ref().map(|s| s.rect);
         match &self.stage {
-            Stage::Pick { press, dragging } => {
+            Stage::Pick {
+                press, dragging, ..
+            } => {
                 view.magnifier = (self.mode != Mode::Screen).then_some(self.pointer);
                 if self.mode == Mode::Screen {
                     view.cursor = Cursor::Arrow;
                 }
-                if !self.delay_menu {
+                if !self.delay_menu
+                    && !(self.mode == Mode::Screen && !self.screen_ticked.is_empty())
+                {
                     view.escape = Escape::Closes;
                 }
                 match press {
@@ -34,7 +38,14 @@ impl Flow {
                             handles: Handles::Hidden,
                         });
                     }
-                    _ => view.outline = self.outline(),
+                    _ => {
+                        if self.mode == Mode::Screen && !self.screen_ticked.is_empty() {
+                            view.outlines = self.ticked_outlines();
+                            view.outline = self.extra_screen_outline();
+                        } else {
+                            view.outline = self.outline();
+                        }
+                    }
                 }
             }
             Stage::Selected { drag } => {
@@ -42,6 +53,7 @@ impl Flow {
                     rect,
                     handles: self.handles(rect),
                 });
+                view.masked = self.hidden_monitors();
                 view.magnifier = matches!(drag, Some(Drag::Resize(_))).then_some(self.pointer);
                 view.cursor = self.selected_cursor(*drag);
             }
@@ -54,6 +66,7 @@ impl Flow {
                         rect,
                         handles: Handles::Hidden,
                     });
+                view.masked = self.hidden_monitors();
                 view.outline = editor.and_then(Editor::marked).map(|rect| Outline {
                     rect,
                     label: String::new(),
@@ -66,6 +79,35 @@ impl Flow {
             view.magnifier = None;
         }
         view
+    }
+
+    fn ticked_outlines(&self) -> Vec<Outline> {
+        self.screen_ticked
+            .iter()
+            .filter_map(|&i| self.screen_map.tiles.get(i))
+            .map(|tile| Outline {
+                rect: tile.bounds(),
+                label: format!("Screen {} \u{b7} {}", tile.number, tile.size_text()),
+            })
+            .collect()
+    }
+
+    /// Outline for a hovered or focused screen that is not already ticked.
+    fn extra_screen_outline(&self) -> Option<Outline> {
+        match self.screen_hover.unwrap_or(self.screen_focus) {
+            ScreenPick::Monitor(i) if !self.screen_ticked.contains(&i) => {
+                let tile = self.screen_map.tiles.get(i)?;
+                Some(Outline {
+                    rect: tile.bounds(),
+                    label: format!("Screen {} \u{b7} {}", tile.number, tile.size_text()),
+                })
+            }
+            ScreenPick::All if self.screen_hover == Some(ScreenPick::All) => Some(Outline {
+                rect: self.bounds,
+                label: format!("All screens \u{b7} {}", self.screen_map.all_size_text()),
+            }),
+            _ => None,
+        }
     }
 
     fn outline(&self) -> Option<Outline> {
@@ -140,8 +182,8 @@ impl Flow {
         let mut chrome = Chrome::default();
         match &self.stage {
             Stage::Pick { press, .. } => {
-                // Out of the way while an area is being dragged.
-                if press.is_none() {
+                // Out of the way while an area is being dragged (Screen mode never drags).
+                if press.is_none() || self.mode == Mode::Screen {
                     chrome.strip = Some(self.strip());
                     if self.mode != Mode::Screen {
                         let hovered = if self.mode == Mode::Window {
@@ -161,6 +203,7 @@ impl Flow {
                             monitor: self.monitor(self.pointer),
                             map: self.screen_map.clone(),
                             active: self.screen_hover.unwrap_or(self.screen_focus),
+                            ticked: self.screen_ticked.clone(),
                             thumbs: std::sync::Arc::clone(thumbs),
                         });
                     }
@@ -185,7 +228,7 @@ impl Flow {
                     chrome.bar = Some(if self.mode == super::Mode::Record {
                         Bar::Record(anchor, self.choices, self.video)
                     } else {
-                        Bar::Selected(anchor)
+                        Bar::Selected(anchor, self.hidden_monitors().is_empty())
                     });
                     if selection.blocked {
                         chrome.panel = Some(Panel::protected(self.anchor(selection.rect)));
@@ -242,9 +285,12 @@ impl Flow {
         Some(Panel::protected(self.anchor(rect)))
     }
 
-    /// The area to remember as the last region.
-    pub(crate) fn region(&self) -> Option<Rect> {
-        self.selection.as_ref().map(|s| s.rect)
+    /// The area to remember as the last region, including any masked screen set.
+    pub(crate) fn region(&self) -> Option<LastRegion> {
+        self.selection.as_ref().map(|s| LastRegion {
+            rect: s.rect,
+            screens: s.screens.clone(),
+        })
     }
 
     /// The selection with its drawings, to hand to the output.
@@ -262,9 +308,10 @@ impl Flow {
         let shot = if let Some(editor) = &mut self.editor {
             editor.shot(rect, taken, place)?
         } else {
-            let base = match &selection.window {
-                Some(window) => window.clone(),
-                None => self.desk.picture(rect)?,
+            let base = match (&selection.window, &selection.screens) {
+                (Some(window), _) => window.clone(),
+                (None, Some(allowed)) => self.desk.picture_from(rect, allowed)?,
+                (None, None) => self.desk.picture(rect)?,
             };
             Shot::new(base, taken, place).ok_or(Failure::Memory)?
         };

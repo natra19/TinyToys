@@ -158,9 +158,22 @@ impl Session {
             self.escape();
             return true;
         }
-        let layer = self.read(|s| s.picker.is_some() || s.card.is_some() || s.menu.is_some());
         let erase = is(text, Key::Backspace);
-        if layer != Some(false) || ctrl || other || !(erase || printable(text)) {
+        if ctrl || other || !(erase || printable(text)) {
+            return false;
+        }
+        let Some(layer) = self.read(|s| s.picker.is_some() || s.card.is_some() || s.menu.is_some())
+        else {
+            // Buffer keys typed on a cold open before the layout finishes loading.
+            let mut pending = self.pending_keys.borrow_mut();
+            if erase {
+                pending.pop();
+            } else {
+                pending.push_str(text);
+            }
+            return true;
+        };
+        if layer {
             return false;
         }
         let Some(mut query) = self.read(|state| state.query.clone()) else {

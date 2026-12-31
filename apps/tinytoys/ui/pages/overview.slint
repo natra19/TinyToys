@@ -1,7 +1,71 @@
-import { Tokens, InlineMessage, Severity, ScrollArea } from "@tt-ui/widgets.slint";
+import { Tokens, Tool, InlineMessage, Severity, ScrollArea, KeyCaps, Pressable, FocusRing } from "@tt-ui/widgets.slint";
 import { AppState, ToolGroup } from "../state.slint";
 import { PageTitle } from "../components/page.slint";
 import { ShellCard, ToolCard } from "overview-blocks.slint";
+
+component OpenShortcutButton inherits Pressable {
+    in property <bool> show-label: true;
+
+    property <bool> has-keys: AppState.open-hotkey-keys.length > 0;
+    property <string> note-text: AppState.open-hotkey-note != "" ? AppState.open-hotkey-note : "Not set";
+    property <bool> failed: !self.has-keys && self.note-text == "In use";
+
+    width: inner.preferred-width;
+    height: Tokens.digit-size + 2 * Tokens.space-1;
+    accessible-role: button;
+    accessible-id: "open-tinytoys-shortcut";
+    accessible-label: self.has-keys
+        ? "Open TinyToys shortcut"
+        : "Open TinyToys shortcut, " + self.note-text;
+    accessible-description: "Change on the Shortcuts page";
+    accessible-action-default => { self.activated(); }
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: Tokens.radius-control;
+        background: root.down || root.hovered ? Tokens.hover : transparent;
+        border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+        border-color: Tokens.text;
+        animate background { duration: Tokens.quick; }
+    }
+    inner := HorizontalLayout {
+        padding-left: Tokens.space-2;
+        padding-right: Tokens.high-contrast ? Tokens.space-2 : Tokens.space-1;
+        padding-top: Tokens.space-1;
+        padding-bottom: Tokens.space-1;
+        spacing: Tokens.space-2;
+        alignment: end;
+        if root.show-label: Text {
+            text: "Open TinyToys";
+            color: Tokens.text2;
+            font-size: Tokens.font-small;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if root.show-label && !root.has-keys: Text {
+            text: "·";
+            color: Tokens.text2;
+            font-size: Tokens.font-small;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if root.has-keys: KeyCaps {
+            keys: AppState.open-hotkey-keys;
+            size: Tokens.digit-size;
+        }
+        if !root.has-keys: Text {
+            text: root.note-text;
+            color: root.failed ? Tokens.warning : Tokens.text2;
+            font-size: Tokens.font-small;
+            font-weight: root.failed ? Tokens.weight-strong : Tokens.weight-normal;
+            height: Tokens.digit-size;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    if root.ring: FocusRing { tool: Tool.app; radius: Tokens.radius-control; }
+}
 
 component ShellSection inherits VerticalLayout {
     in property <length> content-width;
@@ -146,6 +210,7 @@ component GroupSection inherits VerticalLayout {
 export component OverviewPage inherits ScrollArea {
     in property <length> window-height: 720px;
     callback open-tool(int);
+    callback open-shortcuts();
 
     edge-lines: true;
 
@@ -165,7 +230,20 @@ export component OverviewPage inherits ScrollArea {
         padding-bottom: Tokens.space-3;
         alignment: start;
 
-        PageTitle { title: "Overview"; }
+        HorizontalLayout {
+            width: root.content-width;
+            spacing: Tokens.space-2;
+            alignment: space-between;
+            PageTitle { title: "Overview"; }
+            VerticalLayout {
+                alignment: center;
+                OpenShortcutButton {
+                    show-label: root.content-width >= 540px
+                        && (AppState.open-hotkey-keys.length < 4 || root.content-width >= 580px);
+                    activated => { root.open-shortcuts(); }
+                }
+            }
+        }
         if AppState.attention != "": VerticalLayout {
             padding-top: Tokens.space-2;
             width: root.content-width;

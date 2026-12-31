@@ -1,0 +1,215 @@
+// Spotlight columns : one column per app with a quiet glass/Tide app tint,
+// one single-line header at the top for both slim and wide states, a 16:9-capped preview
+// slot centred between header and rows on every visible column, and aligned window rows.
+//
+// Column geometry (`x`, `width`) and preview geometry (`preview-x/y/width/height/opacity`)
+// are driven together by Rust's single frame clock so Slint painting and DWM thumbnails
+// never drift.
+import { Tokens, Tool, Icon, Icons } from "@tt-ui/widgets.slint";
+import { GlassSelection } from "@tt-ui/widgets/glass.slint";
+import { SwitcherData, ColumnView } from "data.slint";
+import { AppIcon, GlassText, Metrics } from "parts.slint";
+
+export component ColumnCard inherits Rectangle {
+    in property <ColumnView> column;
+    callback clicked();
+
+    pure function hue-tool(hue: int) -> Tool {
+        return hue == 0 ? Tool.copy
+            : hue == 1 ? Tool.notes
+            : hue == 2 ? Tool.awake
+            : hue == 3 ? Tool.pin
+            : hue == 4 ? Tool.converter
+            : hue == 5 ? Tool.color
+            : hue == 6 ? Tool.compare
+            : hue == 7 ? Tool.performance
+            : Tool.capture;
+    }
+
+    property <color> app-mid: Tokens.tool(self.hue-tool(self.column.hue)).mid;
+    property <color> app-tint: Tokens.tool(self.hue-tool(self.column.hue)).tint;
+
+    property <float> marker-opacity: self.column.has-selection ? 1.0 : 0.0;
+    animate marker-opacity {
+        duration: SwitcherData.motion ? Tokens.move : 0ms;
+        easing: cubic-bezier(0, 0, 0.2, 1);
+    }
+    property <length> marker-x: self.column.selection-x;
+    animate marker-x {
+        duration: (SwitcherData.motion && self.column.marker-slide) ? Tokens.move : 0ms;
+        easing: cubic-bezier(0, 0, 0.2, 1);
+    }
+    property <length> marker-y: self.column.selection-y;
+    animate marker-y {
+        duration: (SwitcherData.motion && self.column.marker-slide) ? Tokens.move : 0ms;
+        easing: cubic-bezier(0, 0, 0.2, 1);
+    }
+    property <length> marker-h: self.column.selection-height;
+    animate marker-h {
+        duration: (SwitcherData.motion && self.column.marker-slide) ? Tokens.move : 0ms;
+        easing: cubic-bezier(0, 0, 0.2, 1);
+    }
+    property <length> stand-in-icon-size: min(
+        SwitcherData.preview-icon-size,
+        max(24px, min(self.column.preview-width, self.column.preview-height) * 0.48)
+    );
+
+    x: self.column.x;
+    y: self.column.y - Metrics.header;
+    width: self.column.width;
+    height: self.column.height;
+    clip: true;
+    visible: self.column.shown;
+
+    border-radius: Tokens.radius-block;
+    border-width: Tokens.hairline;
+    border-color: Tokens.high-contrast
+        ? (self.column.wide ? Tokens.hc-highlight : Tokens.hc-text)
+        : self.column.wide ? Tokens.glass-selected-rim : Tokens.glass-line;
+    background: Tokens.high-contrast
+        ? Tokens.hc-background
+        : Tokens.glass
+            ? (Tokens.dark
+                ? self.app-mid.with-alpha(self.column.wide ? 0.14 : 0.08)
+                : self.app-tint.with-alpha(self.column.wide ? 0.62 : 0.44))
+            : Tokens.glass-plate;
+
+    accessible-role: groupbox;
+    accessible-label: self.column.shown ? self.column.name : "";
+    accessible-id: self.column.id;
+
+    // The header and the picture choose the window shown. The rows below answer for themselves.
+    TouchArea {
+        height: min(parent.height, SwitcherData.cols-rows-top);
+        clicked => { root.clicked(); }
+    }
+
+    // Quiet app tint overlay on solid ("Tide") plates, plus the subtle upper glint.
+    if !Tokens.glass && !Tokens.high-contrast: Rectangle {
+        x: Tokens.hairline;
+        y: Tokens.hairline;
+        width: max(0px, parent.width - 2 * Tokens.hairline);
+        height: max(0px, parent.height - 2 * Tokens.hairline);
+        border-radius: Tokens.radius-block - Tokens.hairline;
+        background: root.app-mid.with-alpha(
+            Tokens.dark
+                ? (root.column.wide ? 0.12 : 0.07)
+                : (root.column.wide ? 0.10 : 0.06)
+        );
+        accessible-role: none;
+    }
+    if !Tokens.glass && !Tokens.high-contrast: Rectangle {
+        x: Tokens.radius-block;
+        y: Tokens.hairline;
+        width: max(0px, parent.width - 2 * self.x);
+        height: Tokens.hairline;
+        background: Tokens.glass-glint;
+        accessible-role: none;
+    }
+
+    // One single-line header for both slim and wide states: small icon + elided app name.
+    col-header := Rectangle {
+        x: 10px;
+        y: 4px;
+        width: max(0px, parent.width - 20px);
+        height: 34px;
+        clip: true;
+        HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
+            spacing: 7px;
+            VerticalLayout {
+                alignment: center;
+                AppIcon {
+                    has-icon: root.column.has-icon;
+                    icon: root.column.icon;
+                    shadow: root.column.shadow;
+                    size: SwitcherData.row-icon-size;
+                    shadow-pad: SwitcherData.row-shadow-pad;
+                }
+            }
+            GlassText {
+                horizontal-stretch: 1;
+                text: root.column.name;
+                strong: true;
+            }
+        }
+    }
+
+    // Preview stand-in plate for minimized, off-screen, or refused windows (and before the
+    // opening fade registers live thumbnails): zooms on the exact same slot as DWM thumbnails.
+    if !root.column.preview-live && root.column.preview-width > 0px && root.column.preview-height > 0px && root.column.preview-opacity > 0.01: col-preview-plate := Rectangle {
+        x: root.column.preview-x;
+        y: root.column.preview-y;
+        width: root.column.preview-width;
+        height: root.column.preview-height;
+        clip: true;
+        opacity: root.column.preview-opacity;
+        border-radius: Tokens.radius-control;
+        background: Tokens.glass-well;
+        accessible-role: groupbox;
+        accessible-id: root.column.wide ? "sw-preview" : "";
+
+        VerticalLayout {
+            width: parent.width;
+            height: parent.height;
+            alignment: center;
+            spacing: 6px;
+            HorizontalLayout {
+                alignment: center;
+                col-preview-icon := AppIcon {
+                    has-icon: root.column.has-icon;
+                    icon: root.column.preview-icon;
+                    shadow: root.column.preview-shadow;
+                    size: root.stand-in-icon-size;
+                    shadow-pad: SwitcherData.preview-shadow-pad * (root.stand-in-icon-size / max(1px, SwitcherData.preview-icon-size));
+                }
+            }
+            if root.column.preview-minimized && root.column.preview-height >= 76px: HorizontalLayout {
+                alignment: center;
+                GlassText {
+                    width: self.text-width;
+                    height: Metrics.line;
+                    text: "Minimized";
+                    font-size: root.column.preview-height >= 120px ? Metrics.font-label : Tokens.font-small;
+                }
+            }
+        }
+    }
+
+    // Solid / high-contrast hairline just outside this column's preview slot.
+    if (!Tokens.glass || Tokens.high-contrast) && root.column.preview-width > 0px && root.column.preview-height > 0px && root.column.preview-opacity > 0.01: Rectangle {
+        x: root.column.preview-x - 1px;
+        y: root.column.preview-y - 1px;
+        width: root.column.preview-width + 2px;
+        height: root.column.preview-height + 2px;
+        opacity: root.column.preview-opacity;
+        border-width: Tokens.hairline;
+        border-color: Tokens.glass-line;
+        accessible-role: none;
+    }
+
+    // Per-column selection marker: slides vertically (and indents for tab rows) within the
+    // same column, and fades out/in while growing with its own column when switching columns.
+    if root.marker-opacity > 0.01: col-marker := GlassSelection {
+        x: root.marker-x;
+        y: root.marker-y;
+        width: max(0px, parent.width - root.marker-x - 6px);
+        height: root.marker-h;
+        border-radius: Metrics.row-radius;
+        bar: min(Metrics.marker, max(12px, self.height - 10px));
+        opacity: root.marker-opacity;
+    }
+
+    // Row overflow indicator when this column holds more windows than fit.
+    if root.column.more-label != "": GlassText {
+        x: 6px;
+        y: parent.height - 20px;
+        width: max(0px, parent.width - 12px);
+        height: 16px;
+        text: root.column.more-label;
+        ink: Tokens.glass-ink2;
+        font-size: Tokens.font-small;
+        centred: true;
+    }
+}

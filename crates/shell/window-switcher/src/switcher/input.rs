@@ -11,12 +11,14 @@ use tt_core::switcher::{Event, Mode};
 use super::{Inner, Opening};
 use crate::keys::{Context, Stroke, interpret};
 use crate::ui::SwitcherData;
+use crate::view::HitKind;
 
 impl Inner {
     pub(super) fn wire(self: &Rc<Self>, opening: &Rc<Opening>) {
         let data = opening.ui.global::<SwitcherData<'_>>();
         let edited = self.later(opening, |inner, opening| {
             let query = opening.ui.global::<SwitcherData<'_>>().get_query();
+            opening.pointer_pos.set(None);
             inner.feed(opening, Event::QueryChanged(query.into()));
         });
         data.on_query_edited(move |_| edited());
@@ -28,6 +30,24 @@ impl Inner {
         data.on_item_clicked(move |index| {
             if let (Some(inner), Some(opening)) = (inner.upgrade(), weak.upgrade()) {
                 inner.guard(|inner| inner.clicked(&opening, index));
+            }
+        });
+        let (inner, weak) = (Rc::downgrade(self), Rc::downgrade(opening));
+        data.on_app_clicked(move |index| {
+            if let (Some(inner), Some(opening)) = (inner.upgrade(), weak.upgrade()) {
+                inner.guard(|inner| inner.app_clicked(&opening, index));
+            }
+        });
+        let (inner, weak) = (Rc::downgrade(self), Rc::downgrade(opening));
+        data.on_tab_clicked(move |index| {
+            if let (Some(inner), Some(opening)) = (inner.upgrade(), weak.upgrade()) {
+                inner.guard(|inner| inner.tab_clicked(&opening, index));
+            }
+        });
+        let (inner, weak) = (Rc::downgrade(self), Rc::downgrade(opening));
+        data.on_column_clicked(move |app| {
+            if let (Some(inner), Some(opening)) = (inner.upgrade(), weak.upgrade()) {
+                inner.guard(|inner| inner.column_clicked(&opening, app));
             }
         });
         let lost = self.later(opening, |inner, opening| {
@@ -67,6 +87,12 @@ impl Inner {
                     return EventResult::PreventDefault;
                 }
             }
+            WindowEvent::CursorMoved { position, .. } => {
+                let scale = opening.ui.window().scale_factor().max(0.5);
+                let x = position.x as f32 / scale;
+                let y = position.y as f32 / scale;
+                self.pointer_moved(opening, x, y);
+            }
             WindowEvent::Ime(Ime::Preedit(text, _)) => opening.composing.set(!text.is_empty()),
             WindowEvent::Ime(Ime::Commit(_) | Ime::Disabled) => opening.composing.set(false),
             // the thumbnail's physical rectangle is wrong now
@@ -99,6 +125,41 @@ impl Inner {
         }
     }
 
+    /// Handles a real pointer move in logical client coordinates.
+    pub(crate) fn pointer_moved(self: &Rc<Self>, opening: &Rc<Opening>, x: f32, y: f32) {
+        if !opening.revealed.get() {
+            return;
+        }
+        if !opening.pointer.borrow_mut().on_move(x, y) {
+            return;
+        }
+        opening.pointer_pos.set(Some((x, y)));
+        if self.flush_deferred_tabs(opening) {
+            self.render(opening);
+        }
+        let Some(hit) = opening.view.borrow().hit(x, y) else {
+            return;
+        };
+        let (cur_win, cur_tab) = {
+            let s = opening.session.borrow();
+            (s.selected(), s.selected_tab())
+        };
+        match hit {
+            HitKind::Window(window) => {
+                if cur_win != Some(window) || cur_tab.is_some() {
+                    opening.from_hover.set(true);
+                    self.feed(opening, Event::Hovered(window));
+                }
+            }
+            HitKind::Tab { window, tab } => {
+                if cur_win != Some(window) || cur_tab != Some(tab) {
+                    opening.from_hover.set(true);
+                    self.feed(opening, Event::HoveredTab { window, tab });
+                }
+            }
+        }
+    }
+
     /// True when the key was used up.
     pub(crate) fn key(self: &Rc<Self>, opening: &Rc<Opening>, stroke: &Stroke) -> bool {
         let context = Context {
@@ -110,6 +171,11 @@ impl Inner {
         };
         let meaning = interpret(stroke, context);
         if let Some(event) = meaning.event {
+            opening.from_hover.set(false);
+            opening.pointer_pos.set(None);
+            if self.flush_deferred_tabs(opening) {
+                self.render(opening);
+            }
             self.feed(opening, event);
         }
         meaning.consumed

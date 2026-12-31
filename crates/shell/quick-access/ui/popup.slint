@@ -1,5 +1,5 @@
 // The Quick Access popup. Rust owns the state.
-import { Tokens, Icons, ScrollArea, FocusTipLayer, TextField } from "@tt-ui/widgets.slint";
+import { Tokens, Icons, ScrollArea, FocusTip, FocusTipLayer, TextField } from "@tt-ui/widgets.slint";
 import { GlassRim, GlassRule, GlassSearch, GlassGround } from "@tt-ui/widgets/glass.slint";
 import { GlassButton } from "look.slint";
 import { Qa, Hue, Place, TileData, RowData, LetterData, MenuLine, MenuData, FolderData, DragData, NameData, RailData, CardData, WindowRow } from "data.slint";
@@ -78,6 +78,10 @@ export component QuickWindow inherits Window {
     public function focus-filter() { filter.take-focus(); }
     public function focus-board() { board-keys.focus(); }
     public function set-filter(text: string) { filter.text = text; }
+    public function clear-chrome() {
+        filter.text = "";
+        FocusTip.text = "";
+    }
 
     keys := FocusScope {
         capture-key-pressed(event) => {

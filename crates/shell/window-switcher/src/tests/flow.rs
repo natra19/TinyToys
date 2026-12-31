@@ -70,14 +70,31 @@ fn a_synthetic_release_counts_for_nothing() {
 }
 
 #[test]
-fn a_digit_switches_to_that_window_in_flat_order() {
+fn a_digit_switches_to_the_app_in_list_and_to_the_window_in_columns() {
+    // In folded List, digit 3 stands for app 3 (Mail -> window 4).
     let h = Harness::open(four());
     assert!(h.digit(KeyCode::Digit3));
     assert_eq!(
         h.logged("activate").last().map(String::as_str),
-        Some("activate 2")
+        Some("activate 4")
     );
     assert!(!h.switcher.is_open());
+
+    // In Columns, digit 3 stands for the 3rd window in flat order (1, 3, 2, 4 -> window 2).
+    std::thread::spawn(|| {
+        let h = Harness::new(four());
+        h.host.layout.set(crate::SwitcherLayout::Columns);
+        h.press(Open::Forward);
+        h.ready();
+        assert!(h.digit(KeyCode::Digit3));
+        assert_eq!(
+            h.logged("activate").last().map(String::as_str),
+            Some("activate 2")
+        );
+        assert!(!h.switcher.is_open());
+    })
+    .join()
+    .expect("columns digit");
 }
 
 #[test]
@@ -137,14 +154,23 @@ fn typing_in_the_field_filters() {
 
 #[test]
 fn arrows_move_between_apps_and_windows() {
+    // Folded List: Down/Up step window by window, Left folds a multi-window app, Right unfolds.
     let h = Harness::open(four());
-    h.key(NamedKey::ArrowRight);
+    // Flat order: Editor(1, 3), Browser(2), Mail(4); starts on 2.
+    h.key(NamedKey::ArrowDown);
     assert_eq!(h.selected(), Some(4));
-    h.key(NamedKey::ArrowLeft);
-    h.key(NamedKey::ArrowLeft);
+    h.key(NamedKey::ArrowDown);
     assert_eq!(h.selected(), Some(1));
     h.key(NamedKey::ArrowDown);
     assert_eq!(h.selected(), Some(3));
+    // Left folds Editor back to its app line (most recent window = 1).
+    h.key(NamedKey::ArrowLeft);
+    assert_eq!(h.selected(), Some(1));
+    assert!(h.opening().session.borrow().on_app_line());
+    // Right unfolds Editor again.
+    h.key(NamedKey::ArrowRight);
+    assert!(!h.opening().session.borrow().on_app_line());
+    assert_eq!(h.selected(), Some(1));
 }
 
 #[test]

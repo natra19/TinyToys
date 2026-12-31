@@ -61,8 +61,8 @@ To bring a window to the front use `tt_win::focus::Target::activate`, never wini
 | Where | Ids |
 |---|---|
 | Sidebar | `nav-overview`, `nav-quick-access`, `nav-quick-switch`, `nav-<tool>`, `nav-shortcuts`, `nav-general`, `nav-about` |
-| Overview | `open-quick-access`, `switch-quick-access`, `status-quick-access`, `open-quick-switch`, `switch-quick-switch`, `status-quick-switch`, `open-<tool>`, `switch-<tool>`, `status-<tool>`, `fix-shortcut` |
-| Quick Switch settings | `switcher-enabled`, `open-quick-switch-page`, `shortcut-open-window-switcher-keys` |
+| Overview | `open-tinytoys-shortcut`, `open-quick-access`, `switch-quick-access`, `status-quick-access`, `open-quick-switch`, `switch-quick-switch`, `status-quick-switch`, `open-<tool>`, `switch-<tool>`, `status-<tool>`, `fix-shortcut` |
+| Quick Switch settings | `switcher-enabled`, `switcher-layout-list`, `switcher-layout-thumbnails`, `switcher-layout-compact`, `open-quick-switch-page`, `shortcut-open-window-switcher-keys` |
 | Tool page | `switch-<tool>`, `shortcut-<action>` rows, `more-shortcuts` (Advanced Copy) |
 | Advanced Copy settings | `switch-restore-clipboard`, `restore-delay`, `separator` (`separator-new-line`, `-blank-line`, `-space`, `-custom`), `custom-separator`, `collected-count`, `clear-collection`, `copy-timeout` |
 | Always On Top settings | `pinned-list`, `unpin-<index>`, `unpin-all`, `switch-show-border`, `border-color` (`border-color-tool`, `-accent`, `-custom`), `custom-border-color`, `border-thickness`, `switch-pin-sound`, `excluded-app-name`, `add-excluded-app`, `remove-excluded-<index>` |

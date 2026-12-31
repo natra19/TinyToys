@@ -21,7 +21,7 @@ pub(super) use self::bind::{
     set_annotate, set_popup, set_selection, set_setup, set_strip, set_text_box,
 };
 use self::pickers::{ScreenPickerState, WindowPickerState};
-use self::shown::{Home, Shown, keep_in_work, move_to, reveal};
+use self::shown::{Home, Shown, keep_in_work_live, move_to, reveal};
 use super::engine::Windows;
 use tt_core::capture::Rect;
 
@@ -96,7 +96,7 @@ fn popup_at(bar: Rect, trigger: (u32, u32), size: (u32, u32), work: Rect) -> Rec
 type Slot<T, M> = Option<Shown<T, M>>;
 
 enum BarWindow {
-    Selected(Shown<SelectionWindow, Anchor>),
+    Selected(Shown<SelectionWindow, (Anchor, bool)>),
     Record(Shown<RecordSetupWindow, (Anchor, Choices, bool)>),
     Annotate(Shown<AnnotateWindow, (Anchor, Controls)>),
 }
@@ -104,9 +104,11 @@ enum BarWindow {
 pub(super) struct Chromes {
     pub(super) theme: Appearance,
     pub(super) send: Send,
-    strip: Slot<StripWindow, Strip>,
+    strip: Slot<StripWindow, (Strip, Rc<std::cell::Cell<Rect>>)>,
     delay: Slot<DelayWindow, Monitor>,
     bar: Option<BarWindow>,
+    /// The work area the bar and its popup stay in: that of the selection's current monitor.
+    bar_work: Rc<std::cell::Cell<Rect>>,
     /// The styles or the colour mixer, above the drawing bar.
     popup: Slot<AnnotatePopupWindow, (Anchor, Controls)>,
     panel: Slot<PanelWindow, Panel>,
@@ -135,6 +137,7 @@ impl Chromes {
             strip: None,
             delay: None,
             bar: None,
+            bar_work: Rc::default(),
             popup: None,
             panel: None,
             text: None,
@@ -155,26 +158,28 @@ impl Chromes {
             return;
         };
         if self.strip.is_none() {
+            let work = Rc::new(std::cell::Cell::new(strip.monitor.work));
             self.strip = window!(self, StripWindow, ToolWindow::Inactive).map(|window| {
                 window.on_act(act(&self.send));
                 window.on_key(keys(&self.send));
                 Shown {
                     window,
-                    model: strip,
+                    model: (strip, Rc::clone(&work)),
                     home: self.home.clone(),
                 }
             });
             if let Some(shown) = &self.strip {
                 set_strip(&shown.window, &strip);
                 let at = place_strip(&strip, natural!(shown.window, strip.monitor));
-                keep_in_work(&shown.window, strip.monitor.work);
+                keep_in_work_live(&shown.window, work);
                 reveal(&shown.window, at, &self.send);
             }
         } else if let Some(shown) = &mut self.strip {
+            shown.model.1.set(strip.monitor.work);
             set_strip(&shown.window, &strip);
             let at = place_strip(&strip, natural!(shown.window, strip.monitor));
             move_to(shown.window.window(), at);
-            shown.model = strip;
+            shown.model.0 = strip;
         }
     }
 
@@ -214,23 +219,31 @@ impl Chromes {
         if !matches!(bar, Some(Bar::Annotate(..))) {
             self.popup = None;
         }
+        if let Some(Bar::Selected(anchor, _) | Bar::Record(anchor, ..) | Bar::Annotate(anchor, _)) =
+            &bar
+        {
+            self.bar_work.set(anchor.monitor.work);
+        }
         match bar {
             None => {
                 self.bar = None;
                 self.hide_tip();
             }
-            Some(Bar::Selected(anchor)) => self.show_selection(anchor),
+            Some(Bar::Selected(anchor, record_allowed)) => {
+                self.show_selection(anchor, record_allowed)
+            }
             Some(Bar::Record(anchor, choices, video)) => self.show_setup(anchor, choices, video),
             Some(Bar::Annotate(anchor, controls)) => self.show_annotate(anchor, controls),
         }
     }
 
-    fn show_selection(&mut self, anchor: Anchor) {
+    fn show_selection(&mut self, anchor: Anchor, record_allowed: bool) {
         if let Some(BarWindow::Selected(shown)) = &mut self.bar {
-            if shown.model != anchor {
+            if shown.model != (anchor, record_allowed) {
+                set_selection(&shown.window, record_allowed);
                 let at = beside(&anchor, natural!(shown.window, anchor.monitor));
                 move_to(shown.window.window(), at);
-                shown.model = anchor;
+                shown.model = (anchor, record_allowed);
             }
             return;
         }
@@ -238,13 +251,13 @@ impl Chromes {
         self.bar = window!(self, SelectionWindow, ToolWindow::Inactive).map(|window| {
             window.on_act(act(&self.send));
             window.on_key(keys(&self.send));
-            set_selection(&window);
+            set_selection(&window, record_allowed);
             let at = beside(&anchor, natural!(window, anchor.monitor));
-            keep_in_work(&window, anchor.monitor.work);
+            keep_in_work_live(&window, Rc::clone(&self.bar_work));
             reveal(&window, at, &self.send);
             BarWindow::Selected(Shown {
                 window,
-                model: anchor,
+                model: (anchor, record_allowed),
                 home: self.home.clone(),
             })
         });
@@ -266,7 +279,7 @@ impl Chromes {
             window.on_key(keys(&self.send));
             set_setup(&window, choices, video);
             let at = beside(&anchor, natural!(window, anchor.monitor));
-            keep_in_work(&window, anchor.monitor.work);
+            keep_in_work_live(&window, Rc::clone(&self.bar_work));
             reveal(&window, at, &self.send);
             BarWindow::Record(Shown {
                 window,
@@ -291,7 +304,7 @@ impl Chromes {
                 window.on_key(keys(&self.send));
                 set_annotate(&window, &controls);
                 let at = beside(&anchor, natural!(window, anchor.monitor));
-                keep_in_work(&window, anchor.monitor.work);
+                keep_in_work_live(&window, Rc::clone(&self.bar_work));
                 reveal(&window, at, &self.send);
                 BarWindow::Annotate(Shown {
                     window,
@@ -334,7 +347,7 @@ impl Chromes {
             window.on_key(keys(&self.send));
             set_popup(&window, &controls);
             let at = place(natural!(window, monitor));
-            keep_in_work(&window, monitor.work);
+            keep_in_work_live(&window, Rc::clone(&self.bar_work));
             reveal(&window, at, &self.send);
             crate::native::when_made(&window, |_, handle| {
                 if let Err(error) = tt_win::thumbnail::round_corners(handle) {

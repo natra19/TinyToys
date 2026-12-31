@@ -26,6 +26,14 @@ pub(crate) enum SaveError {
     Removed,
 }
 
+/// Lightweight file fingerprint (`mtime` and size) used to detect hand edits without
+/// re-reading and parsing `quick-access.toml` on every warm opening.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct FileStamp {
+    pub(crate) modified: Option<SystemTime>,
+    pub(crate) len: u64,
+}
+
 /// The file during one popup session.
 pub(crate) struct Store {
     path: PathBuf,
@@ -38,10 +46,55 @@ pub(crate) struct Store {
 }
 
 impl Store {
-    /// Reads the layout. An invalid file is renamed at once; when that fails the layout is
-    /// read-only, so that the file is never overwritten.
-    pub(crate) fn open(folder: &Path) -> (Self, Loaded) {
+    /// Reads only the file metadata (`mtime` and byte length); `None` when missing or unreadable.
+    pub(crate) fn stamp(folder: &Path) -> Option<FileStamp> {
+        let meta = fs::metadata(folder.join(FILE)).ok()?;
+        Some(FileStamp {
+            modified: meta.modified().ok(),
+            len: meta.len(),
+        })
+    }
+
+    /// Reconstructs a `Store` from cached metadata for a warm opening.
+    pub(crate) fn from_cached(
+        folder: &Path,
+        read_only: bool,
+        copy_to_bad: bool,
+        existed: bool,
+    ) -> Self {
+        Self {
+            path: folder.join(FILE),
+            read_only,
+            copy_to_bad,
+            backed_up: false,
+            existed,
+        }
+    }
+
+    pub(crate) fn copy_to_bad(&self) -> bool {
+        self.copy_to_bad
+    }
+
+    pub(crate) fn existed(&self) -> bool {
+        self.existed
+    }
+
+    pub(crate) fn current_stamp(&self) -> Option<FileStamp> {
+        let meta = fs::metadata(&self.path).ok()?;
+        Some(FileStamp {
+            modified: meta.modified().ok(),
+            len: meta.len(),
+        })
+    }
+
+    /// Reads the layout and its metadata stamp. An invalid file is renamed at once; when that
+    /// fails the layout is read-only, so that the file is never overwritten.
+    pub(crate) fn open_with_stamp(folder: &Path) -> (Self, Loaded, Option<FileStamp>) {
         let path = folder.join(FILE);
+        let stamp = fs::metadata(&path).ok().map(|meta| FileStamp {
+            modified: meta.modified().ok(),
+            len: meta.len(),
+        });
         let bytes = fs::read(&path);
         let mut loaded = load(match &bytes {
             Ok(bytes) => FileState::Content(bytes),
@@ -65,6 +118,13 @@ impl Store {
             copy_to_bad: loaded.action == FileAction::CopyToBad,
             backed_up: false,
         };
+        (store, loaded, stamp)
+    }
+
+    /// Reads the layout. An invalid file is renamed at once; when that fails the layout is
+    /// read-only, so that the file is never overwritten.
+    pub(crate) fn open(folder: &Path) -> (Self, Loaded) {
+        let (store, loaded, _) = Self::open_with_stamp(folder);
         (store, loaded)
     }
 

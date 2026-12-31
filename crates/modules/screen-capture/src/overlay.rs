@@ -60,13 +60,20 @@ pub(crate) fn translate(event: OverlayEvent) -> Option<Event> {
             button: Button::Left,
             at,
             clicks,
-            ..
-        } => Input::Pressed { at, clicks },
+            modifiers,
+        } => Input::Pressed {
+            at,
+            clicks,
+            control: modifiers.control,
+        },
         OverlayEvent::Released {
             button: Button::Left,
             at,
-            ..
-        } => Input::Released { at },
+            modifiers,
+        } => Input::Released {
+            at,
+            control: modifiers.control,
+        },
         OverlayEvent::DragLost => Input::DragLost,
         OverlayEvent::KeyDown {
             key: code,

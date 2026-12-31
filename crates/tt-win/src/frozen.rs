@@ -209,6 +209,19 @@ impl Frozen {
         pixels::compose(area, &sources)
     }
 
+    /// Like [`Frozen::picture`], copying only from monitors whose bounds are listed in
+    /// `allowed`. Excluded monitors stay transparent (`[0, 0, 0, 0]`), identical to gaps
+    /// between monitors.
+    pub fn picture_from(&self, area: Rect, allowed: &[Rect]) -> Result<Picture, GrabError> {
+        let sources: Vec<_> = self
+            .screens
+            .iter()
+            .filter(|screen| allowed.contains(&screen.bounds))
+            .map(Screen::source)
+            .collect();
+        pixels::compose(area, &sources)
+    }
+
     /// Puts other pixels (tone mapped ones) on a monitor, for everything read from it later.
     /// `false`, and nothing changes, when the index or the size does not fit.
     pub fn replace(&mut self, screen: usize, picture: &Picture) -> bool {

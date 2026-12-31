@@ -62,9 +62,13 @@ impl Rig {
         self.input(Input::Pressed {
             at: from,
             clicks: 1,
+            control: false,
         });
         self.input(Input::Moved { at: to });
-        self.input(Input::Released { at: to });
+        self.input(Input::Released {
+            at: to,
+            control: false,
+        });
     }
 
     fn all_gone(&self) -> bool {
@@ -417,4 +421,61 @@ fn an_open_capture_is_left_alone() {
     rig.engine.capture_window(false);
     assert!(rig.engine.busy());
     assert!(rig.log.borrow().finished.is_empty());
+}
+
+#[test]
+fn capture_last_region_keeps_unticked_monitors_masked() {
+    let a = rect(-60, -40, 60, 40);
+    let b = rect(0, -40, 60, 40);
+    let c = rect(0, 0, 60, 40);
+    let sentinel = [0x11u8, 0xEE, 0x33, 0xFF];
+    let desk = FakeDesk {
+        monitors: vec![
+            crate::flow::Monitor {
+                bounds: a,
+                work: a,
+                dpi: 96,
+            },
+            crate::flow::Monitor {
+                bounds: b,
+                work: b,
+                dpi: 96,
+            },
+            crate::flow::Monitor {
+                bounds: c,
+                work: c,
+                dpi: 120,
+            },
+        ],
+        windows: Vec::new(),
+        monitor_colors: vec![
+            (a, [40, 80, 180, 255]),
+            (b, sentinel),
+            (c, [180, 80, 40, 255]),
+        ],
+        ..FakeDesk::default()
+    };
+    let mut rig = Rig::on(desk);
+    rig.engine.capture();
+    rig.input(Input::Do(Action::Screen));
+    rig.input(Input::Do(Action::ToggleScreen(0)));
+    rig.input(Input::Do(Action::ToggleScreen(2)));
+    rig.input(Input::Do(Action::TakeTickedScreens));
+    rig.key(Key::Enter);
+    assert_eq!(rig.log.borrow().finished.len(), 1);
+    let first = rig.log.borrow().last_shot.clone().expect("first shot");
+    assert!(!first.bgra().as_chunks::<4>().0.contains(&sentinel));
+
+    // Re-capturing last region without the overlay must still mask out unticked monitor B.
+    rig.engine.capture_last_region();
+    assert_eq!(rig.log.borrow().finished.len(), 2);
+    let second = rig.log.borrow().last_shot.clone().expect("second shot");
+    assert_eq!((second.width(), second.height()), (120, 80));
+    assert!(!second.bgra().as_chunks::<4>().0.contains(&sentinel));
+    for y in 0..40u32 {
+        for x in 60..120u32 {
+            let off = ((y * 120 + x) * 4) as usize;
+            assert_eq!(&second.bgra()[off..off + 4], &[0, 0, 0, 0]);
+        }
+    }
 }

@@ -8,6 +8,7 @@ use slint::platform::Key as Named;
 pub(crate) enum Key {
     Escape,
     Enter,
+    Space,
     Tab,
     Delete,
     Left,
@@ -29,6 +30,7 @@ impl Key {
         Some(match code {
             0x1B => Self::Escape,
             0x0D => Self::Enter,
+            0x20 => Self::Space,
             0x09 => Self::Tab,
             0x2E | 0x08 => Self::Delete,
             0x25 => Self::Left,
@@ -49,6 +51,7 @@ impl Key {
         let key = [
             (Named::Escape, Self::Escape),
             (Named::Return, Self::Enter),
+            (Named::Space, Self::Space),
             (Named::Delete, Self::Delete),
             (Named::Backspace, Self::Delete),
             (Named::LeftArrow, Self::Left),
@@ -63,6 +66,9 @@ impl Key {
         }
         let mut chars = text.chars();
         let typed = chars.next().filter(|_| chars.next().is_none())?;
+        if typed == ' ' {
+            return Some(Self::Space);
+        }
         // With Ctrl, a letter arrives as its control code.
         let typed = match typed {
             '\u{1}'..='\u{1a}' => char::from(typed as u8 + b'A' - 1),

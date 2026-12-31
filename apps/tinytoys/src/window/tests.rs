@@ -76,3 +76,102 @@ fn the_default_size_clamps_to_the_work_area_and_relaxes_minimums_when_smaller() 
     assert_eq!(fit.client, Some((664.0, 400.0)));
     assert_eq!(fit.min_client, (664.0, 400.0));
 }
+
+#[test]
+fn windows_keys_dialog_keyboard_focus_and_callbacks_work() {
+    use std::cell::RefCell;
+
+    use i_slint_backend_testing::ElementQuery;
+    use slint::PhysicalSize;
+
+    i_slint_backend_testing::init_no_event_loop();
+    let window = MainWindow::new().expect("window");
+    window.window().set_size(PhysicalSize::new(720, 480));
+    let events: Rc<RefCell<Vec<&'static str>>> = Rc::default();
+    let state = window.global::<AppState>();
+    {
+        let log = events.clone();
+        let weak = window.as_weak();
+        state.on_answer_windows_keys(move |on| {
+            log.borrow_mut().push(if on { "yes" } else { "no" });
+            if let Some(window) = weak.upgrade() {
+                window.global::<AppState>().set_ask_windows_keys(false);
+            }
+        });
+    }
+    {
+        let log = events.clone();
+        let weak = window.as_weak();
+        state.on_dismiss_windows_keys(move || {
+            log.borrow_mut().push("esc");
+            if let Some(window) = weak.upgrade() {
+                window.global::<AppState>().set_ask_windows_keys(false);
+            }
+        });
+    }
+
+    let find = |id: &'static str| {
+        ElementQuery::from_root(&window)
+            .match_predicate(move |el| el.accessible_id().is_some_and(|found| found == id))
+            .find_first()
+    };
+    let press = |key: Key| {
+        let text = SharedString::from(key);
+        window
+            .window()
+            .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        window
+            .window()
+            .dispatch_event(WindowEvent::KeyReleased { text });
+    };
+
+    window.show().expect("show");
+    state.set_ask_windows_keys(true);
+    let title = find("ask-windows-keys-title").expect("dialog title");
+    let body = find("ask-windows-keys-body").expect("dialog body");
+    let no = find("ask-windows-keys-no").expect("no button");
+    let yes = find("ask-windows-keys-yes").expect("yes button");
+    assert_eq!(
+        title.accessible_label().as_deref(),
+        Some("Use TinyToys for the Windows capture keys?")
+    );
+    let body_text = body.accessible_label().unwrap_or_default();
+    for part in [
+        "Print Screen",
+        "Alt+Print Screen",
+        "Win+Shift+S",
+        "Win+Shift+R",
+        "Screen Capture settings",
+    ] {
+        assert!(body_text.contains(part), "body missing {part}: {body_text}");
+    }
+    assert_eq!(no.accessible_label().as_deref(), Some("Keep Snipping Tool"));
+    assert_eq!(yes.accessible_label().as_deref(), Some("Use TinyToys"));
+
+    // Esc dismisses without answering.
+    press(Key::Escape);
+    assert!(find("ask-windows-keys-title").is_none());
+    assert_eq!(*events.borrow(), ["esc"]);
+
+    // Enter acts on the initially focused safe No button and records no.
+    state.set_ask_windows_keys(true);
+    assert!(find("ask-windows-keys-no").is_some());
+    press(Key::Return);
+    assert!(find("ask-windows-keys-title").is_none());
+    assert_eq!(*events.borrow(), ["esc", "no"]);
+
+    // Tab moves focus to Yes, and Enter records yes.
+    state.set_ask_windows_keys(true);
+    press(Key::Tab);
+    press(Key::Return);
+    assert!(find("ask-windows-keys-title").is_none());
+    assert_eq!(*events.borrow(), ["esc", "no", "yes"]);
+
+    // Focus stays trapped inside the dialog: Tab twice wraps back to No.
+    state.set_ask_windows_keys(true);
+    press(Key::Tab);
+    press(Key::Tab);
+    press(Key::Return);
+    assert!(find("ask-windows-keys-title").is_none());
+    assert_eq!(*events.borrow(), ["esc", "no", "yes", "no"]);
+}

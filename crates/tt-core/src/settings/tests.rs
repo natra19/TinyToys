@@ -12,6 +12,7 @@ hotkey_defaults = 2
 start_with_windows = false
 theme = "system"
 play_sounds = true
+open_hotkey = "Alt+Shift+Space"
 
 [advanced_copy]
 enabled = true
@@ -101,6 +102,8 @@ recent_enabled = true
 [window_switcher]
 enabled = true
 open_hotkey = "Alt+`"
+layout = "list"
+show_tabs = true
 use_alt_tab = false
 
 [performance]
@@ -132,7 +135,8 @@ enabled = true
 capture_hotkey = "Win+Shift+Z"
 repeat_hotkey = ""
 card_hotkey = ""
-use_windows_keys = true
+use_windows_keys = false
+windows_keys_asked = false
 capture_window_hotkey = ""
 show_card = true
 auto_save = false
@@ -206,6 +210,10 @@ fn defaults_match_every_spec_literal() {
 #[test]
 fn fallback_hotkeys_match_the_specs() {
     assert_eq!(
+        General::open_hotkey_fallback().to_string(),
+        "Ctrl+Alt+Shift+Space"
+    );
+    assert_eq!(
         AdvancedCopy::popup_hotkey_fallback().to_string(),
         "Ctrl+Alt+V"
     );
@@ -217,6 +225,26 @@ fn fallback_hotkeys_match_the_specs() {
         ColorPicker::pick_hotkey_fallback().to_string(),
         "Ctrl+Alt+X"
     );
+}
+
+#[test]
+fn general_open_hotkey_defaults_when_missing_and_keeps_cleared() {
+    // Missing key gets the default.
+    let (_folder, loaded) = load_text("[general]\ntheme = \"dark\"\n");
+    assert_eq!(loaded.warnings, []);
+    assert_eq!(
+        loaded.settings.general.open_hotkey.map(|h| h.to_string()),
+        Some("Alt+Shift+Space".to_owned())
+    );
+
+    // Cleared value ("") is kept across load and save.
+    let (folder, loaded) = load_text("[general]\nopen_hotkey = \"\"\n");
+    assert_eq!(loaded.warnings, []);
+    assert_eq!(loaded.settings.general.open_hotkey, None);
+    store(&folder).save(&loaded.settings).expect("saves");
+    let reloaded = store(&folder).load(UNIX_EPOCH).expect("reloads");
+    assert_eq!(reloaded.warnings, []);
+    assert_eq!(reloaded.settings.general.open_hotkey, None);
 }
 
 #[test]
@@ -416,4 +444,25 @@ fn reset_keeps_keys_this_version_does_not_know() {
     store(&folder).save(&loaded.settings).expect("saves");
     let text = std::fs::read_to_string(folder.path().join("settings.toml")).expect("read");
     assert!(text.contains("[later]") && text.contains("key = 1"));
+}
+
+#[test]
+fn reset_keeps_the_windows_keys_answer_and_leaves_them_off() {
+    let (folder, mut loaded) = load_text(
+        "[screen_capture]\nuse_windows_keys = true\nwindows_keys_asked = true\nauto_save = true\n",
+    );
+    loaded.settings.reset();
+    assert!(!loaded.settings.screen_capture.use_windows_keys);
+    assert!(loaded.settings.screen_capture.windows_keys_asked);
+    assert!(!loaded.settings.screen_capture.auto_save);
+    store(&folder).save(&loaded.settings).expect("saves");
+    let reloaded = store(&folder).load(UNIX_EPOCH).expect("reloads");
+    assert!(!reloaded.settings.screen_capture.use_windows_keys);
+    assert!(reloaded.settings.screen_capture.windows_keys_asked);
+
+    // An unanswered fresh file stays unanswered and off after reset.
+    let mut fresh = Settings::default();
+    fresh.reset();
+    assert!(!fresh.screen_capture.use_windows_keys);
+    assert!(!fresh.screen_capture.windows_keys_asked);
 }

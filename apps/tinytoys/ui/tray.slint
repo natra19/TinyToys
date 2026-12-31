@@ -17,6 +17,8 @@ export component AppTray inherits SystemTrayIcon {
     in property <bool> recording;
     /// Replaces the tooltip while not empty.
     in property <string> detail;
+    /// `Open TinyToys`, with a tab and the really-registered shortcut when set.
+    in property <string> open-label: "Open TinyToys";
     /// `Quick Access` while it is on, else empty.
     in property <[TrayEntry]> quick;
     /// The highlights of the tools that are on.
@@ -39,7 +41,7 @@ export component AppTray inherits SystemTrayIcon {
 
     Menu {
         MenuItem {
-            title: "Open TinyToys";
+            title: root.open-label;
             activated => { root.open(); }
         }
         for entry in root.quick: MenuItem {

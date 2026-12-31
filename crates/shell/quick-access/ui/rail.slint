@@ -76,16 +76,22 @@ export component Rail inherits Rectangle {
     in property <bool> enabled: true;
     // set by the pointer, after a pause
     property <bool> pointed;
-    out property <bool> open: self.enabled && (self.pointed || Qa.rail-selected);
+    property <bool> active-popup: Qa.shown;
+    changed active-popup => {
+        if (!self.active-popup) {
+            self.pointed = false;
+        }
+    }
+    out property <bool> open: Qa.shown && self.enabled && (self.pointed || Qa.rail-selected);
     property <length> inner: self.width - 2 * RailLook.inset;
 
     width: self.open ? RailLook.open : RailLook.rest;
-    animate width { duration: Qa.motion ? 150ms : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    animate width { duration: Qa.shown && Qa.motion ? 150ms : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
 
-    // runs only while the pointer and the rail disagree
+    // runs only while the popup is shown and the pointer and the rail disagree
     Timer {
         interval: hover.has-hover ? 120ms : 200ms;
-        running: hover.has-hover != root.pointed;
+        running: Qa.shown && hover.has-hover != root.pointed;
         triggered => { root.pointed = hover.has-hover; }
     }
 

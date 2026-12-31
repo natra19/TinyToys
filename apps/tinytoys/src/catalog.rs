@@ -2,8 +2,8 @@
 //! the Shortcuts table and the editor also work while a tool is off.
 
 use tt_core::settings::{
-    AdvancedCopy, AlwaysOnTop, ColorPicker, Overlay, Performance, QuickAccess, ScreenCapture,
-    Settings, WindowSwitcher,
+    AdvancedCopy, AlwaysOnTop, ColorPicker, General, Overlay, Performance, QuickAccess,
+    ScreenCapture, Settings, WindowSwitcher,
 };
 use tt_core::{Hotkey, HotkeyBinding, ModuleId};
 
@@ -350,6 +350,15 @@ const ALL_ACTIONS: &[Action] = &[
         get: |settings| settings.window_switcher.open_hotkey,
         set: |settings, hotkey| settings.window_switcher.open_hotkey = hotkey,
         fallback: Some(WindowSwitcher::open_hotkey_fallback),
+    },
+    Action {
+        owner: Owner::Shell(ShellAction::OpenWindow),
+        id: "open-tinytoys",
+        label: "Open TinyToys",
+        extra: false,
+        get: |settings| settings.general.open_hotkey,
+        set: |settings, hotkey| settings.general.open_hotkey = hotkey,
+        fallback: Some(General::open_hotkey_fallback),
     },
 ];
 

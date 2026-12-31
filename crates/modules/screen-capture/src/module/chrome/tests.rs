@@ -189,6 +189,7 @@ macro_rules! natural {
 
 mod capture_pick;
 mod gif_trim;
+mod multi_screen;
 mod record;
 mod scroll;
 
@@ -293,7 +294,7 @@ fn toolbars(dark: bool) {
         rect(500, 300, 320, 180),
     ] {
         let window = themed!(stage, SelectionWindow);
-        set_selection(&window);
+        set_selection(&window, true);
         let anchor = Anchor {
             rect: selection,
             monitor,
@@ -505,7 +506,7 @@ fn scrolling_buttons_follow_the_switch() {
         assert!(has(ElementQuery::from_root(&strip), "cap-mode-record"));
 
         let bar = themed!(stage, SelectionWindow);
-        set_selection(&bar);
+        set_selection(&bar, true);
         assert_eq!(
             has(ElementQuery::from_root(&bar), "cap-scrolling"),
             crate::SCROLLING_CAPTURE

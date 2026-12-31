@@ -56,20 +56,28 @@ impl Flow {
 
     fn pick_key(&mut self, key: Key) -> Step {
         match key {
+            Key::Space if self.mode == Mode::Screen => match self.screen_focus {
+                crate::pick::ScreenPick::Monitor(i) => self.action(Action::ToggleScreen(i)),
+                crate::pick::ScreenPick::All => self.action(Action::ToggleAllScreens),
+            },
             Key::Enter if self.mode == Mode::Screen => {
-                match self.screen_hover.unwrap_or(self.screen_focus) {
-                    crate::pick::ScreenPick::Monitor(i) => self.action(Action::PickScreen(i)),
-                    crate::pick::ScreenPick::All => self.action(Action::PickAllScreens),
+                if !self.screen_ticked.is_empty() {
+                    self.action(Action::TakeTickedScreens)
+                } else {
+                    match self.screen_hover.unwrap_or(self.screen_focus) {
+                        crate::pick::ScreenPick::Monitor(i) => self.action(Action::PickScreen(i)),
+                        crate::pick::ScreenPick::All => self.action(Action::PickAllScreens),
+                    }
                 }
             }
             Key::Enter if self.mode == Mode::Window => {
                 if let Some(id) = self.window_hover {
                     self.action(Action::PickWindow(id))
                 } else {
-                    self.take_at(self.pointer)
+                    self.take_at(self.pointer, false)
                 }
             }
-            Key::Enter => self.take_at(self.pointer),
+            Key::Enter => self.take_at(self.pointer, false),
             Key::Char('A') if self.mode == Mode::Screen => self.action(Action::PickAllScreens),
             Key::Char('1') => self.action(Action::Region),
             Key::Char('2') => self.action(Action::Window),
@@ -206,6 +214,10 @@ impl Flow {
     fn record(&mut self) -> Step {
         match self.stage {
             Stage::Pick { .. } => self.set_mode(Mode::Record),
+            Stage::Selected { .. } if !self.hidden_monitors().is_empty() => {
+                self.message = Some(text::ONE_SCREEN);
+                Step::Stay
+            }
             Stage::Selected { .. } if self.has_drawings() => {
                 self.discard = Some(Discard::Record);
                 Step::Stay
@@ -265,7 +277,7 @@ impl Flow {
             return Step::Stay;
         }
         match self.region() {
-            Some(rect) => Step::Record(rect, self.choices),
+            Some(last) => Step::Record(last.rect, self.choices),
             None => Step::Stay,
         }
     }
@@ -341,7 +353,14 @@ impl Flow {
                 }
                 Step::Stay
             }
-            Stage::Pick { .. } => Step::Close,
+            Stage::Pick { .. } => {
+                if self.mode == Mode::Screen && !self.screen_ticked.is_empty() {
+                    self.screen_ticked.clear();
+                    Step::Stay
+                } else {
+                    Step::Close
+                }
+            }
         }
     }
 
@@ -353,10 +372,15 @@ impl Flow {
         if let Some(editor) = &mut self.editor {
             editor.set_crop(rect);
         } else {
-            // A window is drawn on itself, an area on the whole frozen desktop.
-            let (base, origin) = match &selection.window {
-                Some(window) => (window.clone(), rect.origin),
-                None => match self.desk.picture(self.bounds) {
+            // A window or masked screen set is drawn on its own masked picture; a plain region
+            // is drawn on the whole frozen desktop.
+            let (base, origin) = match (&selection.window, &selection.screens) {
+                (Some(window), _) => (window.clone(), rect.origin),
+                (None, Some(allowed)) => match self.desk.picture_from(rect, allowed) {
+                    Ok(masked) => (masked, rect.origin),
+                    Err(failure) => return Step::Fail(failure),
+                },
+                (None, None) => match self.desk.picture(self.bounds) {
                     Ok(desktop) => (desktop, self.bounds.origin),
                     Err(failure) => return Step::Fail(failure),
                 },

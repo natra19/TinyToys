@@ -152,6 +152,13 @@ impl View {
         state.set_search(controller.search().into());
         state.set_attention_only(controller.attention_only());
         refresh_rows(&self.shell, of_shell, controller);
+        let (open_keys, open_note) = controller.open_window_keys();
+        if !same_keys(&state.get_open_hotkey_keys(), &open_keys) {
+            state.set_open_hotkey_keys(keys(&open_keys));
+        }
+        if state.get_open_hotkey_note() != open_note {
+            state.set_open_hotkey_note(open_note.into());
+        }
         let shell_shown = self.shell.iter().any(|row| row.shown);
         state.set_shell_any_shown(shell_shown);
         let nothing = !shell_shown
@@ -164,6 +171,7 @@ impl View {
         state.set_theme(general.theme as i32);
         state.set_start_with_windows(general.start_with_windows);
         state.set_play_sounds(general.play_sounds);
+        state.set_ask_windows_keys(controller.ask_windows_keys());
         state.set_startup_error(controller.startup_error().unwrap_or_default().into());
     }
 }

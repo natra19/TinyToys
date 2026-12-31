@@ -57,7 +57,12 @@ fn wire_choices(window: &MainWindow, save: impl Fn(Change) + Clone + 'static) {
     let set = save.clone();
     state.on_set_auto_save(move |on| set(Box::new(move |s| s.auto_save = on)));
     let set = save.clone();
-    state.on_set_use_windows_keys(move |on| set(Box::new(move |s| s.use_windows_keys = on)));
+    state.on_set_use_windows_keys(move |on| {
+        set(Box::new(move |s| {
+            s.use_windows_keys = on;
+            s.windows_keys_asked = true;
+        }))
+    });
     let set = save.clone();
     state.on_choose_frame_rate(move |at| {
         let rate = usize::try_from(at).ok().and_then(|at| FRAME_RATES.get(at));

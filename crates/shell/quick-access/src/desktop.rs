@@ -10,6 +10,8 @@ use tt_win::shell_items::{App, Icon, LaunchFailure, Presence, ShellTarget};
 mod system;
 
 pub(crate) use system::System;
+#[cfg(test)]
+pub(crate) use system::{PresentStats, present_stats, reset_present_stats};
 
 /// Where the popup is about to open. Physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -55,15 +57,26 @@ pub(crate) type DialogDone = Box<dyn FnOnce(Option<PathBuf>) + Send>;
 /// Called on the UI thread; none of these blocks for long.
 pub(crate) trait Desktop {
     fn screen(&self) -> Option<Screen>;
+    /// Distinct scale factors of all connected monitors, for idle icon pre-warming.
+    fn monitor_scales(&self) -> Vec<f32> {
+        self.screen().map(|s| vec![s.scale]).unwrap_or_default()
+    }
     fn animations_enabled(&self) -> bool;
     fn foreground(&self) -> Option<Rc<dyn FocusTarget>>;
-    /// Shows the window at `place` (`x, y, width, height`), takes the keyboard and reports.
+    /// Realizes a warm popup off-screen and hidden (without taking focus), then reports its
+    /// native handle.
+    fn warm_window(&self, ui: &crate::ui::QuickWindow, ready: Box<dyn FnOnce(Option<isize>)>);
+    /// Shows the window at `place` (`x, y, width, height`), paints a finished frame before
+    /// revealing, takes the keyboard and reports. `handle` is 0 when not realized yet.
     fn present(
         &self,
         ui: &crate::ui::QuickWindow,
         place: (i32, i32, i32, i32),
+        handle: isize,
         signal: Rc<dyn Fn(Signal)>,
     ) -> Result<(), slint::PlatformError>;
+    /// Hides the warm popup so it takes no repaints, focus, or window-list visibility.
+    fn hide_window(&self, ui: &crate::ui::QuickWindow, handle: isize);
     /// Moves and sizes the popup.
     fn resize(&self, window: isize, place: (i32, i32, i32, i32));
     /// Opacity of the whole popup, for the closing fade.

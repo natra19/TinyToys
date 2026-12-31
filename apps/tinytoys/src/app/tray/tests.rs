@@ -7,6 +7,7 @@ type Offered = Vec<(ModuleId, Vec<TrayItem>)>;
 
 fn hotkeys(action: &str) -> Option<Hotkey> {
     let text = match action {
+        "open-tinytoys" => "Alt+Shift+Space",
         "open-quick-access" => "Alt+Space",
         "record-screen" => "Win+Shift+E",
         "capture-window" => "Ctrl+Alt+W",
@@ -35,6 +36,7 @@ fn labels(rows: &[Row]) -> Vec<&str> {
 #[test]
 fn the_menu_holds_the_highlights_in_order_with_their_shortcuts() {
     let menu = menu_of(&TOOLS, true, true, &Vec::new());
+    assert_eq!(menu.open, "Open TinyToys\tAlt+Shift+Space");
     assert_eq!(menu.quick.as_deref(), Some("Quick Access\tAlt+Space"));
     assert_eq!(
         labels(&menu.tools),
@@ -82,7 +84,15 @@ fn a_tool_that_is_off_and_quick_access_off_leave_no_entry() {
     let menu = menu_of(&[ModuleId::DeskNotes], false, false, &Vec::new());
     assert_eq!(menu.quick, None);
     assert_eq!(labels(&menu.tools), ["New note"]);
-    assert!(menu_of(&[], false, false, &Vec::new()) == Menu::default());
+    let empty = model::build(&model::State {
+        quick_access: false,
+        awake: false,
+        runs: &|_| false,
+        offered: &Vec::new(),
+        shortcut: &|_| None,
+        windows_keys: false,
+    });
+    assert!(empty == Menu::default());
 }
 
 #[test]
@@ -160,4 +170,27 @@ fn an_ampersand_in_a_label_is_shown_and_not_a_mnemonic() {
     let offered = vec![(ModuleId::AdvancedCopy, vec![TrayItem::new("A & B", "a")])];
     let menu = menu_of(&[], false, false, &offered);
     assert_eq!(labels(&menu.running), ["A && B"]);
+}
+
+#[test]
+fn open_tinytoys_tray_label_follows_registered_shortcut_changes() {
+    i_slint_backend_testing::init_no_event_loop();
+    let tray = AppTray::new().expect("tray");
+    let build_for = |key: Option<&str>| {
+        let parsed = key.map(|k| k.parse::<Hotkey>().expect("hotkey"));
+        model::build(&model::State {
+            quick_access: false,
+            awake: false,
+            runs: &|_| false,
+            offered: &Vec::new(),
+            shortcut: &move |action| (action == "open-tinytoys").then_some(parsed).flatten(),
+            windows_keys: false,
+        })
+    };
+    show(&tray, build_for(Some("Alt+Shift+Space")), false);
+    assert_eq!(tray.get_open_label(), "Open TinyToys\tAlt+Shift+Space");
+    show(&tray, build_for(Some("Ctrl+Alt+Shift+Space")), false);
+    assert_eq!(tray.get_open_label(), "Open TinyToys\tCtrl+Alt+Shift+Space");
+    show(&tray, build_for(None), false);
+    assert_eq!(tray.get_open_label(), "Open TinyToys");
 }

@@ -4,6 +4,8 @@ use tt_core::{Hotkey, ModuleId, TrayItem};
 
 use crate::catalog::TOOLS;
 
+pub(super) const OPEN_TINYTOYS: &str = "Open TinyToys";
+pub(super) const OPEN_TINYTOYS_ACTION: &str = "open-tinytoys";
 pub(super) const QUICK_ACCESS: &str = "Quick Access";
 pub(super) const OPEN_QUICK_ACCESS: &str = "open-quick-access";
 
@@ -76,12 +78,25 @@ pub(super) struct Row {
     pub(super) checked: bool,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Menu {
+    /// The `Open TinyToys` entry, with its really-registered shortcut if any.
+    pub(super) open: String,
     /// The Quick Access entry, while it is on.
     pub(super) quick: Option<String>,
     pub(super) tools: Vec<Row>,
     pub(super) running: Vec<Row>,
+}
+
+impl Default for Menu {
+    fn default() -> Self {
+        Self {
+            open: OPEN_TINYTOYS.to_owned(),
+            quick: None,
+            tools: Vec::new(),
+            running: Vec::new(),
+        }
+    }
 }
 
 /// A Windows menu reads one `&` as "underline the next character" and a tab as the start of
@@ -105,6 +120,7 @@ pub(super) fn is_recording(offered: &[(ModuleId, Vec<TrayItem>)]) -> bool {
 
 pub(super) fn build(state: &State<'_>) -> Menu {
     let recording = is_recording(state.offered);
+    let open = labelled(OPEN_TINYTOYS, state.keys(OPEN_TINYTOYS_ACTION));
     let quick = state
         .quick_access
         .then(|| labelled(QUICK_ACCESS, state.keys(OPEN_QUICK_ACCESS)));
@@ -143,6 +159,7 @@ pub(super) fn build(state: &State<'_>) -> Menu {
         })
         .collect();
     Menu {
+        open,
         quick,
         tools,
         running,

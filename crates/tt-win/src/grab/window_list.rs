@@ -13,6 +13,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::BOOL;
 
 use super::{DpiAware, GrabError};
+use crate::pins::SHELL_CLASSES;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CaptureWindow {
@@ -23,6 +24,8 @@ pub struct CaptureWindow {
     /// Empty when `minimized` is true.
     pub bounds: Rect,
     pub tool_window: bool,
+    /// A part of Windows, such as a taskbar or a flyout, not a window of an app.
+    pub shell: bool,
     /// The window asked to be left out of captures: it appears black or not at all.
     pub blocks_capture: bool,
     /// Minimised to the taskbar: listed last and disabled in the window picker.
@@ -165,12 +168,14 @@ fn read(window: HWND, own_pid: u32, include_minimized: bool) -> Option<CaptureWi
     let affinity_read = unsafe { GetWindowDisplayAffinity(window, &mut affinity) };
     let blocks_capture = affinity_read.is_ok() && affinity != WDA_NONE.0;
     let tool_window = ex_style & WS_EX_TOOLWINDOW.0 != 0;
+    let shell = SHELL_CLASSES.contains(&facts.class.as_str());
     if listed(&facts) {
         return Some(CaptureWindow {
             window: window.0 as isize,
             pid,
             bounds: frame(window)?,
             tool_window,
+            shell,
             blocks_capture,
             minimized: false,
         });
@@ -182,6 +187,7 @@ fn read(window: HWND, own_pid: u32, include_minimized: bool) -> Option<CaptureWi
             pid,
             bounds: Rect::default(),
             tool_window,
+            shell,
             blocks_capture,
             minimized: true,
         });

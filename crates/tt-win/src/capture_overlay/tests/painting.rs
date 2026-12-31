@@ -338,3 +338,47 @@ fn pictures_of_the_overlay_can_be_written_for_review() {
         std::fs::write(path, png).expect("write");
     }
 }
+
+#[test]
+fn multiple_outlines_and_masked_selection_keep_unticked_area_dimmed() {
+    let left = rect(-600, 0, 600, 400);
+    let right = rect(0, 0, 640, 400);
+    // Multiple ticked outlines keep both monitors clear while drawing outlines on each.
+    let ticked_view = View {
+        outlines: vec![
+            Outline {
+                rect: left,
+                label: "Screen 1".to_owned(),
+            },
+            Outline {
+                rect: right,
+                label: "Screen 2".to_owned(),
+            },
+        ],
+        ..View::default()
+    };
+    let (mut canvases_a, mut studio_a) = (canvases(), studio(Appearance::Light, None));
+    full(&mut canvases_a, &scene_of(&ticked_view), &mut studio_a);
+    assert_eq!(at(&canvases_a, -300, 200).0, at(&canvases_a, -300, 200).1);
+    assert_eq!(at(&canvases_a, 300, 200).0, at(&canvases_a, 300, 200).1);
+
+    // Masked selection keeps the unticked monitor dimmed even though it lies inside selection.rect.
+    let masked_view = View {
+        selection: Some(Selection {
+            rect: rect(-600, 0, 1240, 400),
+            handles: Handles::All,
+        }),
+        masked: vec![right],
+        ..View::default()
+    };
+    let (mut canvases_b, mut studio_b) = (canvases(), studio(Appearance::Light, None));
+    full(&mut canvases_b, &scene_of(&masked_view), &mut studio_b);
+    let (shown_left, frozen_left) = at(&canvases_b, -300, 200);
+    assert_eq!(shown_left, frozen_left, "included monitor stays clear");
+    let (shown_right, frozen_right) = at(&canvases_b, 300, 200);
+    assert_eq!(
+        shown_right,
+        dimmed(frozen_right),
+        "masked monitor stays dimmed"
+    );
+}

@@ -18,7 +18,7 @@ use std::sync::Arc;
 use tt_core::capture::geometry::{Handle, monitor_at, scale_px};
 use tt_core::capture::{Picture, Point, Rect};
 
-pub(crate) use desk::{Desk, Failure, Monitor, WindowError, WindowInfo};
+pub(crate) use desk::{Desk, Failure, LastRegion, Monitor, WindowError, WindowInfo};
 pub(crate) use input::{Action, Input, Mode, Step};
 pub(crate) use keys::Key;
 
@@ -37,6 +37,9 @@ struct Selection {
     rect: Rect,
     /// Set for a window captured by itself: its own pixels, placed at `rect`.
     window: Option<Picture>,
+    /// Set for a ticked subset of monitors: only these monitor bounds are included; any
+    /// unticked monitor intersecting `rect` stays transparent.
+    screens: Option<Vec<Rect>>,
     blocked: bool,
 }
 
@@ -50,6 +53,7 @@ enum Stage {
     /// Nothing selected; `press` is set while the left button is down.
     Pick {
         press: Option<Point>,
+        press_control: bool,
         dragging: bool,
     },
     Selected {
@@ -82,7 +86,7 @@ pub(crate) struct Flow {
     selection: Option<Selection>,
     editor: Option<Editor>,
     prefs: Prefs,
-    last_region: Option<Rect>,
+    last_region: Option<LastRegion>,
     /// What the setup bar of a recording shows.
     choices: Choices,
     /// Windows can record an MP4.
@@ -100,6 +104,8 @@ pub(crate) struct Flow {
     screen_focus: ScreenPick,
     /// Hovered entry in the Screen picker panel.
     screen_hover: Option<ScreenPick>,
+    /// Sorted indices into `screen_map.tiles` ticked for multi-screen capture.
+    screen_ticked: Vec<usize>,
     /// Thumbnails of each monitor and the joined desktop, prepared lazily on entering Screen mode.
     screen_thumbs: Option<Arc<ScreenThumbs>>,
     /// Highlighted window from the Window picker panel.
@@ -112,7 +118,7 @@ impl Flow {
         desk: Box<dyn Desk>,
         pointer: Point,
         prefs: Prefs,
-        last_region: Option<Rect>,
+        last_region: Option<LastRegion>,
     ) -> Option<Self> {
         let bounds = desk
             .monitors()
@@ -131,6 +137,7 @@ impl Flow {
             bounds,
             stage: Stage::Pick {
                 press: None,
+                press_control: false,
                 dragging: false,
             },
             mode: Mode::Region,
@@ -150,6 +157,7 @@ impl Flow {
             screen_map,
             screen_focus: initial_screen,
             screen_hover: None,
+            screen_ticked: Vec::new(),
             screen_thumbs: None,
             window_hover: None,
         })
@@ -188,8 +196,12 @@ impl Flow {
                 self.by_keys = false;
                 self.moved(at)
             }
-            Input::Pressed { at, clicks } => self.pressed(at, clicks),
-            Input::Released { at } => self.released(at),
+            Input::Pressed {
+                at,
+                clicks,
+                control,
+            } => self.pressed(at, clicks, control),
+            Input::Released { at, control } => self.released(at, control),
             Input::DragLost => self.drag_lost(),
             Input::Key {
                 key,
@@ -223,14 +235,28 @@ impl Flow {
 
     /// Queues a patch of the overlay.
     fn show(&mut self, at: Point, picture: Picture) -> Result<(), Failure> {
-        let window = self.selection.as_ref().is_some_and(|s| s.window.is_some());
-        let picture = if window {
+        let masked = self
+            .selection
+            .as_ref()
+            .is_some_and(|s| s.window.is_some() || s.screens.is_some());
+        let picture = if masked {
             self.over_frozen(at, &picture)?
         } else {
             picture
         };
         self.patches.push((at, picture));
         Ok(())
+    }
+
+    /// Unticked monitors that lie inside the current selection's bounding box.
+    pub(super) fn hidden_monitors(&self) -> Vec<Rect> {
+        let Some(selection) = &self.selection else {
+            return Vec::new();
+        };
+        let Some(allowed) = &selection.screens else {
+            return Vec::new();
+        };
+        self.screen_map.hidden_in(selection.rect, allowed)
     }
 
     pub(crate) fn take_patches(&mut self) -> Vec<(Point, Picture)> {
@@ -301,6 +327,7 @@ impl Flow {
         self.selection = None;
         self.stage = Stage::Pick {
             press: None,
+            press_control: false,
             dragging: false,
         };
     }

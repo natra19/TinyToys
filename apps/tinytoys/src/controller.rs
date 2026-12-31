@@ -31,6 +31,18 @@ pub(crate) enum Pressed {
     Shell(ShellPress),
 }
 
+/// One-time per-run prompt asking whether TinyToys should take the Windows capture keys.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum WindowsKeysPrompt {
+    /// Not yet shown in this run.
+    #[default]
+    Ready,
+    /// Open in the main window.
+    Open,
+    /// Already shown or answered in this run.
+    Done,
+}
+
 pub(crate) struct Controller<R: Registrar> {
     pub(crate) prefs: Prefs,
     pub(crate) registry: Registry,
@@ -42,6 +54,7 @@ pub(crate) struct Controller<R: Registrar> {
     /// The capture key action last run, and when.
     last_capture_key: Option<(&'static str, Instant)>,
     attention_only: bool,
+    windows_keys_prompt: WindowsKeysPrompt,
     /// Keeps what modules can ask about up to date.
     publish: Box<dyn Fn(&General)>,
 }
@@ -63,6 +76,7 @@ impl<R: Registrar> Controller<R> {
             search: String::new(),
             last_capture_key: None,
             attention_only: false,
+            windows_keys_prompt: WindowsKeysPrompt::Ready,
             publish: Box::new(|_| {}),
         }
     }
@@ -86,6 +100,52 @@ impl<R: Registrar> Controller<R> {
         {
             self.cancel_recording();
         }
+        let capture = &self.prefs.settings().screen_capture;
+        if self.windows_keys_prompt == WindowsKeysPrompt::Open
+            && (capture.windows_keys_asked || !capture.enabled)
+        {
+            self.windows_keys_prompt = WindowsKeysPrompt::Done;
+        }
+    }
+
+    pub(crate) fn ask_windows_keys(&self) -> bool {
+        self.windows_keys_prompt == WindowsKeysPrompt::Open
+    }
+
+    /// Opens the one-time Windows capture keys prompt when Screen Capture is on and unanswered.
+    pub(crate) fn settings_window_opened(&mut self) {
+        let capture = &self.prefs.settings().screen_capture;
+        if self.windows_keys_prompt == WindowsKeysPrompt::Ready
+            && capture.enabled
+            && !capture.windows_keys_asked
+            && !capture.use_windows_keys
+        {
+            self.windows_keys_prompt = WindowsKeysPrompt::Open;
+        }
+    }
+
+    /// Closing the window without answering leaves the setting unanswered for the next run,
+    /// while ensuring the prompt is not shown again during this run.
+    pub(crate) fn settings_window_closed(&mut self) {
+        if self.windows_keys_prompt == WindowsKeysPrompt::Open {
+            self.windows_keys_prompt = WindowsKeysPrompt::Done;
+        }
+    }
+
+    /// Saves the user's yes or no answer so the prompt is never shown again.
+    pub(crate) fn answer_windows_keys(&mut self, use_keys: bool) {
+        self.windows_keys_prompt = WindowsKeysPrompt::Done;
+        self.edit(|settings| {
+            settings.screen_capture.use_windows_keys = use_keys;
+            settings.screen_capture.windows_keys_asked = true;
+        });
+    }
+
+    /// Closes the prompt without saving an answer (e.g. Esc); asks again at the next run.
+    pub(crate) fn dismiss_windows_keys_prompt(&mut self) {
+        if self.windows_keys_prompt == WindowsKeysPrompt::Open {
+            self.windows_keys_prompt = WindowsKeysPrompt::Done;
+        }
     }
 
     pub(crate) fn set_enabled(&mut self, module: ModuleId, enabled: bool) {
@@ -101,6 +161,7 @@ impl<R: Registrar> Controller<R> {
         self.edit(|settings| match action {
             ShellAction::QuickAccess => settings.quick_access.enabled = enabled,
             ShellAction::WindowSwitcher => settings.window_switcher.enabled = enabled,
+            ShellAction::OpenWindow => {}
         });
     }
 

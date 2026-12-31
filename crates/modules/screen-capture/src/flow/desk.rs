@@ -25,6 +25,9 @@ pub(crate) struct WindowInfo {
     pub pid: u32,
     pub bounds: Rect,
     pub title: String,
+    /// A taskbar, a flyout, a tool window or one without a title: a click on the screen takes
+    /// it, the window picker leaves it out.
+    pub unlisted: bool,
     /// It appears black in screenshots.
     pub blocked: bool,
     /// Minimised to the taskbar: listed last and disabled in the window picker.
@@ -50,11 +53,31 @@ pub(crate) enum WindowError {
     Unavailable,
 }
 
+/// The remembered last capture region. When taken from a ticked subset of monitors, `screens`
+/// holds the included monitor bounds so unticked monitors inside `rect` stay masked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LastRegion {
+    pub rect: Rect,
+    pub screens: Option<Vec<Rect>>,
+}
+
+impl LastRegion {
+    pub(crate) fn plain(rect: Rect) -> Self {
+        Self {
+            rect,
+            screens: None,
+        }
+    }
+}
+
 pub(crate) trait Desk {
     fn monitors(&self) -> &[Monitor];
     fn windows(&self) -> &[WindowInfo];
     /// The frozen pixels of `area`; what is on no monitor is transparent.
     fn picture(&self, area: Rect) -> Result<Picture, Failure>;
+    /// The frozen pixels of `area`, copying only from monitors whose bounds are in `allowed`.
+    /// Excluded monitors stay transparent, identical to gaps between monitors.
+    fn picture_from(&self, area: Rect, allowed: &[Rect]) -> Result<Picture, Failure>;
     fn window_picture(&self, window: isize) -> Result<Picture, WindowError>;
     fn raster(&self) -> Box<dyn TextRaster>;
 }

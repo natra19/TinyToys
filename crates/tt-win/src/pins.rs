@@ -19,6 +19,7 @@ use std::time::Duration;
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_APP};
 
+pub(crate) use candidate::SHELL_CLASSES;
 pub use candidate::{Candidate, candidate};
 
 /// Longest a caller waits for the thread to start or stop.

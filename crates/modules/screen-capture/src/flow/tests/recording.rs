@@ -31,7 +31,10 @@ fn a_dragged_area_gets_the_setup_bar() {
 fn a_clicked_window_records_its_rectangle() {
     let mut flow = record_flow();
     click(&mut flow, at(150, 150));
-    assert_eq!(flow.region(), Some(rect(100, 100, 300, 200)));
+    assert_eq!(
+        flow.region(),
+        Some(LastRegion::plain(rect(100, 100, 300, 200)))
+    );
     assert!(setup_bar(&flow).is_some());
     assert!(flow.take_patches().is_empty(), "no window pixels");
 }
@@ -42,7 +45,10 @@ fn the_toolbar_leads_to_the_setup_of_the_selection() {
     drag(&mut flow, at(10, 10), at(309, 209));
     char_of(&mut flow, 'R');
     assert!(setup_bar(&flow).is_some());
-    assert_eq!(flow.region(), Some(rect(10, 10, 300, 200)));
+    assert_eq!(
+        flow.region(),
+        Some(LastRegion::plain(rect(10, 10, 300, 200)))
+    );
     assert_eq!(esc(&mut flow), Step::Stay);
     assert_eq!(flow.region(), None);
 }

@@ -13,6 +13,7 @@ use tt_core::{
     AppHost as _, AppPaths, ModuleId, Notice, SettingsStore, SettingsWarning, SystemEvent as Change,
 };
 use tt_win::autostart::Autostart;
+use tt_win::focus::Target;
 use tt_win::package;
 use tt_win::system_window::{SystemEvent, SystemWindow};
 
@@ -141,7 +142,9 @@ fn startup() -> Box<dyn StartupRegistration> {
     } else if package::has_identity() {
         Box::new(StartupTaskEntry)
     } else {
-        Box::new(RunKey(Autostart::new("TinyToys")))
+        let entry = RunKey(Autostart::new("TinyToys"));
+        entry.make_silent();
+        Box::new(entry)
     }
 }
 
@@ -172,7 +175,10 @@ fn on_system_event(link: &Link, event: SystemEvent) {
         SystemEvent::SettingsChanged => forward(Change::SettingsChanged),
         SystemEvent::Resumed => forward(Change::Resumed),
         SystemEvent::TimeChanged => forward(Change::TimeChanged),
-        SystemEvent::DisplayChanged => forward(Change::DisplayChanged),
+        SystemEvent::DisplayChanged => {
+            forward(Change::DisplayChanged);
+            later(link, |app| app.quick_access_display_changed());
+        }
         // Windows may end the process as soon as this returns
         SystemEvent::SessionEnding => {
             if let Some(app) = link.get().and_then(Weak::upgrade) {
@@ -246,8 +252,17 @@ impl App {
         }
     }
 
+    /// True while the settings window is open, not minimized, and in the foreground.
+    pub(super) fn settings_is_front(&self) -> bool {
+        self.settings_window
+            .borrow()
+            .as_ref()
+            .is_some_and(|open| window::is_front(&open.window))
+    }
+
     /// `page` of `None` keeps the current page, or opens the Overview.
     pub(crate) fn open_settings(self: &Rc<Self>, page: Option<ModuleId>) {
+        let previous = Target::foreground();
         let page = page.and_then(|module| TOOLS.iter().position(|tool| *tool == module));
         if self.settings_window.borrow().is_none() {
             match window::create(self) {
@@ -265,7 +280,10 @@ impl App {
                 .set_page(i32::try_from(position + 1).unwrap_or_default());
         }
         // the user may have changed it in Task Manager or Windows Settings
-        self.change(Controller::refresh_startup);
+        self.change(|controller| {
+            controller.refresh_startup();
+            controller.settings_window_opened();
+        });
         self.redraw();
         let Some(window) = self
             .settings_window
@@ -285,14 +303,17 @@ impl App {
             };
             let theme = controller.settings().general.theme;
             drop(controller);
-            window::focus(window, theme);
+            window::focus(window, theme, previous);
         });
     }
 
     pub(crate) fn close_settings(&self) {
         let closed = self.settings_window.borrow_mut().take();
         drop(closed);
-        self.change(Controller::cancel_recording);
+        self.change(|controller| {
+            controller.cancel_recording();
+            controller.settings_window_closed();
+        });
     }
 
     pub(crate) fn open_settings_folder(&self) {

@@ -63,9 +63,12 @@ export global AppState {
     in property <[ToolGroup]> groups;
     // Quick Access, then Quick Switch
     in property <[ShellFeatureState]> shell-features;
-    // Open Quick Access, then Open Quick Switch
+    // Open Quick Access, Open Quick Switch, then Open TinyToys
     in property <[ShortcutRow]> shell-rows;
     in property <bool> shell-any-shown;
+    // really registered Open TinyToys shortcut for the Overview title row
+    in property <[string]> open-hotkey-keys;
+    in property <string> open-hotkey-note: "Not set";
     // text of the Overview message and the tool it points to
     in property <string> attention;
     in property <int> attention-tool;
@@ -77,6 +80,7 @@ export global AppState {
     in property <bool> start-with-windows;
     in property <string> startup-error;
     in property <bool> play-sounds;
+    in property <bool> ask-windows-keys;
     in property <string> version;
 
     callback toggle-tool(int, bool);
@@ -93,5 +97,7 @@ export global AppState {
     callback set-play-sounds(bool);
     callback open-settings-folder();
     callback reset-settings();
+    callback answer-windows-keys(bool);
+    callback dismiss-windows-keys();
     callback open-source();
 }

@@ -30,7 +30,10 @@ fn releasing_a_tall_area_goes_straight_to_the_capture() {
     if !crate::SCROLLING_CAPTURE {
         assert_eq!(step, Step::Stay);
         assert_eq!(flow.mode(), Mode::Region);
-        assert_eq!(flow.region(), Some(rect(10, 10, 300, 400)));
+        assert_eq!(
+            flow.region(),
+            Some(LastRegion::plain(rect(10, 10, 300, 400)))
+        );
         return;
     }
     assert_eq!(step, Step::Scroll(rect(10, 10, 300, 400)));
@@ -43,7 +46,10 @@ fn a_clicked_window_is_captured() {
     if !crate::SCROLLING_CAPTURE {
         assert_eq!(step, Step::Stay);
         assert_eq!(flow.mode(), Mode::Region);
-        assert_eq!(flow.region(), Some(rect(100, 100, 300, 200)));
+        assert_eq!(
+            flow.region(),
+            Some(LastRegion::plain(rect(100, 100, 300, 200)))
+        );
         return;
     }
     assert_eq!(step, Step::Scroll(rect(100, 100, 300, 200)));
@@ -55,7 +61,10 @@ fn a_short_area_is_refused_and_picking_goes_on() {
     let step = drag(&mut flow, at(10, 10), at(309, 150));
     assert_eq!(step, Step::Stay);
     if !crate::SCROLLING_CAPTURE {
-        assert_eq!(flow.region(), Some(rect(10, 10, 300, 141)));
+        assert_eq!(
+            flow.region(),
+            Some(LastRegion::plain(rect(10, 10, 300, 141)))
+        );
         assert!(flow.chrome().panel.is_none());
         return;
     }

@@ -18,7 +18,7 @@ use crate::handle::{OwnedHandle, hwnd};
 const FRAME_HOST_CLASS: &str = "ApplicationFrameWindow";
 const HOSTED_CLASS: &str = "Windows.UI.Core.CoreWindow";
 /// Desktop, taskbars, Start, Search, task switchers and tray flyouts.
-const SHELL_CLASSES: [&str; 10] = [
+pub(crate) const SHELL_CLASSES: [&str; 10] = [
     "Progman",
     "WorkerW",
     "Shell_TrayWnd",

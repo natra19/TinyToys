@@ -68,7 +68,7 @@ Screen recording requires Windows 10 version 2004 or later. On Windows N edition
 
 ## Default shortcuts
 
-Screen Capture handles `Print Screen`, `Alt+Print Screen`, `Win+Shift+S` and `Win+Shift+R` by default. You can turn this off in Screen Capture settings.
+Screen Capture can also handle `Print Screen`, `Alt+Print Screen`, `Win+Shift+S` and `Win+Shift+R` instead of Snipping Tool. TinyToys asks once when you open it, and you can change this anytime in Screen Capture settings.
 
 <details>
 <summary>Show keyboard shortcuts by tool</summary>

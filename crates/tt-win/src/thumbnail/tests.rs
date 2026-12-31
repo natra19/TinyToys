@@ -42,3 +42,19 @@ fn a_resting_pointer_is_packed_for_a_mouse_message_only_inside_the_window() {
         assert_eq!(at(x, y), None);
     }
 }
+
+/// DWM draws no Acrylic behind a layered window, so an opaque one must not stay layered.
+#[test]
+fn a_window_is_layered_only_while_it_is_see_through() {
+    use windows::Win32::UI::WindowsAndMessaging::{GWL_EXSTYLE, GetWindowLongPtrW, WS_EX_LAYERED};
+    let window = SystemWindow::new("tt-test-alpha", |_| {}).expect("window");
+    let layered = || {
+        // SAFETY: a plain query.
+        let style = unsafe { GetWindowLongPtrW(crate::handle::hwnd(window.id()), GWL_EXSTYLE) };
+        style & WS_EX_LAYERED.0 as isize != 0
+    };
+    for (alpha, see_through) in [(255, false), (100, true), (255, false)] {
+        set_alpha(window.id(), alpha).expect("alpha");
+        assert_eq!(layered(), see_through, "alpha {alpha}");
+    }
+}

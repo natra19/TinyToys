@@ -176,6 +176,12 @@ impl Shell {
         let state = window.global::<AppState>();
         state.set_tools(ModelRc::new(VecModel::from(tools)));
         state.set_shell_features(ModelRc::new(VecModel::from(shell_features)));
+        state.set_open_hotkey_keys(ModelRc::new(VecModel::from(vec![
+            "Alt".into(),
+            "Shift".into(),
+            "Space".into(),
+        ])));
+        state.set_open_hotkey_note("".into());
         state.set_groups(ModelRc::new(VecModel::from(crate::view::tool_groups(
             &crate::catalog::TOOLS[..count],
         ))));
@@ -930,5 +936,403 @@ fn sidebar_small_audit_matrix_renders() {
         })
         .join()
         .expect("rendered audit case");
+    }
+}
+
+#[test]
+fn quick_switch_layout_page_renders_and_radio_selects() {
+    // Verify radio buttons exist, report checked state, and update layout on activation.
+    std::thread::spawn(|| {
+        let screen = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+        slint::platform::set_platform(Box::new(Headless(screen.clone()))).expect("a new thread");
+        let mut setup =
+            crate::controller::tests::setup_with(crate::registry::tests::Fault::None, &[]);
+        let window = MainWindow::new().expect("window");
+        let _view = crate::view::View::new(&window, &mut setup.controller);
+        crate::pages::quick_switch::refresh(&window, setup.controller.settings());
+        let chosen = Rc::new(std::cell::Cell::new(-1));
+        let sink = chosen.clone();
+        window
+            .global::<crate::ui::QuickSwitchState>()
+            .on_set_layout(move |idx| sink.set(idx));
+        let show_tabs_seen = Rc::new(std::cell::Cell::new(true));
+        let tabs_sink = show_tabs_seen.clone();
+        window
+            .global::<crate::ui::QuickSwitchState>()
+            .on_set_show_tabs(move |on| tabs_sink.set(on));
+        window.set_page(12);
+        window.show().expect("show");
+        screen.set_size(PhysicalSize::new(960, 720));
+        let shell = Shell {
+            screen,
+            window,
+            physical: (960, 720),
+        };
+        shell.draw();
+        assert_eq!(
+            shell.find("switcher-layout-list").accessible_checked(),
+            Some(true)
+        );
+        assert_eq!(
+            shell.find("switcher-show-tabs").accessible_checked(),
+            Some(true)
+        );
+        shell
+            .find("switcher-show-tabs")
+            .invoke_accessible_default_action();
+        assert!(!show_tabs_seen.get());
+        shell
+            .find("switcher-layout-thumbnails")
+            .invoke_accessible_default_action();
+        assert_eq!(chosen.get(), 1);
+        shell
+            .find("switcher-layout-compact")
+            .invoke_accessible_default_action();
+        assert_eq!(chosen.get(), 2);
+        shell
+            .find("switcher-layout-columns")
+            .invoke_accessible_default_action();
+        assert_eq!(chosen.get(), 3);
+    })
+    .join()
+    .expect("radio check");
+
+    let Some(dir) = std::env::var_os("TT_LAYOUT_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let _ = std::fs::create_dir_all(&dir);
+    let cases = [
+        (
+            "settings-quick-switch-960x720-light",
+            (960, 720),
+            Look::Light,
+            1.0,
+        ),
+        (
+            "settings-quick-switch-960x720-dark",
+            (960, 720),
+            Look::Dark,
+            1.0,
+        ),
+        (
+            "settings-quick-switch-960x720-contrast",
+            (960, 720),
+            Look::HighContrast,
+            1.0,
+        ),
+        (
+            "settings-quick-switch-720x480-light",
+            (720, 480),
+            Look::Light,
+            1.0,
+        ),
+        (
+            "settings-quick-switch-720x480-dark",
+            (720, 480),
+            Look::Dark,
+            1.0,
+        ),
+        (
+            "settings-quick-switch-720x480-contrast",
+            (720, 480),
+            Look::HighContrast,
+            1.0,
+        ),
+    ];
+    for (name, size, look, scale) in cases {
+        let dir = dir.clone();
+        std::thread::spawn(move || {
+            let screen = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+            slint::platform::set_platform(Box::new(Headless(screen.clone())))
+                .expect("a new thread");
+            let mut setup =
+                crate::controller::tests::setup_with(crate::registry::tests::Fault::None, &[]);
+            let window = MainWindow::new().expect("window");
+            let _view = crate::view::View::new(&window, &mut setup.controller);
+            crate::pages::quick_switch::refresh(&window, setup.controller.settings());
+            let theme = match look {
+                Look::Dark => Theme::Dark,
+                Look::Light | Look::HighContrast => Theme::Light,
+            };
+            super::apply(&window, theme);
+            if matches!(look, Look::HighContrast) {
+                window.global::<Tokens<'_>>().set_high_contrast(true);
+            }
+            window.set_scale_factor(scale);
+            window.set_page(12);
+            window.show().expect("show");
+            let physical = (
+                (size.0 as f32 * scale).round() as u32,
+                (size.1 as f32 * scale).round() as u32,
+            );
+            screen.dispatch_event(WindowEvent::ScaleFactorChanged {
+                scale_factor: scale,
+            });
+            screen.set_size(PhysicalSize::new(physical.0, physical.1));
+            let shell = Shell {
+                screen,
+                window,
+                physical,
+            };
+            i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(300));
+            let pixels = shell.draw();
+            let path = dir.join(format!("{name}.png"));
+            let file = std::fs::File::create(path).expect("file");
+            let mut encoder = png::Encoder::new(file, physical.0, physical.1);
+            encoder.set_color(png::ColorType::Rgb);
+            encoder.set_depth(png::BitDepth::Eight);
+            let bytes: Vec<u8> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+            let mut writer = encoder.write_header().expect("header");
+            writer.write_image_data(&bytes).expect("pixels");
+        })
+        .join()
+        .expect("settings rendered");
+    }
+}
+
+#[test]
+fn open_hotkey_overview_and_shortcuts_render() {
+    // Verify title-row shortcut button stays right-aligned, inside the title row, and never
+    // pushes cards down or overlaps at 960x720, 720x480, 150%, and 200%.
+    for (size, scale) in [
+        ((960, 720), 1.0),
+        ((960, 720), 1.5),
+        ((720, 480), 1.0),
+        ((720, 480), 1.5),
+        ((720, 480), 2.0),
+    ] {
+        std::thread::spawn(move || {
+            let shell = Shell::open_with(10, size, Look::Light, scale);
+            let btn = shell.find("open-tinytoys-shortcut");
+            let bpos = btn.absolute_position();
+            let bsize = btn.size();
+            let group = shell.group_box("Open & switch");
+            let gtop = group.absolute_position().y;
+            assert!(
+                bpos.y + bsize.height <= gtop + 0.5,
+                "{size:?}@{scale}: button bottom {} > group top {gtop}",
+                bpos.y + bsize.height
+            );
+            assert!(
+                bpos.x + bsize.width <= size.0 as f32 + 0.5,
+                "{size:?}@{scale}: button right {} > width {}",
+                bpos.x + bsize.width,
+                size.0
+            );
+            assert!(
+                gtop <= 60.0,
+                "{size:?}@{scale}: Open & switch moved down to y={gtop}"
+            );
+        })
+        .join()
+        .expect("geometry checked");
+    }
+
+    let Some(dir) = std::env::var_os("TT_OPEN_HOTKEY_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let _ = std::fs::create_dir_all(&dir);
+
+    let save_pixels = |path: std::path::PathBuf, physical: (u32, u32), pixels: Vec<Rgb8Pixel>| {
+        let file = std::fs::File::create(path).expect("file");
+        let mut encoder = png::Encoder::new(file, physical.0, physical.1);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let bytes: Vec<u8> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+        let mut writer = encoder.write_header().expect("header");
+        writer.write_image_data(&bytes).expect("pixels");
+    };
+
+    #[derive(Clone, Copy)]
+    enum Mode {
+        Default,
+        NotSet,
+        InUse,
+        Shortcuts,
+    }
+
+    let cases = [
+        (
+            "overview-960x720-light",
+            (960, 720),
+            Look::Light,
+            1.0,
+            Mode::Default,
+        ),
+        (
+            "overview-960x720-dark",
+            (960, 720),
+            Look::Dark,
+            1.0,
+            Mode::Default,
+        ),
+        (
+            "overview-960x720-contrast",
+            (960, 720),
+            Look::HighContrast,
+            1.0,
+            Mode::Default,
+        ),
+        (
+            "overview-960x720-light-150",
+            (960, 720),
+            Look::Light,
+            1.5,
+            Mode::Default,
+        ),
+        (
+            "overview-720x480-light",
+            (720, 480),
+            Look::Light,
+            1.0,
+            Mode::Default,
+        ),
+        (
+            "overview-720x480-light-150",
+            (720, 480),
+            Look::Light,
+            1.5,
+            Mode::Default,
+        ),
+        (
+            "overview-720x480-light-200",
+            (720, 480),
+            Look::Light,
+            2.0,
+            Mode::Default,
+        ),
+        (
+            "overview-960x720-not-set",
+            (960, 720),
+            Look::Light,
+            1.0,
+            Mode::NotSet,
+        ),
+        (
+            "overview-960x720-in-use",
+            (960, 720),
+            Look::Light,
+            1.0,
+            Mode::InUse,
+        ),
+        (
+            "shortcuts-960x720-light",
+            (960, 720),
+            Look::Light,
+            1.0,
+            Mode::Shortcuts,
+        ),
+        (
+            "shortcuts-960x720-dark",
+            (960, 720),
+            Look::Dark,
+            1.0,
+            Mode::Shortcuts,
+        ),
+    ];
+
+    for (name, size, look, scale, mode) in cases {
+        let dir = dir.clone();
+        std::thread::spawn(move || {
+            let screen = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+            slint::platform::set_platform(Box::new(Headless(screen.clone())))
+                .expect("a new thread");
+            let taken: &[&str] = match mode {
+                Mode::InUse => &["Alt+Shift+Space", "Ctrl+Alt+Shift+Space"],
+                _ => &[],
+            };
+            let mut setup =
+                crate::controller::tests::setup_with(crate::registry::tests::Fault::None, taken);
+            if matches!(mode, Mode::NotSet) {
+                let idx = crate::catalog::index_of("open-tinytoys").expect("action");
+                setup.controller.clear_hotkey(idx);
+            }
+            let window = MainWindow::new().expect("window");
+            let _view = crate::view::View::new(&window, &mut setup.controller);
+            let theme = match look {
+                Look::Dark => Theme::Dark,
+                Look::Light | Look::HighContrast => Theme::Light,
+            };
+            super::apply(&window, theme);
+            if matches!(look, Look::HighContrast) {
+                window.global::<Tokens<'_>>().set_high_contrast(true);
+            }
+            window.set_scale_factor(scale);
+            window.set_page(if matches!(mode, Mode::Shortcuts) {
+                13
+            } else {
+                0
+            });
+            window.show().expect("show");
+            let physical = (
+                (size.0 as f32 * scale).round() as u32,
+                (size.1 as f32 * scale).round() as u32,
+            );
+            screen.dispatch_event(WindowEvent::ScaleFactorChanged {
+                scale_factor: scale,
+            });
+            screen.set_size(PhysicalSize::new(physical.0, physical.1));
+            let shell = Shell {
+                screen,
+                window,
+                physical,
+            };
+            i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(300));
+            let pixels = shell.draw();
+            save_pixels(dir.join(format!("{name}.png")), physical, pixels);
+        })
+        .join()
+        .expect("open-hotkey shot rendered");
+    }
+}
+
+#[test]
+fn ask_windows_keys_dialog_fits_and_renders_light_dark_100_and_150() {
+    let cases = [
+        ("ask-keys-720x480-light-100", (720, 480), Look::Light, 1.0),
+        ("ask-keys-720x480-dark-100", (720, 480), Look::Dark, 1.0),
+        ("ask-keys-720x480-light-150", (720, 480), Look::Light, 1.5),
+        ("ask-keys-720x480-dark-150", (720, 480), Look::Dark, 1.5),
+        ("ask-keys-960x720-light-100", (960, 720), Look::Light, 1.0),
+        ("ask-keys-960x720-dark-100", (960, 720), Look::Dark, 1.0),
+        ("ask-keys-960x720-light-150", (960, 720), Look::Light, 1.5),
+        ("ask-keys-960x720-dark-150", (960, 720), Look::Dark, 1.5),
+    ];
+
+    for (name, size, look, scale) in cases {
+        std::thread::spawn(move || {
+            let shell = Shell::open_with(10, size, look, scale);
+            shell.window.global::<AppState>().set_ask_windows_keys(true);
+            i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(300));
+            shell.draw();
+
+            let dlg = shell.group_box("Use TinyToys for the Windows capture keys?");
+            let pos = dlg.absolute_position();
+            let dim = dlg.size();
+            assert!(
+                pos.x >= 0.0
+                    && pos.y >= 0.0
+                    && pos.x + dim.width <= size.0 as f32 + 0.5
+                    && pos.y + dim.height <= size.1 as f32 + 0.5,
+                "{name}: dialog {pos:?} {dim:?} overflows {size:?}"
+            );
+            let no = shell.find("ask-windows-keys-no");
+            let yes = shell.find("ask-windows-keys-yes");
+            assert!(
+                no.absolute_position().x + no.size().width <= yes.absolute_position().x,
+                "{name}: buttons overlap"
+            );
+            assert!(
+                yes.absolute_position().y + yes.size().height <= pos.y + dim.height,
+                "{name}: buttons clip outside dialog"
+            );
+            // Underlying Overview switch remains readable in the accessibility tree (e2e SH-10).
+            assert!(shell.seen("switch-advanced-copy").is_some(), "{name}");
+            shell.save(name);
+        })
+        .join()
+        .expect("ask-keys dialog rendered");
     }
 }

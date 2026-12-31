@@ -1,19 +1,27 @@
 //! Carrying out what the session asks for.
 
+mod previews;
+
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use slint::{ComponentHandle, Timer, TimerMode};
-use tt_core::switcher::{Effect, Event, SwitchFailure, text};
+use tt_core::settings::SwitcherLayout;
+use tt_core::switcher::{Effect, Event, MOTION_FRAME_MS, SwitchFailure, text};
 use tt_ui::release_modifiers;
 use tt_win::windows_list::WindowState;
 
+use super::opening::deliver;
 use super::{Inner, Opening};
+use crate::preview::ColumnWish;
 use crate::ui::SwitcherData;
+use crate::view::RenderWishes;
 
 /// The closing fade: 80 ms in steps of one frame.
 const FADE_STEPS: u8 = 5;
 const FADE_STEP: Duration = Duration::from_millis(16);
+/// Hover dwell before a slim column opens wide in the `Columns` layout.
+const COLUMN_HOVER_OPEN: Duration = Duration::from_millis(80);
 
 impl Inner {
     pub(super) fn run(self: &Rc<Self>, opening: &Rc<Opening>, effect: Effect) {
@@ -36,7 +44,8 @@ impl Inner {
             Effect::Paint => self.reveal(opening),
             Effect::FocusSearch => opening.ui.invoke_focus_search(),
             Effect::Refresh => self.render(opening),
-            Effect::Switch(window) => self.switch(opening, window),
+            Effect::Switch(window) => self.switch(opening, window, None),
+            Effect::SwitchTab { window, tab } => self.switch(opening, window, Some(tab)),
             Effect::RestoreOriginal => {
                 if opening.original != 0 && !self.system.activate(opening.original) {
                     tracing::debug!("the original window did not come back");
@@ -93,45 +102,245 @@ impl Inner {
     }
 
     pub(super) fn render(self: &Rc<Self>, opening: &Rc<Opening>) {
-        let wish = opening
+        let from_hover = opening.from_hover.replace(false);
+        // Until a key is used, a late icon or tab list must not undo what the pointer opened.
+        let pointer = opening.pointer_pos.get().is_some();
+        opening.view.borrow_mut().set_pointer_driven(pointer);
+        let mode = opening.view.borrow().layout_mode();
+        let is_columns = mode == SwitcherLayout::Columns;
+        let is_folded = matches!(mode, SwitcherLayout::List | SwitcherLayout::Compact);
+
+        if is_columns {
+            let selected_app = {
+                let session = opening.session.borrow();
+                let shown = session.view();
+                session
+                    .selected()
+                    .and_then(|id| shown.position(id))
+                    .and_then(|(c, _)| shown.columns.get(c))
+                    .map(|c| c.app)
+            };
+            if from_hover {
+                let current_open = opening.view.borrow().open_app();
+                if selected_app == current_open {
+                    opening.column_open_timer.stop();
+                } else if let Some(target_app) = selected_app {
+                    let open_now = self.later(opening, move |inner, opening| {
+                        opening.view.borrow_mut().set_open_app(Some(target_app));
+                        opening.from_hover.set(false);
+                        inner.render(opening);
+                    });
+                    opening.column_open_timer.start(
+                        TimerMode::SingleShot,
+                        COLUMN_HOVER_OPEN,
+                        open_now,
+                    );
+                }
+            } else if !pointer {
+                opening.column_open_timer.stop();
+                opening.view.borrow_mut().set_open_app(selected_app);
+            }
+        } else if is_folded {
+            let (shown, selected_app, multi_window, on_app_line, searching) = {
+                let session = opening.session.borrow();
+                let shown = session.view();
+                let col = session
+                    .selected()
+                    .and_then(|id| shown.position(id))
+                    .map(|(c, _)| c);
+                let app = col.and_then(|c| shown.columns.get(c)).map(|c| c.app);
+                let multi = col
+                    .and_then(|c| shown.columns.get(c))
+                    .is_some_and(|c| c.windows.len() >= 2);
+                (
+                    shown,
+                    app,
+                    multi,
+                    session.on_app_line(),
+                    !session.query().is_empty(),
+                )
+            };
+            if searching {
+                opening.column_open_timer.stop();
+                opening.view.borrow_mut().set_only_unfolded(None);
+            } else if from_hover {
+                if let Some(target_app) = selected_app {
+                    if !multi_window || opening.view.borrow().is_app_unfolded(target_app) {
+                        opening.column_open_timer.stop();
+                        opening
+                            .view
+                            .borrow_mut()
+                            .hover_keep_above(target_app, &shown);
+                    } else {
+                        let unfold_now = self.later(opening, move |inner, opening| {
+                            let shown = opening.session.borrow().view();
+                            opening
+                                .view
+                                .borrow_mut()
+                                .hover_unfold_app(target_app, &shown);
+                            opening.from_hover.set(false);
+                            inner.render(opening);
+                        });
+                        opening.column_open_timer.start(
+                            TimerMode::SingleShot,
+                            COLUMN_HOVER_OPEN,
+                            unfold_now,
+                        );
+                    }
+                }
+            } else if !pointer {
+                opening.column_open_timer.stop();
+                let target = (!on_app_line && multi_window)
+                    .then_some(selected_app)
+                    .flatten();
+                opening.view.borrow_mut().set_only_unfolded(target);
+            }
+        }
+
+        let now = self.system.now();
+        let wishes = opening
             .view
             .borrow_mut()
-            .render(&opening.ui, &opening.session.borrow());
-        // nothing is registered for a window that is not painted
-        let wish = wish.filter(|_| opening.revealed.get());
-        let settled = self.later(opening, |inner, opening| inner.show_preview(opening));
-        let now = opening
-            .preview
-            .borrow_mut()
-            .update(wish, opening.motion, settled);
-        if now {
-            self.show_preview(opening);
+            .render(&opening.ui, &opening.session.borrow(), now);
+        if is_columns {
+            let (first_row, (first_col, top_count, bottom_count)) = {
+                let view = opening.view.borrow();
+                (view.wide_first_row(), view.column_bands())
+            };
+            let mut session = opening.session.borrow_mut();
+            session.set_column_first_row(first_row);
+            session.set_column_bands(first_col, top_count, bottom_count);
         }
-        self.mark_preview(opening);
+
+        match wishes {
+            RenderWishes::Columns(col_wishes) => {
+                let settled = self.later(opening, |inner, opening| {
+                    inner.on_columns_preview_ready(opening);
+                });
+                let ready = opening.preview.borrow_mut().prepare_columns(
+                    opening.revealed.get(),
+                    opening.motion,
+                    settled,
+                );
+                let crossfading = if ready {
+                    self.sync_columns_thumbnails(opening, &col_wishes, now)
+                } else {
+                    self.mark_preview(opening);
+                    false
+                };
+                self.update_columns_motion_timer(opening, now, crossfading);
+            }
+            RenderWishes::SingleOrGrid(wishes) => {
+                opening.motion_timer.stop();
+                // nothing is registered for a window that is not painted
+                let wishes = if opening.revealed.get() {
+                    wishes
+                } else {
+                    Vec::new()
+                };
+                let settled = self.later(opening, |inner, opening| inner.show_preview(opening));
+                let sync_now = opening.preview.borrow_mut().update(
+                    wishes,
+                    opening.motion,
+                    from_hover,
+                    settled,
+                );
+                if sync_now {
+                    self.show_preview(opening);
+                }
+                self.mark_preview(opening);
+            }
+        }
+
+        if opening.view.borrow().has_unentered_tabs() {
+            let reveal_tabs = self.later(opening, |_inner, opening| {
+                opening.view.borrow_mut().reveal_pending_tabs();
+            });
+            opening.tab_reveal_timer.start(
+                TimerMode::SingleShot,
+                Duration::from_millis(1),
+                reveal_tabs,
+            );
+        }
+
+        // Schedule background tab reads after resting on a supported window (never at
+        // opening, never while searching, never in Thumbnails, never when show_tabs is off).
+        self.sync_tab_reads(opening);
     }
 
-    pub(super) fn show_preview(self: &Rc<Self>, opening: &Rc<Opening>) {
-        let wish = opening.preview.borrow().wish();
-        let (Some(wish), Some(handle)) = (wish, opening.handle.get()) else {
-            return;
-        };
-        opening.preview.borrow_mut().clear();
-        let scale = opening.ui.window().scale_factor();
-        let made = self.system.preview(handle, wish.window, wish.area, scale);
-        opening.preview.borrow_mut().show(made);
-        self.mark_preview(opening);
+    /// Flushes any tabs deferred to protect a resting pointer; returns `true` when anything
+    /// was applied to the session.
+    pub(super) fn flush_deferred_tabs(&self, opening: &Rc<Opening>) -> bool {
+        let deferred = opening.tabs.borrow_mut().take_deferred();
+        if deferred.is_empty() {
+            return false;
+        }
+        let mut changed = false;
+        for (window, read_tabs) in deferred {
+            let core_tabs = read_tabs.to_core();
+            opening.tabs.borrow_mut().store_raw(window, read_tabs);
+            if opening
+                .session
+                .borrow_mut()
+                .set_window_tabs(window, core_tabs)
+            {
+                changed = true;
+            }
+        }
+        changed
     }
 
-    fn mark_preview(&self, opening: &Opening) {
-        let live = opening.preview.borrow().is_live();
+    pub(super) fn start_next_tab_read(self: &Rc<Self>, opening: &Rc<Opening>) {
+        let on_retry = self.later(opening, |inner, opening| {
+            inner.start_next_tab_read(opening);
+        });
         opening
-            .ui
-            .global::<SwitcherData<'_>>()
-            .set_preview_live(live);
+            .tabs
+            .borrow_mut()
+            .start_next(&*self.system, || deliver(opening), on_retry);
     }
 
-    /// Activates the target while our window is still up.
-    fn switch(self: &Rc<Self>, opening: &Rc<Opening>, window: isize) {
+    fn sync_tab_reads(self: &Rc<Self>, opening: &Rc<Opening>) {
+        let mode = opening.view.borrow().layout_mode();
+        let (searching, selected_win, active_app, app_windows) = {
+            let session = opening.session.borrow();
+            let searching = !session.query().is_empty();
+            let shown = session.view();
+            let selected = session.selected();
+            let sel_col = selected.and_then(|id| shown.position(id)).map(|(c, _)| c);
+            let target_app = match mode {
+                SwitcherLayout::Columns => opening.view.borrow().open_app(),
+                SwitcherLayout::List | SwitcherLayout::Compact => {
+                    if session.on_app_line() {
+                        None
+                    } else {
+                        sel_col.and_then(|c| shown.columns.get(c)).map(|c| c.app)
+                    }
+                }
+                SwitcherLayout::Thumbnails => None,
+            };
+            let windows = target_app
+                .and_then(|app| shown.columns.iter().find(|c| c.app == app))
+                .map(|c| c.windows.clone())
+                .unwrap_or_default();
+            (searching, selected, target_app, windows)
+        };
+        let on_dwell = self.later(opening, |inner, opening| {
+            inner.start_next_tab_read(opening);
+        });
+        opening.tabs.borrow_mut().sync_target(
+            opening.revealed.get(),
+            searching,
+            selected_win,
+            active_app,
+            &app_windows,
+            on_dwell,
+        );
+    }
+
+    /// Activates the target while our window is still up. When `tab` is `Some`, triggers
+    /// background tab activation after the window is in front without waiting for it.
+    fn switch(self: &Rc<Self>, opening: &Rc<Opening>, window: isize, tab: Option<usize>) {
         let found = opening
             .session
             .borrow()
@@ -152,7 +361,23 @@ impl Inner {
             }
             WindowState::Ready => Some(SwitchFailure::Other),
         };
-        tracing::debug!(?failure, painted = opening.revealed.get(), "switch");
+        let tab_token = if failure.is_none() {
+            tab.and_then(|tab_index| opening.tabs.borrow().token_for(window, tab_index))
+        } else {
+            None
+        };
+        if let Some(token) = tab_token {
+            // Cancel any in-flight tab read on this process before firing select_tab so the
+            // read yields its slot promptly for the waiting switch.
+            opening.tabs.borrow_mut().cancel_reads();
+            self.system.select_tab(window, token);
+        }
+        tracing::debug!(
+            ?failure,
+            painted = opening.revealed.get(),
+            has_tab = tab.is_some(),
+            "switch"
+        );
         let event = failure.map_or(Event::Switched, Event::SwitchFailed);
         self.feed(opening, event);
     }
@@ -167,6 +392,10 @@ impl Inner {
         self.current.borrow_mut().take();
         opening.paint_timer.stop();
         opening.retry_timer.stop();
+        opening.column_open_timer.stop();
+        opening.tab_reveal_timer.stop();
+        opening.motion_timer.stop();
+        opening.tabs.borrow_mut().cancel_all();
         // the thumbnail goes at once
         opening.preview.borrow_mut().release();
         self.mark_preview(opening);

@@ -53,7 +53,11 @@ fn only_the_left_button_counts() {
     };
     assert_eq!(
         translate(press(Button::Left)),
-        Some(Event::Input(Input::Pressed { at, clicks: 2 }))
+        Some(Event::Input(Input::Pressed {
+            at,
+            clicks: 2,
+            control: false,
+        }))
     );
     assert_eq!(translate(press(Button::Right)), None);
 }

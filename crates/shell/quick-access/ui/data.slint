@@ -32,7 +32,6 @@ export struct TileData {
     /// How many small icons there are, and which of them are ours.
     minis: int,
     ink-a: bool, ink-b: bool, ink-c: bool, ink-d: bool,
-    order: int,
 }
 
 /// A line of All apps, Recent or the search results.
@@ -128,8 +127,8 @@ export global Qa {
     in property <[RailData]> rail;
     /// The selection is in the rail, which then stays open.
     in property <bool> rail-selected;
-    /// The tiles rise once this is set.
-    in property <bool> opened;
+    /// True while the popup is open; false while parked warm and hidden (stops rail timer).
+    in property <bool> shown;
     /// Off with the Windows "Animation effects" setting.
     in property <bool> motion: true;
     in property <float> scale: 1.0;

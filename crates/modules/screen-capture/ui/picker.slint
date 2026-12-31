@@ -1,6 +1,6 @@
 // The Screen picker (mini-map in Windows' arrangement + All screens) and Window picker
 // (z-order list with icons, filter, and live DWM preview pane).
-import { Tokens, Tool, Icons, Icon, IconButton, ScrollArea } from "@tt-ui/widgets.slint";
+import { Tokens, Tool, Icons, Icon, Button, ButtonKind, IconButton, ScrollArea } from "@tt-ui/widgets.slint";
 import { ChromeWindow, KeyScope, Floating } from "overlay.slint";
 
 export struct ScreenTileItem {
@@ -12,6 +12,7 @@ export struct ScreenTileItem {
     height: length,
     preview: image,
     active: bool,
+    ticked: bool,
 }
 
 export component ScreenPickerWindow inherits ChromeWindow {
@@ -21,8 +22,11 @@ export component ScreenPickerWindow inherits ChromeWindow {
     in property <image> all-preview;
     in property <string> all-size;
     in property <bool> all-active;
+    in property <int> ticked-count;
 
     callback pick-screen(int);
+    callback toggle-screen(int);
+    callback take-ticked();
     callback pick-all();
     callback hover-screen(int);
     callback hover-all();
@@ -71,7 +75,7 @@ export component ScreenPickerWindow inherits ChromeWindow {
                             horizontal-stretch: 1;
                         }
                         Text {
-                            text: "Arrows move \u{b7} Enter takes \u{b7} A all";
+                            text: "Click takes one \u{b7} Tick to combine";
                             color: Tokens.text2;
                             font-size: Tokens.font-small;
                             vertical-alignment: center;
@@ -95,8 +99,8 @@ export component ScreenPickerWindow inherits ChromeWindow {
                             width: tile.width;
                             height: tile.height;
                             border-radius: Tokens.radius-small;
-                            border-width: tile.active ? Tokens.stroke : Tokens.hairline;
-                            border-color: tile.active ? Tokens.tool(Tool.capture).mid : Tokens.control-border;
+                            border-width: (tile.active || tile.ticked) ? Tokens.stroke : Tokens.hairline;
+                            border-color: (tile.active || tile.ticked) ? Tokens.tool(Tool.capture).mid : Tokens.control-border;
                             background: Tokens.surface;
                             clip: true;
                             accessible-role: button;
@@ -110,6 +114,12 @@ export component ScreenPickerWindow inherits ChromeWindow {
                                 source: tile.preview;
                                 image-fit: cover;
                             }
+                            // Subtle scrim on unticked tiles while combining so ticked screens stand out.
+                            if root.ticked-count > 0 && !tile.ticked && !Tokens.high-contrast: Rectangle {
+                                width: 100%;
+                                height: 100%;
+                                background: #00000028;
+                            }
                             // Top-left display number badge (opaque surface for WCAG contrast over any picture)
                             Rectangle {
                                 x: 5px;
@@ -117,12 +127,15 @@ export component ScreenPickerWindow inherits ChromeWindow {
                                 width: max(22px, badge-text.preferred-width + 8px);
                                 height: 20px;
                                 border-radius: Tokens.radius-small;
-                                background: tile.active ? Tokens.tool(Tool.capture).mid : Tokens.raised;
+                                background: (tile.ticked || (root.ticked-count == 0 && tile.active))
+                                    ? Tokens.tool(Tool.capture).mid : Tokens.raised;
                                 border-width: Tokens.hairline;
-                                border-color: tile.active ? Tokens.tool(Tool.capture).mid : Tokens.control-border;
+                                border-color: (tile.ticked || (root.ticked-count == 0 && tile.active))
+                                    ? Tokens.tool(Tool.capture).mid : Tokens.control-border;
                                 badge-text := Text {
                                     text: tile.number;
-                                    color: tile.active ? Tokens.tool(Tool.capture).on-mid : Tokens.text;
+                                    color: (tile.ticked || (root.ticked-count == 0 && tile.active))
+                                        ? Tokens.tool(Tool.capture).on-mid : Tokens.text;
                                     font-size: Tokens.font-small;
                                     font-weight: Tokens.weight-strong;
                                     horizontal-alignment: center;
@@ -131,7 +144,7 @@ export component ScreenPickerWindow inherits ChromeWindow {
                                 }
                             }
                             // Bottom resolution pill
-                            if tile.height >= 44px: Rectangle {
+                            if tile.height >= 48px: Rectangle {
                                 x: max(4px, (parent.width - self.width) / 2);
                                 y: parent.height - self.height - 4px;
                                 width: min(parent.width - 8px, size-label.preferred-width + 10px);
@@ -153,6 +166,7 @@ export component ScreenPickerWindow inherits ChromeWindow {
                                 }
                             }
                             TouchArea {
+                                property <bool> ctrl-click;
                                 mouse-cursor: pointer;
                                 changed has-hover => {
                                     if (self.has-hover) {
@@ -161,7 +175,67 @@ export component ScreenPickerWindow inherits ChromeWindow {
                                         root.hover-none();
                                     }
                                 }
-                                clicked => { root.pick-screen(idx); }
+                                pointer-event(event) => {
+                                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                                        self.ctrl-click = event.modifiers.control;
+                                    } else if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                                        self.ctrl-click = self.ctrl-click || event.modifiers.control;
+                                    }
+                                }
+                                clicked => {
+                                    if (self.ctrl-click) {
+                                        root.toggle-screen(idx);
+                                    } else {
+                                        root.pick-screen(idx);
+                                    }
+                                    self.ctrl-click = false;
+                                }
+                            }
+                            // Top-right tick box: always visible, 24 x 24 logical px hit target.
+                            Rectangle {
+                                x: parent.width - 24px;
+                                y: 0px;
+                                width: 24px;
+                                height: 24px;
+                                accessible-role: checkbox;
+                                accessible-label: "Include screen " + tile.number;
+                                accessible-checkable: true;
+                                accessible-checked: tile.ticked;
+                                accessible-id: "cap-pick-tick-" + tile.number;
+                                accessible-action-default => { root.toggle-screen(idx); }
+
+                                Rectangle {
+                                    x: 1px;
+                                    y: 5px;
+                                    width: 18px;
+                                    height: 18px;
+                                    border-radius: Tokens.radius-small;
+                                    background: tile.ticked ? Tokens.tool(Tool.capture).mid : Tokens.raised;
+                                    border-width: Tokens.stroke;
+                                    border-color: (tile.ticked || tick-area.has-hover)
+                                        ? Tokens.tool(Tool.capture).mid
+                                        : Tokens.high-contrast ? Tokens.text : Tokens.text2;
+                                    if tile.ticked: Icon {
+                                        x: 3px;
+                                        y: 3px;
+                                        width: 12px;
+                                        height: 12px;
+                                        size: 12px;
+                                        source: Icons.checkmark;
+                                        tint: Tokens.tool(Tool.capture).on-mid;
+                                    }
+                                }
+                                tick-area := TouchArea {
+                                    mouse-cursor: pointer;
+                                    changed has-hover => {
+                                        if (self.has-hover) {
+                                            root.hover-screen(idx);
+                                        } else {
+                                            root.hover-none();
+                                        }
+                                    }
+                                    clicked => { root.toggle-screen(idx); }
+                                }
                             }
                         }
                     }
@@ -232,6 +306,30 @@ export component ScreenPickerWindow inherits ChromeWindow {
                             }
                             clicked => { root.pick-all(); }
                         }
+                    }
+                }
+                // Reserved footer row: height never changes when ticking or unticking screens.
+                HorizontalLayout {
+                    height: Tokens.control-height;
+                    spacing: Tokens.space-2;
+                    Text {
+                        text: root.ticked-count > 0
+                            ? "Click or Space toggles \u{b7} Esc clears"
+                            : "Arrows move \u{b7} Space ticks \u{b7} Enter takes \u{b7} A all";
+                        color: Tokens.text2;
+                        font-size: Tokens.font-small;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+                    if root.ticked-count > 0: Button {
+                        text: root.ticked-count == 1
+                            ? "Take screen"
+                            : "Take " + root.ticked-count + " screens";
+                        kind: ButtonKind.primary;
+                        tool: Tool.capture;
+                        accessible-id: "cap-pick-take";
+                        clicked => { root.take-ticked(); }
                     }
                 }
             }

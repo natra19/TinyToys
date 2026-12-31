@@ -3,6 +3,7 @@
 pub(crate) mod fake;
 pub(crate) mod fixtures;
 
+mod bench;
 mod board;
 mod closing;
 mod drag;
@@ -14,3 +15,4 @@ mod picker;
 mod rail;
 mod render;
 mod views;
+mod warm;

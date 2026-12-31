@@ -1,7 +1,7 @@
 //! Writes the state into the window. Rows are updated in place.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
 use slint::{ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
@@ -54,7 +54,104 @@ pub(crate) struct Picture {
     pub shadow: Image,
 }
 
-pub(crate) type Cache = HashMap<(ShellTarget, u32), Picture>;
+impl Picture {
+    fn byte_size(&self) -> usize {
+        let img = self.image.size();
+        let sh = self.shadow.size();
+        (img.width as usize) * (img.height as usize) * 4
+            + (sh.width as usize) * (sh.height as usize) * 4
+    }
+}
+
+/// Maximum total RGBA bytes kept in the icon cache (~12 MiB) and maximum entry count.
+const MAX_CACHE_BYTES: usize = 12 * 1024 * 1024;
+const MAX_CACHE_ENTRIES: usize = 384;
+
+/// Bounded FIFO cache of shell icons + contact shadows by `(target, physical_px)`.
+#[derive(Default)]
+pub(crate) struct Cache {
+    entries: HashMap<(ShellTarget, u32), Picture>,
+    order: VecDeque<(ShellTarget, u32)>,
+    bytes: usize,
+}
+
+impl Cache {
+    #[cfg(test)]
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    pub(crate) fn get(&self, key: &(ShellTarget, u32)) -> Option<&Picture> {
+        self.entries.get(key)
+    }
+
+    pub(crate) fn contains_key(&self, key: &(ShellTarget, u32)) -> bool {
+        self.entries.contains_key(key)
+    }
+
+    pub(crate) fn keys(&self) -> impl Iterator<Item = &(ShellTarget, u32)> {
+        self.entries.keys()
+    }
+
+    pub(crate) fn insert(&mut self, key: (ShellTarget, u32), value: Picture) {
+        let add = value.byte_size();
+        if let Some(old) = self.entries.insert(key.clone(), value) {
+            self.bytes = self.bytes.saturating_sub(old.byte_size());
+        } else {
+            self.order.push_back(key);
+        }
+        self.bytes += add;
+        self.evict_over_limit();
+    }
+
+    pub(crate) fn insert_if_absent(
+        &mut self,
+        key: (ShellTarget, u32),
+        make: impl FnOnce() -> Picture,
+    ) {
+        if !self.entries.contains_key(&key) {
+            self.insert(key, make());
+        }
+    }
+
+    pub(crate) fn retain(
+        &mut self,
+        mut keep: impl FnMut(&(ShellTarget, u32), &mut Picture) -> bool,
+    ) {
+        let mut kept_bytes = 0usize;
+        self.entries.retain(|k, v| {
+            let stay = keep(k, v);
+            if stay {
+                kept_bytes += v.byte_size();
+            }
+            stay
+        });
+        self.order.retain(|k| self.entries.contains_key(k));
+        self.bytes = kept_bytes;
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.entries.clear();
+        self.order.clear();
+        self.bytes = 0;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn byte_size(&self) -> usize {
+        self.bytes
+    }
+
+    fn evict_over_limit(&mut self) {
+        while self.entries.len() > MAX_CACHE_ENTRIES || self.bytes > MAX_CACHE_BYTES {
+            let Some(oldest) = self.order.pop_front() else {
+                break;
+            };
+            if let Some(removed) = self.entries.remove(&oldest) {
+                self.bytes = self.bytes.saturating_sub(removed.byte_size());
+            }
+        }
+    }
+}
 
 /// What Rust reads and moves in the window.
 pub(crate) trait Scrolls {
@@ -144,6 +241,12 @@ impl View {
         qa.set_menu_lines(ModelRc::from(view.menu.clone()));
         qa.set_rail(ModelRc::from(view.rail.clone()));
         view
+    }
+
+    /// Clears per-opening tracking when reusing a warm window.
+    pub(crate) fn reset(&self) {
+        *self.naming.borrow_mut() = None;
+        *self.revealed.borrow_mut() = None;
     }
 
     fn render_rail(&self, ui: &QuickWindow, state: &State) {

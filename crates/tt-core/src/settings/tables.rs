@@ -21,6 +21,15 @@ pub struct General {
     pub start_with_windows: bool,
     pub theme: Theme,
     pub play_sounds: bool,
+    #[serde(with = "optional")]
+    pub open_hotkey: Option<Hotkey>,
+}
+
+impl General {
+    /// Tried when the default Open TinyToys hotkey is taken.
+    pub fn open_hotkey_fallback() -> Hotkey {
+        built_in("Ctrl+Alt+Shift+Space")
+    }
 }
 
 impl Default for General {
@@ -29,6 +38,7 @@ impl Default for General {
             start_with_windows: false,
             theme: Theme::System,
             play_sounds: true,
+            open_hotkey: Some(built_in("Alt+Shift+Space")),
         }
     }
 }

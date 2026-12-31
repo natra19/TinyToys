@@ -159,26 +159,169 @@ pub fn app_identity(w: &RawWindow) -> String {
 /// AppsFolder name, else the file description, else the file name without `.exe`.
 pub fn app_name(w: &RawWindow) -> String {
     let stem = w.exe.as_ref().and_then(|exe| exe.file_stem());
-    [w.display_name.as_deref(), w.description.as_deref()]
+    let raw = [w.display_name.as_deref(), w.description.as_deref()]
         .into_iter()
         .flatten()
         .map(str::trim)
         .find(|name| !name.is_empty())
         .map(str::to_owned)
         .or_else(|| stem.map(|s| s.to_string_lossy().into_owned()))
-        .unwrap_or_else(|| "App".to_owned())
+        .unwrap_or_else(|| "App".to_owned());
+    if eq_ignoring_zw(&raw, "Windows Explorer") {
+        "File Explorer".to_owned()
+    } else {
+        raw
+    }
+}
+
+fn is_zero_width(ch: char) -> bool {
+    matches!(ch, '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{feff}')
+}
+
+fn strip_zw_and_space_end(s: &str) -> &str {
+    s.trim_end_matches(|c: char| c.is_whitespace() || is_zero_width(c))
+}
+
+fn clean_lower(s: &str) -> String {
+    s.chars()
+        .filter(|&c| !is_zero_width(c))
+        .collect::<String>()
+        .trim()
+        .to_lowercase()
+}
+
+fn eq_ignoring_zw(a: &str, b: &str) -> bool {
+    clean_lower(a) == clean_lower(b)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AppKind {
+    Browser(&'static [&'static str]),
+    Explorer,
+    Other,
+}
+
+fn classify_app(app: &str) -> AppKind {
+    let lower = clean_lower(app);
+    match lower.as_str() {
+        "microsoft edge" | "edge" | "msedge" => AppKind::Browser(&["microsoft edge", "edge"]),
+        "google chrome" | "chrome" => AppKind::Browser(&["google chrome", "chrome"]),
+        "brave" | "brave browser" => AppKind::Browser(&["brave", "brave browser"]),
+        "mozilla firefox" | "firefox" => AppKind::Browser(&["mozilla firefox", "firefox"]),
+        "opera" => AppKind::Browser(&["opera"]),
+        "vivaldi" => AppKind::Browser(&["vivaldi"]),
+        "arc" => AppKind::Browser(&["arc"]),
+        "file explorer" | "windows explorer" | "explorer" => AppKind::Explorer,
+        _ => AppKind::Other,
+    }
+}
+
+fn matches_app_suffix(tail: &str, app_lower: &str, kind: AppKind) -> bool {
+    let tail_clean = clean_lower(tail);
+    if tail_clean == app_lower {
+        return true;
+    }
+    match kind {
+        AppKind::Browser(aliases) => aliases.iter().any(|&a| tail_clean == a),
+        AppKind::Explorer => tail_clean == "file explorer" || tail_clean == "windows explorer",
+        AppKind::Other => false,
+    }
+}
+
+fn is_known_browser_profile(segment: &str) -> bool {
+    let clean = clean_lower(segment);
+    if matches!(
+        clean.as_str(),
+        "personal" | "work" | "guest" | "inprivate" | "incognito" | "private browsing"
+    ) {
+        return true;
+    }
+    for prefix in ["profile ", "person "] {
+        if let Some(rest) = clean.strip_prefix(prefix)
+            && !rest.is_empty()
+            && rest.bytes().all(|b| b.is_ascii_digit())
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Strips a trailing `" and <N> more page(s)"` suffix (English Edge format) if a non-empty
+/// title precedes it.
+fn strip_more_pages(s: &str) -> Option<&str> {
+    let trimmed = strip_zw_and_space_end(s);
+    let lower = trimmed.to_ascii_lowercase();
+    let before_word = lower
+        .strip_suffix(" more pages")
+        .or_else(|| lower.strip_suffix(" more page"))?;
+    let cut_before_word = before_word.len();
+    let before_digits = before_word.trim_end_matches(|c: char| c.is_ascii_digit());
+    let digits = &before_word[before_digits.len()..];
+    if digits.is_empty() || digits.bytes().all(|b| b == b'0') {
+        return None;
+    }
+    let before_and = before_digits
+        .strip_suffix(" and ")
+        .or_else(|| before_digits.strip_suffix(" and\u{200b} "))
+        .or_else(|| before_digits.strip_suffix("\u{200b} and "))?;
+    let cut = before_and.len().min(cut_before_word);
+    let result = strip_zw_and_space_end(&trimmed[..cut]);
+    (!result.is_empty()).then_some(result)
+}
+
+/// Splits `s` at its rightmost separator (`" - "`, `" – "`, `" — "`) with a non-empty left side.
+fn rsplit_separator(s: &str) -> Option<(&str, &str)> {
+    SEPARATORS
+        .iter()
+        .filter_map(|sep| {
+            let at = s.rfind(sep)?;
+            (at > 0).then_some((at, sep.len()))
+        })
+        .max_by_key(|&(at, _)| at)
+        .map(|(at, len)| (&s[..at], &s[at + len..]))
 }
 
 /// The title without a trailing separator and app name; the column names the app already.
+///
+/// For known browsers, also strips a certain browser profile segment and Edge's English
+/// `"and N more pages"` suffix (handling zero-width spaces such as `Microsoft\u{200b} Edge`),
+/// without guessing on arbitrary title text. For File Explorer / Windows Explorer, also
+/// strips `- File Explorer`.
 pub fn short_title<'a>(title: &'a str, app: &str) -> &'a str {
-    let app = app.to_lowercase();
-    SEPARATORS
+    let app_lower = clean_lower(app);
+    let kind = classify_app(app);
+
+    let stripped = SEPARATORS
         .iter()
         .flat_map(|separator| {
             title
                 .match_indices(separator)
                 .map(move |(at, _)| (at, at + separator.len()))
         })
-        .find(|&(at, rest)| at > 0 && title[rest..].to_lowercase() == app)
-        .map_or(title, |(at, _)| &title[..at])
+        .find(|&(at, rest)| at > 0 && matches_app_suffix(&title[rest..], &app_lower, kind))
+        .map(|(at, _)| strip_zw_and_space_end(&title[..at]));
+
+    let Some(mut rest) = stripped else {
+        return title;
+    };
+
+    if matches!(kind, AppKind::Browser(_)) {
+        // Strip a certain profile segment before the browser name: either a known browser
+        // profile name ("Personal", "Work", "Profile 1", "InPrivate", ...) or any profile
+        // segment directly following Edge's "and N more pages".
+        if let Some((before_profile, profile)) = rsplit_separator(rest) {
+            if let Some(without_pages) = strip_more_pages(before_profile) {
+                return without_pages;
+            }
+            if is_known_browser_profile(profile) {
+                rest = strip_zw_and_space_end(before_profile);
+            }
+        }
+        if let Some(without_pages) = strip_more_pages(rest) {
+            return without_pages;
+        }
+    }
+
+    rest
 }

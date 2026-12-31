@@ -28,12 +28,10 @@ impl View {
             .filter(|d| !d.cancelled)
             .map(|d| &d.source);
         let metrics = state.metrics();
-        let columns = placed.columns.max(1);
         let tiles: Vec<TileData> = placed
             .tiles
             .iter()
-            .enumerate()
-            .map(|(n, (slot, rect))| {
+            .map(|(slot, rect)| {
                 let mut data = match slot {
                     BoardSlot::Pin(at) => pin_tile(&glyphs, state, *at, icons, scale),
                     BoardSlot::Folder(g) => folder_tile(&glyphs, state, *g, icons, scale),
@@ -43,7 +41,6 @@ impl View {
                 if named(state, *slot) {
                     data.name = Default::default();
                 }
-                data.order = small(n / columns);
                 data.selected = state.selected == Some(Sel::Slot(*slot)) && state.open.is_none();
                 data.lifted = lifted == Some(&Source::Tile(*slot));
                 data

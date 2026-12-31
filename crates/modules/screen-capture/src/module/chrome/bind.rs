@@ -42,8 +42,17 @@ pub(in crate::module) fn set_strip(window: &StripWindow, strip: &Strip) {
     window.set_has_last(strip.has_last);
 }
 
-pub(in crate::module) fn set_selection(window: &SelectionWindow) {
+pub(in crate::module) fn set_selection(window: &SelectionWindow, record_allowed: bool) {
     window.set_show_scrolling(crate::SCROLLING_CAPTURE);
+    window.set_record_enabled(record_allowed);
+    window.set_record_tip(
+        if record_allowed {
+            "Record this area  R"
+        } else {
+            "Record one screen at a time"
+        }
+        .into(),
+    );
 }
 
 pub(in crate::module) fn set_setup(window: &RecordSetupWindow, choices: Choices, video: bool) {

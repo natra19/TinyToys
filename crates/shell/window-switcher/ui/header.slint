@@ -45,7 +45,7 @@ export component Header inherits Rectangle {
         height: Metrics.line;
         text: SwitcherData.hint;
         ink: Tokens.glass-ink2;
-        font-size: SwitcherData.single ? Tokens.font-small : Metrics.font-hint;
+        font-size: SwitcherData.single || root.width < 660px ? Tokens.font-small : Metrics.font-hint;
         to-right: true;
     }
     Rectangle {

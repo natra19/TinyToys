@@ -1,4 +1,4 @@
-import { Tokens, Tool, SettingGroup, SettingRow, Button, ButtonKind, RowList, ToolHeader, Icons } from "@tt-ui/widgets.slint";
+import { Tokens, Tool, SettingGroup, SettingRow, Switch, Button, ButtonKind, RowList, ToolHeader, Icons, Block, Focusable, FocusRing } from "@tt-ui/widgets.slint";
 import { AppState } from "../state.slint";
 import { PageBody } from "../components/page.slint";
 import { ShortcutLine } from "../components/shortcut-line.slint";
@@ -6,9 +6,452 @@ import { ShortcutLine } from "../components/shortcut-line.slint";
 // Rust owns every value; the UI only displays it and sends intent.
 export global QuickSwitchState {
     in property <bool> enabled;
+    // 0 = list, 1 = thumbnails, 2 = compact, 3 = columns
+    in property <int> layout;
+    in property <bool> show-tabs;
 
     callback set-enabled(bool);
+    callback set-layout(int);
+    callback set-show-tabs(bool);
     callback open();
+}
+
+// Drawn miniature of one Quick Switch layout using Slint shapes and tokens only.
+component LayoutArt inherits Rectangle {
+    // 0 = list and preview, 1 = thumbnails, 2 = compact list, 3 = columns
+    in property <int> kind;
+    in property <bool> active;
+    in property <bool> selected;
+
+    property <color> frame-bg: root.active ? Tokens.surface : Tokens.disabled-bg;
+    property <color> frame-border: Tokens.high-contrast ? Tokens.text
+        : root.selected && root.active ? Tokens.tool(Tool.app).mid : Tokens.line;
+    property <color> bar: root.active ? Tokens.off-art : Tokens.line;
+    property <color> accent: root.active ? Tokens.tool(Tool.app).mid : Tokens.disabled;
+    property <color> tint: root.active ? Tokens.tool(Tool.app).tint2 : Tokens.off-art;
+
+    height: 68px;
+    border-radius: Tokens.radius-control;
+    background: Tokens.high-contrast ? Tokens.hc-background : Tokens.bg;
+    accessible-role: none;
+
+    // 0: List and preview
+    if root.kind == 0: Rectangle {
+        x: Tokens.space-2;
+        y: Tokens.space-1 + Tokens.stroke;
+        width: max(0px, parent.width - 2 * self.x);
+        height: parent.height - 2 * self.y;
+        border-radius: Tokens.radius-small;
+        border-width: Tokens.hairline;
+        border-color: root.frame-border;
+        background: root.frame-bg;
+        // Header hairline
+        Rectangle { x: 6px; y: 10px; width: max(0px, parent.width - 12px); height: Tokens.hairline; background: Tokens.line; }
+        // Left grouped list rows
+        Rectangle { x: 6px; y: 15px; width: (parent.width - 18px) * 0.44; height: 6px; border-radius: 2px; background: root.bar; }
+        Rectangle { x: 6px; y: 24px; width: (parent.width - 18px) * 0.44; height: 7px; border-radius: 2px; background: root.tint; }
+        Rectangle { x: 6px; y: 25px; width: 2px; height: 5px; border-radius: 1px; background: root.accent; }
+        Rectangle { x: 6px; y: 34px; width: (parent.width - 18px) * 0.44; height: 6px; border-radius: 2px; background: root.bar; }
+        Rectangle { x: 6px; y: 43px; width: (parent.width - 18px) * 0.44; height: 6px; border-radius: 2px; background: root.bar; }
+        // Divider
+        Rectangle { x: parent.width * 0.50; y: 14px; width: Tokens.hairline; height: parent.height - 20px; background: Tokens.line; }
+        // Right caption + large preview slot
+        Rectangle { x: parent.width * 0.55; y: 15px; width: parent.width * 0.34; height: 4px; border-radius: 2px; background: root.accent; }
+        Rectangle {
+            x: parent.width * 0.55;
+            y: 23px;
+            width: max(0px, parent.width * 0.45 - 6px);
+            height: max(0px, parent.height - 29px);
+            border-radius: 2px;
+            border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+            border-color: Tokens.text;
+            background: root.tint;
+        }
+    }
+
+    // 1: Thumbnails grid (3 x 2)
+    if root.kind == 1: Rectangle {
+        x: Tokens.space-2;
+        y: Tokens.space-1 + Tokens.stroke;
+        width: max(0px, parent.width - 2 * self.x);
+        height: parent.height - 2 * self.y;
+        border-radius: Tokens.radius-small;
+        border-width: Tokens.hairline;
+        border-color: root.frame-border;
+        background: root.frame-bg;
+        Rectangle { x: 6px; y: 10px; width: max(0px, parent.width - 12px); height: Tokens.hairline; background: Tokens.line; }
+        property <length> cell-w: max(0px, (self.width - 20px) / 3);
+        property <length> cell-h: max(0px, (self.height - 22px) / 2);
+        for idx in 6: Rectangle {
+            x: 6px + mod(idx, 3) * (parent.cell-w + 4px);
+            y: 14px + floor(idx / 3) * (parent.cell-h + 4px);
+            width: parent.cell-w;
+            height: parent.cell-h;
+            border-radius: 2px;
+            border-width: idx == 1 ? Tokens.hairline : (Tokens.high-contrast ? Tokens.hairline : 0px);
+            border-color: idx == 1 ? root.accent : Tokens.line;
+            background: idx == 1 ? root.tint : Tokens.bg;
+            Rectangle {
+                x: 2px;
+                y: 2px;
+                width: max(0px, parent.width - 4px);
+                height: max(0px, parent.height - 7px);
+                border-radius: 1px;
+                background: idx == 1 ? root.accent : root.bar;
+            }
+        }
+    }
+
+    // 2: Compact list (centred narrow popup, no preview pane)
+    if root.kind == 2: Rectangle {
+        width: max(48px, parent.width * 0.54);
+        x: (parent.width - self.width) / 2;
+        y: Tokens.space-1 + Tokens.stroke;
+        height: parent.height - 2 * self.y;
+        border-radius: Tokens.radius-small;
+        border-width: Tokens.hairline;
+        border-color: root.frame-border;
+        background: root.frame-bg;
+        Rectangle { x: 6px; y: 10px; width: max(0px, parent.width - 12px); height: Tokens.hairline; background: Tokens.line; }
+        Rectangle { x: 6px; y: 15px; width: max(0px, parent.width - 12px); height: 6px; border-radius: 2px; background: root.bar; }
+        Rectangle { x: 6px; y: 24px; width: max(0px, parent.width - 12px); height: 7px; border-radius: 2px; background: root.tint; }
+        Rectangle { x: 6px; y: 25px; width: 2px; height: 5px; border-radius: 1px; background: root.accent; }
+        Rectangle { x: 6px; y: 34px; width: max(0px, parent.width - 12px); height: 6px; border-radius: 2px; background: root.bar; }
+        Rectangle { x: 6px; y: 43px; width: max(0px, parent.width - 12px); height: 6px; border-radius: 2px; background: root.bar; }
+    }
+
+    // 3: Spotlight columns (slim columns flanking one opened wide column with preview + rows)
+    if root.kind == 3: Rectangle {
+        x: Tokens.space-2;
+        y: Tokens.space-1 + Tokens.stroke;
+        width: max(0px, parent.width - 2 * self.x);
+        height: parent.height - 2 * self.y;
+        border-radius: Tokens.radius-small;
+        border-width: Tokens.hairline;
+        border-color: root.frame-border;
+        background: root.frame-bg;
+        Rectangle { x: 6px; y: 10px; width: max(0px, parent.width - 12px); height: Tokens.hairline; background: Tokens.line; }
+        property <length> inner-w: max(0px, self.width - 12px);
+        property <length> gap: 3px;
+        property <length> wide-w: max(20px, (self.inner-w - 3 * self.gap) * 0.44);
+        property <length> slim-w: max(8px, (self.inner-w - self.wide-w - 3 * self.gap) / 3);
+        property <length> col-h: max(0px, self.height - 19px);
+        // Left slim column
+        Rectangle {
+            x: 6px;
+            y: 14px;
+            width: parent.slim-w;
+            height: parent.col-h;
+            border-radius: 2px;
+            border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+            border-color: Tokens.text;
+            background: Tokens.bg;
+            Rectangle { x: (parent.width - 6px) / 2; y: 6px; width: 6px; height: 6px; border-radius: 1px; background: root.bar; }
+            Rectangle { x: 2px; y: parent.height - 11px; width: max(0px, parent.width - 4px); height: 3px; border-radius: 1px; background: root.bar; }
+            Rectangle { x: 2px; y: parent.height - 6px; width: max(0px, parent.width - 4px); height: 3px; border-radius: 1px; background: root.bar; }
+        }
+        // Opened wide column
+        Rectangle {
+            x: 6px + parent.slim-w + parent.gap;
+            y: 14px;
+            width: parent.wide-w;
+            height: parent.col-h;
+            border-radius: 2px;
+            border-width: Tokens.hairline;
+            border-color: root.accent;
+            background: root.tint;
+            Rectangle { x: 3px; y: 3px; width: max(0px, parent.width - 6px); height: max(0px, parent.height - 17px); border-radius: 1px; background: root.accent; }
+            Rectangle { x: 3px; y: parent.height - 11px; width: max(0px, parent.width - 6px); height: 4px; border-radius: 1px; background: root.frame-bg; }
+            Rectangle { x: 3px; y: parent.height - 10px; width: 2px; height: 2px; background: root.accent; }
+            Rectangle { x: 3px; y: parent.height - 5px; width: max(0px, parent.width - 6px); height: 3px; border-radius: 1px; background: root.bar; }
+        }
+        // Right two slim columns
+        for idx in 2: Rectangle {
+            x: 6px + parent.slim-w + parent.wide-w + 2 * parent.gap + idx * (parent.slim-w + parent.gap);
+            y: 14px;
+            width: parent.slim-w;
+            height: parent.col-h;
+            border-radius: 2px;
+            border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
+            border-color: Tokens.text;
+            background: Tokens.bg;
+            Rectangle { x: (parent.width - 6px) / 2; y: 6px; width: 6px; height: 6px; border-radius: 1px; background: root.bar; }
+            Rectangle { x: 2px; y: parent.height - 11px; width: max(0px, parent.width - 4px); height: 3px; border-radius: 1px; background: root.bar; }
+            Rectangle { x: 2px; y: parent.height - 6px; width: max(0px, parent.width - 4px); height: 3px; border-radius: 1px; background: root.bar; }
+        }
+    }
+}
+
+component LayoutCard inherits Rectangle {
+    in property <int> kind;
+    in property <string> title;
+    in property <string> description;
+    in property <string> card-id;
+    in property <bool> selected;
+    in property <bool> enabled: true;
+    in property <bool> ringed;
+    callback chosen();
+
+    min-height: max(144px, body.min-height);
+    preferred-height: self.min-height;
+
+    accessible-role: radio-button;
+    accessible-id: self.card-id;
+    accessible-label: self.title + ". " + self.description;
+    accessible-enabled: self.enabled;
+    accessible-checkable: true;
+    accessible-checked: self.selected;
+    accessible-action-default => { if (self.enabled) { self.chosen(); } }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.chosen(); }
+    }
+
+    Block {
+        width: parent.width;
+        height: parent.height;
+        tool: Tool.app;
+        selected: root.selected && root.enabled;
+        hovered: touch.has-hover && root.enabled;
+        background: !root.enabled ? Tokens.off
+            : Tokens.high-contrast && root.selected ? Tokens.hc-highlight
+            : root.selected || touch.has-hover ? Tokens.raised
+            : Tokens.tool(Tool.app).tint;
+        border-width: root.selected && root.enabled ? Tokens.stroke : Tokens.high-contrast ? Tokens.hairline : 0px;
+        border-color: !root.enabled ? Tokens.disabled
+            : Tokens.high-contrast ? Tokens.text
+            : Tokens.tool(Tool.app).mid;
+
+        body := VerticalLayout {
+            padding: Tokens.space-2 + Tokens.stroke;
+            spacing: Tokens.space-2;
+            alignment: start;
+            LayoutArt {
+                kind: root.kind;
+                active: root.enabled;
+                selected: root.selected;
+            }
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: Tokens.radio-size;
+                        height: Tokens.radio-size;
+                        border-radius: self.width / 2;
+                        border-width: root.selected ? Tokens.space-1 + Tokens.hairline : Tokens.stroke;
+                        border-color: !root.enabled ? Tokens.disabled
+                            : Tokens.high-contrast && root.selected ? Tokens.hc-highlight-text
+                            : root.selected ? Tokens.tool(Tool.app).mid : Tokens.control-border;
+                        background: root.selected ? Tokens.tool(Tool.app).on-mid : Tokens.raised;
+                    }
+                }
+                Text {
+                    text: root.title;
+                    color: !root.enabled ? Tokens.disabled
+                        : Tokens.high-contrast && root.selected ? Tokens.hc-highlight-text
+                        : Tokens.text;
+                    font-size: Tokens.font-body;
+                    font-weight: Tokens.weight-strong;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+            }
+            Text {
+                text: root.description;
+                color: !root.enabled ? Tokens.disabled
+                    : Tokens.high-contrast && root.selected ? Tokens.hc-highlight-text
+                    : Tokens.text2;
+                font-size: Tokens.font-small;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+    }
+    if root.ringed: FocusRing {
+        tool: Tool.app;
+        radius: Tokens.radius-block;
+        on-highlight: root.selected;
+    }
+}
+
+component LayoutPicker inherits Focusable {
+    in property <int> selected;
+    callback selection-requested(int);
+
+    // 4-in-a-row on wide windows, 2x2 at 960x720 and 720x480, 1x4 only when very narrow.
+    property <bool> single-row: self.width >= 720px;
+    property <bool> two-by-two: !self.single-row && self.width >= 380px;
+    property <length> card-w-4: max(0px, (self.width - 3 * Tokens.space-2) / 4);
+    property <length> card-w-2: max(0px, (self.width - Tokens.space-2) / 2);
+
+    min-height: inner.min-height;
+    preferred-height: inner.preferred-height;
+
+    function step(delta: int) {
+        self.selection-requested(mod(self.selected + delta + 4, 4));
+    }
+
+    accessible-role: radio-group;
+    accessible-label: "Layout";
+    accessible-enabled: self.enabled;
+
+    key-pressed(event) => {
+        if (event.text == Key.RightArrow || event.text == Key.DownArrow) { self.step(1); return accept; }
+        if (event.text == Key.LeftArrow || event.text == Key.UpArrow) { self.step(-1); return accept; }
+        reject
+    }
+
+    inner := VerticalLayout {
+        width: parent.width;
+        spacing: Tokens.space-2;
+        if root.single-row: HorizontalLayout {
+            spacing: Tokens.space-2;
+            LayoutCard {
+                width: root.card-w-4;
+                kind: 0;
+                title: "List and preview";
+                description: "Apps that unfold with a live preview.";
+                card-id: "switcher-layout-list";
+                selected: root.selected == 0;
+                enabled: root.enabled;
+                ringed: root.ring && root.selected == 0;
+                chosen => { root.selection-requested(0); }
+            }
+            LayoutCard {
+                width: root.card-w-4;
+                kind: 1;
+                title: "Thumbnails";
+                description: "Grid of live window previews.";
+                card-id: "switcher-layout-thumbnails";
+                selected: root.selected == 1;
+                enabled: root.enabled;
+                ringed: root.ring && root.selected == 1;
+                chosen => { root.selection-requested(1); }
+            }
+            LayoutCard {
+                width: root.card-w-4;
+                kind: 2;
+                title: "Compact list";
+                description: "Apps that unfold, in a small popup.";
+                card-id: "switcher-layout-compact";
+                selected: root.selected == 2;
+                enabled: root.enabled;
+                ringed: root.ring && root.selected == 2;
+                chosen => { root.selection-requested(2); }
+            }
+            LayoutCard {
+                width: root.card-w-4;
+                kind: 3;
+                title: "Columns";
+                description: "One column per app, with the selected one opened wide.";
+                card-id: "switcher-layout-columns";
+                selected: root.selected == 3;
+                enabled: root.enabled;
+                ringed: root.ring && root.selected == 3;
+                chosen => { root.selection-requested(3); }
+            }
+        }
+        if root.two-by-two: VerticalLayout {
+            spacing: Tokens.space-2;
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                LayoutCard {
+                    width: root.card-w-2;
+                    kind: 0;
+                    title: "List and preview";
+                    description: "Apps that unfold with a live preview.";
+                    card-id: "switcher-layout-list";
+                    selected: root.selected == 0;
+                    enabled: root.enabled;
+                    ringed: root.ring && root.selected == 0;
+                    chosen => { root.selection-requested(0); }
+                }
+                LayoutCard {
+                    width: root.card-w-2;
+                    kind: 1;
+                    title: "Thumbnails";
+                    description: "Grid of live window previews.";
+                    card-id: "switcher-layout-thumbnails";
+                    selected: root.selected == 1;
+                    enabled: root.enabled;
+                    ringed: root.ring && root.selected == 1;
+                    chosen => { root.selection-requested(1); }
+                }
+            }
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                LayoutCard {
+                    width: root.card-w-2;
+                    kind: 2;
+                    title: "Compact list";
+                    description: "Apps that unfold, in a small popup.";
+                    card-id: "switcher-layout-compact";
+                    selected: root.selected == 2;
+                    enabled: root.enabled;
+                    ringed: root.ring && root.selected == 2;
+                    chosen => { root.selection-requested(2); }
+                }
+                LayoutCard {
+                    width: root.card-w-2;
+                    kind: 3;
+                    title: "Columns";
+                    description: "One column per app, with the selected one opened wide.";
+                    card-id: "switcher-layout-columns";
+                    selected: root.selected == 3;
+                    enabled: root.enabled;
+                    ringed: root.ring && root.selected == 3;
+                    chosen => { root.selection-requested(3); }
+                }
+            }
+        }
+        if !root.single-row && !root.two-by-two: VerticalLayout {
+            spacing: Tokens.space-2;
+            LayoutCard {
+                kind: 0;
+                title: "List and preview";
+                description: "Apps that unfold with a live preview.";
+                card-id: "switcher-layout-list";
+                selected: root.selected == 0;
+                enabled: root.enabled;
+                ringed: root.ring && root.selected == 0;
+                chosen => { root.selection-requested(0); }
+            }
+            LayoutCard {
+                kind: 1;
+                title: "Thumbnails";
+                description: "Grid of live window previews.";
+                card-id: "switcher-layout-thumbnails";
+                selected: root.selected == 1;
+                enabled: root.enabled;
+                ringed: root.ring && root.selected == 1;
+                chosen => { root.selection-requested(1); }
+            }
+            LayoutCard {
+                kind: 2;
+                title: "Compact list";
+                description: "Apps that unfold, in a small popup.";
+                card-id: "switcher-layout-compact";
+                selected: root.selected == 2;
+                enabled: root.enabled;
+                ringed: root.ring && root.selected == 2;
+                chosen => { root.selection-requested(2); }
+            }
+            LayoutCard {
+                kind: 3;
+                title: "Columns";
+                description: "One column per app, with the selected one opened wide.";
+                card-id: "switcher-layout-columns";
+                selected: root.selected == 3;
+                enabled: root.enabled;
+                ringed: root.ring && root.selected == 3;
+                chosen => { root.selection-requested(3); }
+            }
+        }
+    }
 }
 
 export component QuickSwitchPage inherits Rectangle {
@@ -36,6 +479,36 @@ export component QuickSwitchPage inherits Rectangle {
                 clicked => {
                     AppState.cancel-recording();
                     QuickSwitchState.open();
+                }
+            }
+        }
+        SettingGroup {
+            title: "Layout";
+            enabled: QuickSwitchState.enabled;
+            LayoutPicker {
+                selected: QuickSwitchState.layout;
+                enabled: QuickSwitchState.enabled;
+                selection-requested(index) => { QuickSwitchState.set-layout(index); }
+            }
+        }
+        SettingGroup {
+            title: "Tabs";
+            enabled: QuickSwitchState.enabled;
+            RowList {
+                SettingRow {
+                    title: "Show tabs of browsers and other apps";
+                    description: "Tabs of Chrome, Edge and similar apps appear when you stop at a window. They are read on this PC and never saved.";
+                    enabled: QuickSwitchState.enabled;
+                    VerticalLayout {
+                        alignment: center;
+                        Switch {
+                            label: "Show tabs of browsers and other apps";
+                            checked: QuickSwitchState.show-tabs;
+                            enabled: QuickSwitchState.enabled;
+                            accessible-id: "switcher-show-tabs";
+                            toggled(value) => { QuickSwitchState.set-show-tabs(value); }
+                        }
+                    }
                 }
             }
         }
@@ -68,7 +541,7 @@ export component QuickSwitchPage inherits Rectangle {
                 }
                 SettingRow {
                     title: "Type to search";
-                    description: "Start typing to filter open windows by title or app name, press 1–9 to pick a row, or Esc to cancel.";
+                    description: "Start typing to filter open windows by title or app name, press 1–9 to pick an app or window, or Esc to cancel.";
                 }
             }
         }

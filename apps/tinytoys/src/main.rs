@@ -33,11 +33,12 @@ mod ui {
 
 fn main() -> anyhow::Result<()> {
     let paths = data_paths()?;
-    // silent only when Windows started a packaged app at sign-in
-    let by_startup_task = package::started_by_startup_task();
+    // silent only when Windows started the app at sign-in
+    let at_sign_in = package::started_by_startup_task()
+        || std::env::args_os().any(|argument| argument == system::STARTUP_ARGUMENT);
     let key = instance_key(&paths);
     let Some(_instance) = single_instance::acquire(&key)? else {
-        if by_startup_task {
+        if at_sign_in {
             return Ok(());
         }
         // the running instance opens its settings window
@@ -47,8 +48,7 @@ fn main() -> anyhow::Result<()> {
         eprintln!("TinyToys runs without a log: {error:#}");
     }
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "start");
-    let show_window = opens_window(package::has_identity(), by_startup_task);
-    let result = app::run(paths, &key, show_window);
+    let result = app::run(paths, &key, !at_sign_in);
     if let Err(error) = &result {
         tracing::error!(%error, "stopped on an error");
     }
@@ -71,12 +71,6 @@ fn data_paths() -> anyhow::Result<AppPaths> {
     Ok(AppPaths::resolve(&environment)?)
 }
 
-/// A packaged app the user started shows its window; otherwise a first launch from the Start
-/// menu would show nothing but a tray icon.
-fn opens_window(packaged: bool, by_startup_task: bool) -> bool {
-    packaged && !by_startup_task
-}
-
 /// One instance per data folder, so that a test run does not wake the user's own app.
 fn instance_key(paths: &AppPaths) -> String {
     let settings = paths.settings_file();
@@ -91,16 +85,4 @@ fn instance_key(paths: &AppPaths) -> String {
             (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
         });
     format!("{hash:016x}")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_packaged_app_the_user_started_opens_its_window() {
-        assert!(opens_window(true, false));
-        assert!(!opens_window(true, true));
-        assert!(!opens_window(false, false));
-    }
 }

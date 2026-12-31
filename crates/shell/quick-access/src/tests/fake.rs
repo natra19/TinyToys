@@ -171,6 +171,7 @@ type SignalSink = Rc<dyn Fn(Signal)>;
 pub(crate) struct FakeDesktop {
     pub log: Log,
     pub screen: Cell<Screen>,
+    pub scales: RefCell<Vec<f32>>,
     pub motion: Cell<bool>,
     pub switches: Cell<bool>,
     pub shell: Arc<FakeShell>,
@@ -179,6 +180,8 @@ pub(crate) struct FakeDesktop {
     pub posted: Arc<Mutex<VecDeque<Job>>>,
     pub launches: RefCell<Vec<(ShellTarget, Option<LaunchDone>)>>,
     pub dialog: RefCell<Option<DialogDone>>,
+    pub warm_calls: Cell<usize>,
+    pub hide_calls: Cell<usize>,
 }
 
 impl FakeDesktop {
@@ -191,6 +194,7 @@ impl FakeDesktop {
                 bounds: (0, 0, 1920, 1080),
                 scale: 1.0,
             }),
+            scales: RefCell::default(),
             motion: Cell::new(false),
             switches: Cell::new(true),
             shell: Arc::default(),
@@ -199,6 +203,8 @@ impl FakeDesktop {
             posted: Arc::default(),
             launches: RefCell::default(),
             dialog: RefCell::default(),
+            warm_calls: Cell::new(0),
+            hide_calls: Cell::new(0),
         }
     }
 }
@@ -206,6 +212,15 @@ impl FakeDesktop {
 impl Desktop for FakeDesktop {
     fn screen(&self) -> Option<Screen> {
         Some(self.screen.get())
+    }
+
+    fn monitor_scales(&self) -> Vec<f32> {
+        let scales = self.scales.borrow();
+        if scales.is_empty() {
+            vec![self.screen.get().scale]
+        } else {
+            scales.clone()
+        }
     }
 
     fn animations_enabled(&self) -> bool {
@@ -216,15 +231,26 @@ impl Desktop for FakeDesktop {
         Some(Rc::new(Previous(self.log.clone())))
     }
 
+    fn warm_window(&self, _ui: &QuickWindow, ready: Box<dyn FnOnce(Option<isize>)>) {
+        self.warm_calls.set(self.warm_calls.get() + 1);
+        ready(Some(7));
+    }
+
     fn present(
         &self,
         ui: &QuickWindow,
         _place: (i32, i32, i32, i32),
+        _handle: isize,
         signal: Rc<dyn Fn(Signal)>,
     ) -> Result<(), slint::PlatformError> {
         ui.show()?;
         *self.signal.borrow_mut() = Some(signal);
         Ok(())
+    }
+
+    fn hide_window(&self, ui: &QuickWindow, _handle: isize) {
+        self.hide_calls.set(self.hide_calls.get() + 1);
+        let _ = ui.hide();
     }
 
     fn resize(&self, _window: isize, place: (i32, i32, i32, i32)) {

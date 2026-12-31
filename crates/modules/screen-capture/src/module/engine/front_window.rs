@@ -1,7 +1,7 @@
 //! `Capture active window`: the window in front, taken at once without the overlay.
 
 use super::{Engine, Env, notice_of};
-use crate::flow::{Failure, Monitor, WindowError, WindowInfo};
+use crate::flow::{Failure, LastRegion, Monitor, WindowError, WindowInfo};
 use crate::output::Finish;
 use crate::shot::{Place, Shot};
 use tt_core::capture::Rect;
@@ -22,7 +22,7 @@ impl<E: Env> Engine<E> {
         };
         match self.shot_of_window(&window) {
             Ok(Some(shot)) => {
-                self.last_region = shot.at;
+                self.last_region = shot.at.map(LastRegion::plain);
                 self.output.finish(shot, Finish::Copy);
                 if window.blocked {
                     self.env.notice(BLOCKED);

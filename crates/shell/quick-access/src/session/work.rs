@@ -219,7 +219,7 @@ impl Session {
                         let mut cache = inner.icons.borrow_mut();
                         cache.insert((target.clone(), size), picture);
                         if let Some(Some(small)) = card {
-                            cache.entry((target, card_size)).or_insert_with(|| Picture {
+                            cache.insert_if_absent((target, card_size), || Picture {
                                 image: slint_image(&small),
                                 shadow: Default::default(),
                             });

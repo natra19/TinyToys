@@ -155,8 +155,29 @@ impl StartupRegistration for NoStartup {
     }
 }
 
+/// Windows starts the app with this at sign-in: no window opens then.
+pub(crate) const STARTUP_ARGUMENT: &str = "--startup";
+
 /// The value `TinyToys` of the per-user Run key, pointing at this executable.
 pub(crate) struct RunKey(pub(crate) Autostart);
+
+impl RunKey {
+    /// Adds [`STARTUP_ARGUMENT`] to an entry written by a version that did not know it.
+    pub(crate) fn make_silent(&self) {
+        if let Ok(Some(command)) = self.0.get()
+            && let Some(command) = silent(&command)
+            && let Err(error) = self.0.set(&command)
+        {
+            tracing::warn!(%error, "startup entry not updated");
+        }
+    }
+}
+
+/// The entry with the argument, when it is only a quoted path as earlier versions wrote it.
+fn silent(command: &str) -> Option<String> {
+    let path = command.strip_prefix('"')?.strip_suffix('"')?;
+    (!path.is_empty() && !path.contains('"')).then(|| format!("{command} {STARTUP_ARGUMENT}"))
+}
 
 impl StartupRegistration for RunKey {
     fn set(&self, enabled: bool) -> Result<(), StartupError> {
@@ -178,7 +199,7 @@ impl StartupRegistration for RunKey {
 
 /// Quoted, because the path may contain spaces.
 fn command_line(exe: &Path) -> String {
-    format!("\"{}\"", exe.display())
+    format!("\"{}\" {STARTUP_ARGUMENT}", exe.display())
 }
 
 #[cfg(test)]
@@ -218,11 +239,21 @@ mod tests {
     }
 
     #[test]
-    fn the_startup_command_is_the_quoted_path() {
+    fn the_startup_command_is_the_quoted_path_and_asks_for_no_window() {
         let path = Path::new(r"C:\Program Files\TinyToys\tinytoys.exe");
         assert_eq!(
             command_line(path),
-            r#""C:\Program Files\TinyToys\tinytoys.exe""#
+            r#""C:\Program Files\TinyToys\tinytoys.exe" --startup"#
         );
+    }
+
+    #[test]
+    fn only_an_entry_of_an_earlier_version_is_completed() {
+        let old = r#""C:\Program Files\TinyToys\tinytoys.exe""#;
+        let new = command_line(Path::new(r"C:\Program Files\TinyToys\tinytoys.exe"));
+        assert_eq!(silent(old).as_deref(), Some(new.as_str()));
+        assert_eq!(silent(&new), None);
+        assert_eq!(silent(r#""C:\a.exe" "b""#), None);
+        assert_eq!(silent(""), None);
     }
 }

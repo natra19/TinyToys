@@ -243,14 +243,29 @@ pub(crate) fn apply(window: &MainWindow, choice: Theme) {
         .with_winit_window(|native| native.set_theme(Some(title)));
 }
 
-pub(crate) fn focus(window: &MainWindow, choice: Theme) {
+pub(crate) fn is_front(window: &MainWindow) -> bool {
+    let minimized = window
+        .window()
+        .with_winit_window(|native| native.is_minimized() == Some(true))
+        .unwrap_or(false);
+    if minimized {
+        return false;
+    }
+    native_handle(window.window())
+        .and_then(Target::from_window)
+        .is_some_and(|target| target.is_foreground())
+}
+
+pub(crate) fn focus(window: &MainWindow, choice: Theme, mut previous: Option<Target>) {
     window.window().set_minimized(false);
     apply(window, choice);
     clamp_later(window);
     // not winit's `focus_window`: it injects an Alt press into the user's keyboard to get the
-    // foreground, and that Alt can stay down
-    let target = native_handle(window.window()).and_then(Target::from_window);
-    if !target.is_some_and(|target| target.activate()) {
+    // foreground, and that Alt can stay down. `flyout::take` also dismisses an open Start menu
+    // or other shell flyout before taking the keyboard.
+    let focused = native_handle(window.window())
+        .is_some_and(|handle| tt_win::flyout::take(handle, &mut previous));
+    if !focused {
         tracing::warn!("the settings window did not come to the front");
     }
 }
@@ -365,6 +380,10 @@ fn wire_general(state: &AppState<'_>, app: &Rc<App>) {
     connect!(state, app, on_set_play_sounds, |c, on: bool| c
         .set_play_sounds(on));
     connect!(state, app, on_reset_settings, |c| c.reset_all());
+    connect!(state, app, on_answer_windows_keys, |c, on: bool| c
+        .answer_windows_keys(on));
+    connect!(state, app, on_dismiss_windows_keys, |c| c
+        .dismiss_windows_keys_prompt());
     let weak = Rc::downgrade(app);
     state.on_open_settings_folder(move || {
         if let Some(app) = weak.upgrade() {

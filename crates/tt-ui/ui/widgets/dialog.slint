@@ -30,6 +30,9 @@ export component Dialog inherits FocusScope {
     callback confirmed();
     callback primary();
     callback cancelled();
+    /// Escape pressed; defaults to `cancelled` unless the caller separates them.
+    callback escaped();
+    escaped => { self.cancelled(); }
 
     property <bool> primary-kind: self.primary-text != "";
     property <bool> two: self.primary-kind || self.confirm-text != "";
@@ -45,7 +48,7 @@ export component Dialog inherits FocusScope {
 
     capture-key-pressed(event) => {
         if (event.text == Key.Escape) {
-            if (!event.repeat) { self.cancelled(); }
+            if (!event.repeat) { self.escaped(); }
             return accept;
         }
         if (event.text == Key.Tab || event.text == Key.Backtab

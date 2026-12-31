@@ -36,7 +36,8 @@ pub(crate) struct Strip {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Bar {
-    Selected(Anchor),
+    /// With whether `Record` is enabled (disabled when unticked monitors are masked inside `rect`).
+    Selected(Anchor, bool),
     /// The setup bar of a recording.
     /// With whether Windows can record an MP4.
     Record(Anchor, Choices, bool),
@@ -85,6 +86,8 @@ pub(crate) struct ScreenPicker {
     pub monitor: Monitor,
     pub map: ScreenMap,
     pub active: ScreenPick,
+    /// Sorted indices into `map.tiles` that are ticked for multi-screen capture.
+    pub ticked: Vec<usize>,
     pub thumbs: Arc<ScreenThumbs>,
 }
 
@@ -93,6 +96,7 @@ impl PartialEq for ScreenPicker {
         self.monitor == other.monitor
             && self.map == other.map
             && self.active == other.active
+            && self.ticked == other.ticked
             && Arc::ptr_eq(&self.thumbs, &other.thumbs)
     }
 }

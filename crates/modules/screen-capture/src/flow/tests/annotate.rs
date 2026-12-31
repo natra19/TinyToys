@@ -192,7 +192,7 @@ fn esc_goes_text_tool_annotate_question_selection_screen_closed() {
     esc(&mut flow);
     assert!(matches!(
         flow.chrome().bar,
-        Some(crate::toolbar::Bar::Selected(_))
+        Some(crate::toolbar::Bar::Selected(..))
     ));
     assert!(flow.has_drawings());
     // selection: asked first

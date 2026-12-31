@@ -1,11 +1,92 @@
 //! The grouped list of one opening, its filtered view and the selection moves in it.
 
+use std::collections::HashMap;
+
 use crate::fold::fold;
 
 use super::listing::{Snapshot, app_identity, app_name, listed, short_title};
 
 #[cfg(test)]
 pub(crate) mod tests;
+
+/// One tab inside a window. `Debug` prints only lengths and flags, never `title`.
+#[derive(Clone, PartialEq, Eq)]
+pub struct WindowTab {
+    pub title: String,
+    pub active: bool,
+}
+
+impl std::fmt::Debug for WindowTab {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WindowTab")
+            .field("title_len", &self.title.len())
+            .field("active", &self.active)
+            .finish()
+    }
+}
+
+/// Known tabs of one window in strip order. `Debug` prints only counts/flags, never titles.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct WindowTabs {
+    pub items: Vec<WindowTab>,
+    /// True when the strip was cut short (show `"n+"`).
+    pub truncated: bool,
+}
+
+impl WindowTabs {
+    /// Badge text shown at the right of a window row once tabs are known (`None` for < 2).
+    #[must_use]
+    pub fn badge(&self) -> Option<String> {
+        let count = self.items.len();
+        if count < 2 {
+            return None;
+        }
+        Some(if self.truncated {
+            format!("{count}+")
+        } else {
+            count.to_string()
+        })
+    }
+}
+
+impl std::fmt::Debug for WindowTabs {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WindowTabs")
+            .field("count", &self.items.len())
+            .field("truncated", &self.truncated)
+            .finish()
+    }
+}
+
+/// Indices of tabs in `tabs` matching `query` (ignoring case and diacritics), or all indices
+/// when `query` is empty.
+#[must_use]
+pub fn matching_tabs(tabs: &WindowTabs, query: &str) -> Vec<usize> {
+    if tabs.items.len() < 2 {
+        return Vec::new();
+    }
+    if query.is_empty() {
+        return (0..tabs.items.len()).collect();
+    }
+    let needle = fold(query);
+    tabs.items
+        .iter()
+        .enumerate()
+        .filter(|(_, tab)| fold(&tab.title).contains(&needle))
+        .map(|(idx, _)| idx)
+        .collect()
+}
+
+/// Number of quiet app hues used by the Columns layout.
+const HUES: u64 = 9;
+
+/// A stable hue index (`0..9`) for an app identity (FNV-1a so it stays fixed across builds).
+pub fn app_hue(identity: &str) -> u8 {
+    let hash = identity.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    });
+    (hash % HUES) as u8
+}
 
 /// One listed window.
 #[derive(Clone, PartialEq, Eq)]
@@ -35,6 +116,8 @@ impl std::fmt::Debug for Window {
 pub struct App {
     pub identity: String,
     pub name: String,
+    /// Stable hue index (`0..9`) for per-column tinting in the Columns layout.
+    pub hue: u8,
     pub windows: Vec<Window>,
 }
 
@@ -66,6 +149,7 @@ impl WindowList {
                 Some(column) => column,
                 None => {
                     list.apps.push(App {
+                        hue: app_hue(&identity),
                         name: app_name(root),
                         identity,
                         windows: Vec::new(),
@@ -148,13 +232,27 @@ impl WindowList {
 
     /// The windows whose full title or app name holds `query`, ignoring case and diacritics.
     pub fn view(&self, query: &str) -> View {
+        self.view_with_tabs(query, &HashMap::new())
+    }
+
+    /// Like [`view`](Self::view), also keeping windows that have at least one already-known
+    /// tab whose title matches `query`.
+    pub fn view_with_tabs(&self, query: &str, tabs: &HashMap<isize, WindowTabs>) -> View {
         let needle = fold(query);
         let columns = self.apps.iter().enumerate().filter_map(|(index, app)| {
             let by_app = fold(&app.name).contains(&needle);
             let windows: Vec<isize> = app
                 .windows
                 .iter()
-                .filter(|w| by_app || fold(&w.title).contains(&needle))
+                .filter(|w| {
+                    by_app
+                        || fold(&w.title).contains(&needle)
+                        || (!needle.is_empty()
+                            && tabs.get(&w.id).is_some_and(|wt| {
+                                wt.items.len() >= 2
+                                    && wt.items.iter().any(|t| fold(&t.title).contains(&needle))
+                            }))
+                })
                 .map(|w| w.id)
                 .collect();
             (!windows.is_empty()).then_some(Column {

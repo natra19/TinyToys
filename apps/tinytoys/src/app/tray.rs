@@ -57,10 +57,24 @@ pub(super) fn wire(app: &Rc<App>) {
     });
 }
 
+/// How often, and how long apart, the tray's window is looked for after the start.
+const DECORATE_TRIES: u32 = 20;
+const DECORATE_RETRY: Duration = Duration::from_millis(100);
+
 /// Once the icon is there: its menu gets the pictures.
 pub(super) fn decorate() {
-    Timer::single_shot(Duration::ZERO, || {
-        if !icons::install() {
+    decorate_after(Duration::ZERO, DECORATE_TRIES);
+}
+
+/// Slint makes the tray's window in the event loop, which may come after the first timers.
+fn decorate_after(wait: Duration, tries: u32) {
+    Timer::single_shot(wait, move || {
+        if icons::install() {
+            return;
+        }
+        if tries > 1 {
+            decorate_after(DECORATE_RETRY, tries - 1);
+        } else {
             tracing::warn!("the tray menu has no icons");
         }
     });
@@ -128,6 +142,7 @@ fn show(tray: &AppTray, menu: Menu, open: bool) {
                 enabled: true,
                 checked: false,
             });
+            tray.set_open_label(menu.open.as_str().into());
             tray.set_quick(entries(quick));
             tray.set_tools(entries(menu.tools.iter().map(entry)));
             tray.set_running(entries(menu.running.iter().map(entry)));

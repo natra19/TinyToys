@@ -187,6 +187,8 @@ impl App {
     fn command(&self) -> Command {
         let mut command = Command::new(&self.exe);
         command
+            // as at sign-in, so that no window opens by itself
+            .arg("--startup")
             .env(DATA_VARIABLE, self.data.path())
             .envs(self.variables.iter().map(|(name, value)| (name, value)))
             .stdin(Stdio::null());

@@ -1,7 +1,7 @@
 // Text on glass, rows, the caption and the preview's stand-in.
 import { Tokens, Icon, Icons } from "@tt-ui/widgets.slint";
 import { GlassSelection } from "@tt-ui/widgets/glass.slint";
-import { SwitcherData, ItemView } from "data.slint";
+import { SwitcherData, FoldAppView, ItemView, TabView } from "data.slint";
 
 // The sizes of the design "Index".
 export global Metrics {
@@ -110,13 +110,6 @@ export component ItemRow inherits Rectangle {
         height: Tokens.hairline;
         background: Tokens.glass-line;
     }
-    Rectangle {
-        border-radius: Metrics.row-radius;
-        border-width: area.has-hover && !root.item.selected ? Tokens.hairline : 0px;
-        border-color: Tokens.glass-line;
-        background: area.has-hover && !root.item.selected ? Tokens.glass-hover : transparent;
-        animate background { duration: SwitcherData.motion ? Metrics.hover : 0ms; easing: cubic-bezier(0, 0, 0.2, 1); }
-    }
     if root.item.selected: GlassSelection {
         border-radius: Metrics.row-radius;
         bar: Metrics.marker;
@@ -147,7 +140,6 @@ export component ItemRow inherits Rectangle {
             horizontal-stretch: 1;
             text: root.item.title;
             ink: root.ink;
-            strong: root.item.selected;
         }
         if root.item.minimized || root.item.warning: VerticalLayout {
             alignment: center;
@@ -281,5 +273,296 @@ export component PreviewPlate inherits Rectangle {
         width: parent.width - 2 * self.x;
         height: Tokens.hairline;
         background: Tokens.glass-glint;
+    }
+}
+
+// One app header line in folded List and Compact layouts.
+// Shows digit (1-9 for apps), app icon, name (window title when 1 window), and a count badge
+// for 2+ windows that fades out over 130 ms ease-out as child rows unfold below.
+export component FoldAppRow inherits Rectangle {
+    in property <FoldAppView> app;
+    callback clicked();
+    callback hovered(bool);
+
+    property <length> pad: SwitcherData.dense ? 9px : 12px;
+    property <color> ink: self.app.selected ? Tokens.glass-selected-ink : Tokens.glass-ink;
+
+    x: self.app.x;
+    y: self.app.y - Metrics.header;
+    width: self.app.width;
+    height: SwitcherData.row-height;
+    visible: self.app.shown;
+    animate y {
+        duration: SwitcherData.motion ? Tokens.move : 0ms;
+        easing: cubic-bezier(0, 0, 0.2, 1);
+    }
+
+    accessible-role: list-item;
+    accessible-label: self.app.shown ? self.app.accessible : "";
+    accessible-id: self.app.id;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.app.selected;
+    accessible-action-default => { root.clicked(); }
+
+    // Subtle vertical connector beside unfolded child window rows, sitting cleanly left of CHILD_INDENT (56px).
+    if root.app.count >= 2: Rectangle {
+        x: root.pad + Metrics.digit + root.pad + 4px;
+        y: parent.height + 2px;
+        width: Tokens.hairline;
+        height: root.app.unfolded ? root.app.children-height : 0px;
+        opacity: root.app.unfolded ? 1 : 0;
+        visible: self.opacity > 0.01 && self.height > 0px;
+        background: Tokens.glass-line;
+        animate height, opacity {
+            duration: SwitcherData.motion ? Tokens.move : 0ms;
+            easing: cubic-bezier(0, 0, 0.2, 1);
+        }
+        accessible-role: none;
+    }
+
+    HorizontalLayout {
+        padding-left: root.pad;
+        padding-right: root.pad;
+        spacing: root.pad;
+        GlassText {
+            width: Metrics.digit;
+            text: root.app.digit;
+            ink: root.app.selected ? root.ink : Tokens.glass-ink2;
+            font-size: Metrics.font-hint;
+            centred: true;
+        }
+        VerticalLayout {
+            alignment: center;
+            AppIcon {
+                has-icon: root.app.has-icon;
+                icon: root.app.icon;
+                shadow: root.app.shadow;
+                size: SwitcherData.row-icon-size;
+                shadow-pad: SwitcherData.row-shadow-pad;
+            }
+        }
+        GlassText {
+            horizontal-stretch: 1;
+            text: root.app.name;
+            ink: root.ink;
+        }
+        if root.app.count == 1 && root.app.tab-badge != "": VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: max(20px, single-tab-badge.preferred-width + 8px);
+                height: 18px;
+                border-radius: 9px;
+                border-width: Tokens.hairline;
+                border-color: Tokens.high-contrast ? root.ink : Tokens.glass-line;
+                background: Tokens.high-contrast ? transparent : Tokens.glass-well;
+                single-tab-badge := Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.app.tab-badge;
+                    color: root.app.selected ? root.ink : Tokens.glass-ink2;
+                    font-size: 11px;
+                    font-weight: Tokens.weight-strong;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+        if root.app.count == 1 && (root.app.minimized || root.app.warning): VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.app.warning ? Icons.warning : Icons.subtract;
+                tint: root.ink;
+                size: Metrics.mark;
+            }
+        }
+        if root.app.count >= 2: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: max(22px, badge-label.preferred-width + 12px);
+                height: 20px;
+                border-radius: 10px;
+                border-width: Tokens.hairline;
+                border-color: Tokens.high-contrast ? root.ink : Tokens.glass-line;
+                background: Tokens.high-contrast ? transparent : Tokens.glass-well;
+                opacity: root.app.unfolded ? 0 : 1;
+                animate opacity {
+                    duration: SwitcherData.motion ? Tokens.move : 0ms;
+                    easing: cubic-bezier(0, 0, 0.2, 1);
+                }
+                badge-label := Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.app.badge;
+                    color: root.app.selected ? root.ink : Tokens.glass-ink2;
+                    font-size: Tokens.font-small;
+                    font-weight: Tokens.weight-strong;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+
+    // "+N more" footer under a >6-window unfolded app, aligned with child window titles.
+    if root.app.more-label != "" && root.app.unfolded: GlassText {
+        x: 68px;
+        y: root.app.more-y - root.app.y;
+        width: max(0px, parent.width - 76px);
+        height: 20px;
+        text: root.app.more-label;
+        ink: Tokens.glass-ink2;
+        font-size: Tokens.font-small;
+    }
+
+    area := TouchArea {
+        clicked => { root.clicked(); }
+        changed has-hover => { root.hovered(self.has-hover); }
+    }
+}
+
+// One indented child window row beneath an unfolded multi-window app in List / Compact.
+export component FoldChildRow inherits Rectangle {
+    in property <ItemView> item;
+    callback clicked();
+    callback hovered(bool);
+
+    property <color> ink: self.item.selected ? Tokens.glass-selected-ink : Tokens.glass-ink;
+
+    x: self.item.x;
+    y: self.item.y - Metrics.header;
+    width: self.item.width;
+    height: SwitcherData.child-row-height;
+    opacity: self.item.shown ? 1 : 0;
+    visible: self.opacity > 0.01;
+    animate y {
+        duration: SwitcherData.motion ? Tokens.move : 0ms;
+        easing: cubic-bezier(0, 0, 0.2, 1);
+    }
+    animate opacity {
+        duration: SwitcherData.motion ? (self.item.shown ? Tokens.move : 55ms) : 0ms;
+        easing: cubic-bezier(0, 0, 0.2, 1);
+    }
+
+    accessible-role: list-item;
+    accessible-label: self.item.shown ? self.item.name : "";
+    accessible-id: self.item.id;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.item.selected;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 8px;
+        GlassText {
+            horizontal-stretch: 1;
+            text: root.item.title;
+            ink: root.ink;
+            font-size: Metrics.font-hint;
+        }
+        if root.item.tab-badge != "": VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: max(20px, child-tab-badge.preferred-width + 8px);
+                height: 18px;
+                border-radius: 9px;
+                border-width: Tokens.hairline;
+                border-color: Tokens.high-contrast ? root.ink : Tokens.glass-line;
+                background: Tokens.high-contrast ? transparent : Tokens.glass-well;
+                child-tab-badge := Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.item.tab-badge;
+                    color: root.item.selected ? root.ink : Tokens.glass-ink2;
+                    font-size: 11px;
+                    font-weight: Tokens.weight-strong;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+        if root.item.minimized || root.item.warning: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.item.warning ? Icons.warning : Icons.subtract;
+                tint: root.ink;
+                size: Tokens.icon-small;
+            }
+        }
+    }
+
+    area := TouchArea {
+        clicked => { root.clicked(); }
+        changed has-hover => { root.hovered(self.has-hover); }
+    }
+}
+
+// One second-level indented tab row beneath the selected window in List / Compact.
+export component FoldTabRow inherits Rectangle {
+    in property <TabView> tab;
+    callback clicked();
+    callback hovered(bool);
+
+    property <color> ink: self.tab.selected ? Tokens.glass-selected-ink
+        : self.tab.active ? Tokens.glass-ink : Tokens.glass-ink2;
+
+    x: self.tab.x;
+    y: (self.tab.entered ? self.tab.y : self.tab.anchor-y) - Metrics.header;
+    width: self.tab.width;
+    height: SwitcherData.tab-row-height;
+    clip: true;
+    opacity: (self.tab.shown && self.tab.entered) ? 1.0 : 0.0;
+    visible: self.opacity > 0.01;
+    animate y {
+        duration: SwitcherData.motion ? Tokens.move : 0ms;
+        easing: cubic-bezier(0, 0, 0.2, 1);
+    }
+    animate opacity {
+        duration: SwitcherData.motion ? (self.tab.shown ? Tokens.move : 55ms) : 0ms;
+        easing: cubic-bezier(0, 0, 0.2, 1);
+    }
+
+    accessible-role: list-item;
+    accessible-label: self.tab.shown ? self.tab.name : "";
+    accessible-id: self.tab.id;
+    accessible-item-selectable: true;
+    accessible-item-selected: self.tab.selected;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        width: parent.width;
+        height: parent.height;
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 5px;
+                height: 5px;
+                border-radius: 3px;
+                background: root.tab.active
+                    ? (Tokens.high-contrast
+                        ? (root.tab.selected ? Tokens.hc-highlight-text : Tokens.hc-highlight)
+                        : Tokens.glass-accent)
+                    : transparent;
+                accessible-role: none;
+            }
+        }
+        GlassText {
+            horizontal-stretch: 1;
+            text: root.tab.title;
+            ink: root.ink;
+            font-size: Tokens.font-small;
+            strong: root.tab.active;
+        }
+    }
+
+    area := TouchArea {
+        clicked => { root.clicked(); }
+        changed has-hover => { root.hovered(self.has-hover); }
     }
 }

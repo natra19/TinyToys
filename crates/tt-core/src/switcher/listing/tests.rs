@@ -175,6 +175,11 @@ fn the_name_is_the_display_name_then_the_description_then_the_file_name() {
     assert_eq!(app_name(&w), "The Tool");
     w.display_name = Some("Tool Store".into());
     assert_eq!(app_name(&w), "Tool Store");
+
+    // Windows Explorer is shown as File Explorer.
+    let mut explorer = window(2);
+    explorer.description = Some("Windows Explorer".into());
+    assert_eq!(app_name(&explorer), "File Explorer");
 }
 
 #[test]
@@ -186,4 +191,74 @@ fn a_title_loses_a_trailing_app_name_only_after_a_separator() {
     assert_eq!(short_title("My Editor", "Editor"), "My Editor");
     assert_eq!(short_title(" - Editor", "Editor"), " - Editor");
     assert_eq!(short_title("ghi chú - Sổ", "SỔ"), "ghi chú");
+}
+
+#[test]
+fn browser_and_explorer_titles_strip_certain_suffixes_without_guessing() {
+    // Real Microsoft Edge title with zero-width space, Personal profile, and "and N more pages".
+    assert_eq!(
+        short_title(
+            "Xem phim online ... and 4 more pages - Personal - Microsoft\u{200b} Edge",
+            "Microsoft Edge"
+        ),
+        "Xem phim online ..."
+    );
+    assert_eq!(
+        short_title(
+            "Release notes and 1 more page - Work - Microsoft\u{200b} Edge",
+            "Microsoft Edge"
+        ),
+        "Release notes"
+    );
+    // Custom profile directly following "and N more pages" is certain.
+    assert_eq!(
+        short_title(
+            "Design spec and 12 more pages - Studio - Microsoft\u{200b} Edge",
+            "Microsoft Edge"
+        ),
+        "Design spec"
+    );
+    // Known profiles without "and N more pages".
+    assert_eq!(
+        short_title("Inbox - Work - Microsoft\u{200b} Edge", "Microsoft Edge"),
+        "Inbox"
+    );
+    assert_eq!(
+        short_title("Dashboard - Profile 1 - Google Chrome", "Google Chrome"),
+        "Dashboard"
+    );
+    assert_eq!(
+        short_title("Search - InPrivate - Microsoft Edge", "Microsoft Edge"),
+        "Search"
+    );
+    // File Explorer under both "File Explorer" and raw "Windows Explorer".
+    assert_eq!(
+        short_title("release - File Explorer", "File Explorer"),
+        "release"
+    );
+    assert_eq!(
+        short_title("release - File Explorer", "Windows Explorer"),
+        "release"
+    );
+    // Never guess on arbitrary page subtitles or non-browser titles.
+    assert_eq!(
+        short_title("Intro - Part 2 - Google Chrome", "Google Chrome"),
+        "Intro - Part 2"
+    );
+    assert_eq!(
+        short_title("Issue #42 - TinyToys - Microsoft Edge", "Microsoft Edge"),
+        "Issue #42 - TinyToys"
+    );
+    assert_eq!(
+        short_title("Notes and 4 more pages - Editor", "Editor"),
+        "Notes and 4 more pages"
+    );
+    // Never return an empty string if only "and N more pages" preceded the profile.
+    assert_eq!(
+        short_title(
+            "and 4 more pages - Personal - Microsoft Edge",
+            "Microsoft Edge"
+        ),
+        "and 4 more pages"
+    );
 }

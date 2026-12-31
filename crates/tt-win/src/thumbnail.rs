@@ -3,7 +3,7 @@
 
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Dwm::{
-    DWM_THUMBNAIL_PROPERTIES, DWM_TNP_RECTDESTINATION, DWM_TNP_VISIBLE,
+    DWM_THUMBNAIL_PROPERTIES, DWM_TNP_OPACITY, DWM_TNP_RECTDESTINATION, DWM_TNP_VISIBLE,
     DwmQueryThumbnailSourceSize, DwmRegisterThumbnail, DwmUnregisterThumbnail,
     DwmUpdateThumbnailProperties,
 };
@@ -56,6 +56,31 @@ impl Thumbnail {
                 bottom: at.y + at.height,
             },
             fVisible: true.into(),
+            ..Default::default()
+        })
+    }
+
+    /// Draws the whole source window into `at` with an initial DWM `opacity` (`0..=255`).
+    pub fn show_with_opacity(&self, at: PixelRect, opacity: u8) -> Result<(), ThumbnailError> {
+        self.update(DWM_THUMBNAIL_PROPERTIES {
+            dwFlags: DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY,
+            rcDestination: RECT {
+                left: at.x,
+                top: at.y,
+                right: at.x + at.width,
+                bottom: at.y + at.height,
+            },
+            fVisible: true.into(),
+            opacity,
+            ..Default::default()
+        })
+    }
+
+    /// Changes only the DWM thumbnail opacity (`0..=255`) without moving or scaling it.
+    pub fn set_opacity(&self, opacity: u8) -> Result<(), ThumbnailError> {
+        self.update(DWM_THUMBNAIL_PROPERTIES {
+            dwFlags: DWM_TNP_OPACITY,
+            opacity,
             ..Default::default()
         })
     }

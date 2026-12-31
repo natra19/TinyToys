@@ -23,6 +23,7 @@ fn defaults_and_fallbacks_are_those_of_the_specs() {
     let settings = Settings::default();
     let open = |hotkey: Option<crate::Hotkey>| hotkey.map(|hotkey| hotkey.to_string());
     assert!(settings.quick_access.enabled && settings.window_switcher.enabled);
+    assert!(settings.window_switcher.show_tabs);
     assert!(!settings.window_switcher.use_alt_tab);
     assert_eq!(
         open(settings.quick_access.open_hotkey).as_deref(),
@@ -100,4 +101,51 @@ fn both_tables_round_trip_and_keep_unknown_keys() {
     assert_eq!(loaded.settings.window_switcher, settings.window_switcher);
     let text = std::fs::read_to_string(store.path()).expect("read");
     assert!(text.contains("later = 1"));
+}
+
+#[test]
+fn switcher_layout_round_trips_and_falls_back_to_list_on_missing_or_unknown() {
+    use crate::settings::SwitcherLayout;
+
+    // Missing layout and show_tabs keys default to `list` and `true`.
+    let (_folder, settings, warnings) = load("[window_switcher]\nenabled = true\n");
+    assert_eq!(settings.window_switcher.layout, SwitcherLayout::List);
+    assert!(settings.window_switcher.show_tabs);
+    assert_eq!(warnings, []);
+
+    // `show_tabs = false` round-trips cleanly.
+    {
+        let folder = TempDir::new().expect("temp dir");
+        let store = SettingsStore::new(folder.path().join("settings.toml"));
+        let mut settings = Settings::default();
+        settings.window_switcher.show_tabs = false;
+        store.save(&settings).expect("saved");
+        let loaded = store.load(UNIX_EPOCH).expect("loads");
+        assert_eq!(loaded.warnings, []);
+        assert!(!loaded.settings.window_switcher.show_tabs);
+    }
+
+    // Unknown value falls back to `list`, warns only for that key, and keeps the rest.
+    let (_folder, settings, warnings) =
+        load("[window_switcher]\nenabled = false\nlayout = \"carousel\"\nextra = 42\n");
+    assert!(!settings.window_switcher.enabled);
+    assert_eq!(settings.window_switcher.layout, SwitcherLayout::List);
+    assert_eq!(warnings, [invalid("window_switcher.layout")]);
+
+    // All four layouts round-trip cleanly.
+    for layout in [
+        SwitcherLayout::List,
+        SwitcherLayout::Thumbnails,
+        SwitcherLayout::Compact,
+        SwitcherLayout::Columns,
+    ] {
+        let folder = TempDir::new().expect("temp dir");
+        let store = SettingsStore::new(folder.path().join("settings.toml"));
+        let mut settings = Settings::default();
+        settings.window_switcher.layout = layout;
+        store.save(&settings).expect("saved");
+        let loaded = store.load(UNIX_EPOCH).expect("loads");
+        assert_eq!(loaded.warnings, []);
+        assert_eq!(loaded.settings.window_switcher.layout, layout);
+    }
 }

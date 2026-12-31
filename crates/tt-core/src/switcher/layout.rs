@@ -1,18 +1,57 @@
 //! Geometry of the window, the "Index": a grouped list in one or two lanes and one preview
 //! slot that never moves. Logical px relative to the window; previews in physical px.
 
-mod pack;
+pub(crate) mod columns;
+pub(crate) mod fold;
+pub(crate) mod grid;
 #[cfg(test)]
 mod tests;
+
+use crate::settings::SwitcherLayout;
+pub use columns::{ColumnBox, ColumnsLayout, ColumnsMetrics, column_preview_slot};
+pub use fold::{CHILD_INDENT, FoldedAppBox, FoldedLayout, MAX_UNFOLDED_ROWS, MORE_LINE_H};
+pub use grid::GridMetrics;
+
+/// Maximum tab rows shown under the active (selected) window in `Columns`.
+pub const MAX_COL_TABS_ACTIVE: usize = 8;
+/// Maximum tab rows shown under each other window in the opened `Columns` group.
+pub const MAX_COL_TABS_OTHER: usize = 3;
+/// Maximum tab rows shown under the selected window in `List` and `Compact`.
+pub const MAX_LIST_TABS: usize = 6;
+/// Height of one tab row (excluding vertical gap).
+pub const TAB_ROW_HEIGHT: f32 = 24.0;
+/// Vertical step between consecutive tab rows.
+pub const TAB_ROW_STEP: f32 = 26.0;
+/// Height of the "+N more" line under a capped tab strip.
+pub const TAB_MORE_H: f32 = 20.0;
+/// Extra indent of tab rows inside a wide `Columns` row rect.
+pub const TAB_INDENT_COL: f32 = 16.0;
+/// Second-level indent of tab rows under a child window row in `List` / `Compact`.
+pub const TAB_INDENT_LIST: f32 = 76.0;
+
+/// One placed tab row beneath its parent window row.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TabRowBox {
+    /// Position inside the window's visible tab list (`0..visible_tabs.len()`).
+    pub tab_index: usize,
+    pub rect: RectF,
+}
+
+/// Placed visible tabs (and optional overflow indicator) beneath one window row.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WindowTabsBox {
+    pub rows: Vec<TabRowBox>,
+    /// Optional `"+N more"` / `"↑ A · ↓ B more"` rect and `(above, below)` counts.
+    pub more: Option<(RectF, usize, usize)>,
+}
 
 pub(crate) const HEADER: f32 = 68.0;
 /// Left and right of the body.
 const SIDE: f32 = 20.0;
-/// Between the lanes and before the preview's separator.
+/// Between the list and the preview's separator.
 const GAP: f32 = 16.0;
 const LINE: f32 = 1.0;
-/// Right of the separator between the lanes, and of the preview's.
-const LANE_INSET: f32 = 10.0;
+/// Right of the preview's separator.
 const PANE_INSET: f32 = 24.0;
 /// What one row leaves free of its pitch.
 const ROW_SPACE: f32 = 2.0;
@@ -25,15 +64,8 @@ const CAPTION_GAP: f32 = 18.0;
 const SLOT_ASPECT: f32 = 1.6;
 /// Work areas narrower than this get the compact sizes.
 const LARGE_FROM: f32 = 1500.0;
-/// From this many windows on, two lanes.
-const ONE_LANE_MOST: usize = 15;
-const FEW_MOST: usize = 3;
-/// The narrowest preview pane, and the lane widths kept before the pane shrinks.
+/// The narrowest preview pane.
 const PANE_LEAST: f32 = 220.0;
-const PANE_LEAST_TWO: f32 = 260.0;
-const LANE_WANTED: f32 = 360.0;
-const LANE_WANTED_TWO: f32 = 320.0;
-const LANE_LEAST_TWO: f32 = 240.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct RectF {
@@ -76,6 +108,7 @@ pub enum Kind {
 /// The sizes of one opening; they stay while filtering.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Frame {
+    pub mode: SwitcherLayout,
     pub width: f32,
     pub height: f32,
     pub kind: Kind,
@@ -88,18 +121,40 @@ pub struct Frame {
     /// Body padding at the top and the bottom.
     top: f32,
     bottom: f32,
+    /// Grid sizing in [`SwitcherLayout::Thumbnails`].
+    pub grid: Option<GridMetrics>,
+    /// Column sizing in [`SwitcherLayout::Columns`].
+    pub columns: Option<ColumnsMetrics>,
 }
 
-/// What is kept between two arrangements so that scrolling stays minimal: the first row
-/// shown, in flat order.
+/// What is kept between two arrangements so that scrolling stays minimal.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Scroll(usize);
+pub struct Scroll {
+    pub(super) first: usize,
+    pub(super) first_column: usize,
+    pub(super) row_column: usize,
+    pub(super) first_row: usize,
+    pub(super) tab_window: (usize, usize),
+    pub(super) first_tab: usize,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Row {
     pub rect: RectF,
     /// A group starts here, below another one in the same lane.
     pub rule: bool,
+    /// Thumbnail slot in [`SwitcherLayout::Thumbnails`], inset inside `rect`.
+    pub slot: Option<RectF>,
+}
+
+/// Paging indicator for [`SwitcherLayout::Thumbnails`] when not all cards fit on one page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PageInfo {
+    /// Zero-based current page.
+    pub page: usize,
+    pub pages: usize,
+    /// Number of windows after the current page.
+    pub more: usize,
 }
 
 /// The preview's place; the same for every selection of an opening.
@@ -120,170 +175,64 @@ pub struct Layout {
     pub lane_line: Option<f32>,
     /// `None` with nothing to show.
     pub pane: Option<Pane>,
-}
-
-struct Sizes {
-    width: f32,
-    pane: f32,
-    pitches: &'static [f32],
-}
-
-fn sizes(windows: usize, large: bool, two: bool) -> Sizes {
-    let pick = |compact: f32, big: f32| if large { big } else { compact };
-    let (width, pane, pitches): (f32, f32, &[f32]) = if windows == 0 {
-        (pick(999.0, 1179.0), 0.0, &[38.0])
-    } else if windows == 1 {
-        (669.0, 620.0, &[38.0])
-    } else if windows <= FEW_MOST {
-        (850.0, 421.0, &[38.0])
-    } else if two {
-        let pitches: &[f32] = if large { &[38.0] } else { &[29.0] };
-        (pick(1239.0, 1483.0), pick(415.0, 525.0), pitches)
-    } else {
-        let pitches: &[f32] = match (large, windows <= 12) {
-            (false, true) => &[38.0, 33.0, 29.0],
-            (false, false) => &[33.0, 29.0],
-            (true, true) => &[44.0, 42.0, 38.0],
-            (true, false) => &[42.0, 38.0],
-        };
-        (pick(999.0, 1179.0), pick(455.0, 585.0), pitches)
-    };
-    Sizes {
-        width,
-        pane,
-        pitches,
-    }
+    /// `Some` when a paged grid does not fit all cards on one page.
+    pub page: Option<PageInfo>,
+    /// `Some` in [`SwitcherLayout::Columns`].
+    pub columns: Option<ColumnsLayout>,
+    /// `Some` in [`SwitcherLayout::List`] and [`SwitcherLayout::Compact`].
+    pub folded: Option<FoldedLayout>,
 }
 
 impl Frame {
     /// `work_width` and `work_height` are the work area in logical px, `windows_per_app`
-    /// the unfiltered group sizes.
+    /// the unfiltered group sizes. Uses the default [`SwitcherLayout::List`] layout.
     pub fn new(work_width: f32, work_height: f32, windows_per_app: &[usize]) -> Self {
-        let room = (work_width - 2.0 * MARGIN, work_height - 2.0 * MARGIN);
-        if work_width >= LARGE_FROM {
-            let large = Self::sized(room, windows_per_app, true);
-            if let Some(frame) = large {
-                return frame;
-            }
-        }
-        Self::sized(room, windows_per_app, false).unwrap_or_default()
+        Self::for_layout(
+            SwitcherLayout::List,
+            work_width,
+            work_height,
+            windows_per_app,
+        )
     }
 
-    /// `None` when the large sizes do not fit; the compact ones always give a frame.
-    fn sized(room: (f32, f32), counts: &[usize], large: bool) -> Option<Self> {
-        let windows: usize = counts.iter().sum();
-        // one lane while it holds them all, then two where the width allows
-        let one = Self::one_lane(room, counts, large);
-        if windows <= ONE_LANE_MOST && one.is_some() {
-            return one;
-        }
-        let two_fit = room.0
-            >= 2.0 * SIDE
-                + 2.0 * GAP
-                + LINE
-                + LANE_INSET
-                + 2.0 * LANE_LEAST_TWO
-                + PANE_LEAST_TWO
-                + PANE_INSET
-                + LINE;
-        if two_fit && windows > FEW_MOST {
-            let sizes = sizes(windows, large, true);
-            let frame = Self::shaped(room, &sizes, sizes.pitches[0], Kind::List, true, large);
-            if large && sizes.width > room.0 {
-                return None;
-            }
-            return frame.tall(room.1, counts, large);
-        }
-        if large {
-            return None;
-        }
-        // as many rows as there is room for, then scrolling
-        let sizes = sizes(windows, false, false);
-        let pitch = sizes.pitches[sizes.pitches.len() - 1];
-        let kind = Kind::of(windows);
-        let frame = Self::shaped(room, &sizes, pitch, kind, false, false);
-        frame.tall(room.1, counts, false)
-    }
-
-    /// The largest pitch whose rows fit in one lane.
-    fn one_lane(room: (f32, f32), counts: &[usize], large: bool) -> Option<Self> {
-        let windows: usize = counts.iter().sum();
-        let sizes = sizes(windows, large, false);
-        if large && sizes.width > room.0 {
-            return None;
-        }
-        sizes.pitches.iter().find_map(|&pitch| {
-            let kind = Kind::of(windows);
-            let mut frame = Self::shaped(room, &sizes, pitch, kind, false, large);
-            let needed = match kind {
-                Kind::Empty => MIN_HEIGHT,
-                Kind::Single => frame.chrome() + CAPTION + CAPTION_GAP + frame.pane / SLOT_ASPECT,
-                Kind::Few | Kind::List => {
-                    frame.chrome() + pack::height(counts, 0, windows, pitch, frame.dense)
-                }
-            };
-            let height = needed.max(MIN_HEIGHT).ceil();
-            frame.height = height.min(room.1.floor());
-            // a single preview shrinks to fit instead
-            (height <= room.1 || kind == Kind::Single && !large).then_some(frame)
-        })
-    }
-
-    fn shaped(
-        room: (f32, f32),
-        sizes: &Sizes,
-        pitch: f32,
-        kind: Kind,
-        dense: bool,
-        large: bool,
+    /// Sizes one opening for the chosen [`SwitcherLayout`].
+    pub fn for_layout(
+        layout: SwitcherLayout,
+        work_width: f32,
+        work_height: f32,
+        windows_per_app: &[usize],
     ) -> Self {
-        let width = sizes.width.min(room.0.floor());
-        let pane = match kind {
-            Kind::Empty => 0.0,
-            Kind::Single => width - (sizes.width - sizes.pane),
-            Kind::Few | Kind::List => {
-                // the pane gives way first, so that titles keep their width
-                let fixed = 2.0 * SIDE + GAP + LINE + PANE_INSET;
-                let (lanes, wanted, least) = if dense {
-                    (2.0, LANE_WANTED_TWO, PANE_LEAST_TWO)
-                } else {
-                    (1.0, LANE_WANTED, PANE_LEAST)
-                };
-                let between = if dense { GAP + LINE + LANE_INSET } else { 0.0 };
-                let nominal = (sizes.width - fixed - between - sizes.pane) / lanes;
-                let lane = wanted.min(nominal);
-                (width - fixed - between - lanes * lane).clamp(least, sizes.pane)
-            }
-        };
-        let tight = dense && !large;
-        Self {
-            width,
-            height: MIN_HEIGHT,
-            kind,
-            dense,
-            pitch,
-            pane,
-            top: if tight { 13.0 } else { 16.0 },
-            bottom: if tight { 15.0 } else { 20.0 },
-        }
+        Self::for_layout_with_tabs(layout, work_width, work_height, windows_per_app, 0)
     }
 
-    /// The height for the rows of a frame with two lanes or with scrolling.
-    fn tall(mut self, room: f32, counts: &[usize], large: bool) -> Option<Self> {
-        let capacity = room.floor() - self.chrome();
-        let windows = counts.iter().sum();
-        let needed = match pack::fit(counts, self.pitch, self.dense, capacity) {
-            Some(split) => {
-                let first = pack::height(counts, 0, split, self.pitch, self.dense);
-                let second = pack::height(counts, split, windows, self.pitch, self.dense);
-                self.chrome() + first.max(second)
+    /// Sizes one opening for the chosen [`SwitcherLayout`], leaving room for tab rows when
+    /// `max_tab_app_windows > 0` (the window count of the largest tab-capable app; `0` means
+    /// no tab-capable windows are listed and keeps the non-tab sizing unchanged).
+    pub fn for_layout_with_tabs(
+        layout: SwitcherLayout,
+        work_width: f32,
+        work_height: f32,
+        windows_per_app: &[usize],
+        max_tab_app_windows: usize,
+    ) -> Self {
+        match layout {
+            SwitcherLayout::List | SwitcherLayout::Compact => fold::frame(
+                layout,
+                work_width,
+                work_height,
+                windows_per_app,
+                max_tab_app_windows > 0,
+            ),
+            SwitcherLayout::Thumbnails => {
+                grid::frame(work_width, work_height, windows_per_app.iter().sum())
             }
-            // the large sizes are not worth a scrolling list
-            None if large => return None,
-            None => room,
-        };
-        self.height = needed.max(MIN_HEIGHT).ceil().min(room.floor());
-        Some(self)
+            SwitcherLayout::Columns => columns::frame(
+                work_width,
+                work_height,
+                windows_per_app,
+                max_tab_app_windows,
+            ),
+        }
     }
 
     /// Everything of the height that is not the list.
@@ -314,82 +263,159 @@ impl Frame {
             return Layout::default();
         }
         let selected = selected.unwrap_or(0).min(windows - 1);
-        let pane = Some(self.pane());
-        if self.kind == Kind::Single {
-            return Layout {
-                pane,
-                ..Layout::default()
-            };
-        }
-        let body = self.body();
-        let lanes = self.lanes(counts, selected, scroll);
-        let two = lanes.len() > 1;
-        let free = self.width - 2.0 * SIDE - GAP - (LINE + PANE_INSET + self.pane);
-        let lane = if two {
-            ((free - GAP - LINE - LANE_INSET) / 2.0).floor()
-        } else {
-            free
-        };
-        let mut rows = Vec::new();
-        for (i, &(start, end)) in lanes.iter().enumerate() {
-            let x = SIDE + i as f32 * (lane + GAP + LINE + LANE_INSET);
-            let tall = pack::height(counts, start, end, self.pitch, self.dense);
-            let centred = if self.kind == Kind::Few {
-                ((body.height - tall) / 2.0).floor().max(0.0)
-            } else {
-                0.0
-            };
-            let mut y = body.y + centred;
-            for at in start..end {
-                let rule = at > start && pack::starts_group(counts, at);
-                if rule {
-                    y += pack::group_gap(self.dense);
-                }
-                rows.push(Row {
-                    rect: rect(x, y, lane, self.pitch - ROW_SPACE),
-                    rule,
-                });
-                y += self.pitch;
+        match self.mode {
+            SwitcherLayout::Thumbnails => grid::arrange(self, windows, selected, scroll),
+            SwitcherLayout::Columns => {
+                let pos = flat_to_col_row(counts, selected);
+                columns::arrange_with_tabs(
+                    self,
+                    counts,
+                    &[],
+                    false,
+                    pos,
+                    None,
+                    &[],
+                    None,
+                    false,
+                    scroll,
+                )
+            }
+            SwitcherLayout::List | SwitcherLayout::Compact => {
+                let pos = flat_to_col_row(counts, selected);
+                let unfolded: Vec<usize> = pos.map(|(c, _)| c).into_iter().collect();
+                fold::arrange_with_tabs(
+                    self,
+                    counts,
+                    &[],
+                    &unfolded,
+                    false,
+                    pos,
+                    None,
+                    &[],
+                    false,
+                    false,
+                    scroll,
+                )
             }
         }
-        Layout {
-            first: lanes.first().map_or(0, |l| l.0),
-            rows,
-            lane_line: two.then_some(SIDE + lane + GAP),
-            pane,
-        }
     }
 
-    /// The flat ranges shown in each lane; keeps `selected` among them.
-    fn lanes(&self, counts: &[usize], selected: usize, scroll: &mut Scroll) -> Vec<(usize, usize)> {
-        let windows: usize = counts.iter().sum();
-        let room = self.body().height;
-        let one_fits = pack::height(counts, 0, windows, self.pitch, self.dense) <= room;
-        let two = self.dense && (windows > ONE_LANE_MOST || !one_fits);
-        if !two && one_fits {
-            *scroll = Scroll::default();
-            return vec![(0, windows)];
-        }
-        if two && let Some(split) = pack::fit(counts, self.pitch, true, room) {
-            *scroll = Scroll::default();
-            return vec![(0, split), (split, windows)];
-        }
-        let lanes = if two { 2 } else { 1 };
-        let shown = |first| pack::fill(counts, first, lanes, self.pitch, self.dense, room);
-        let end = |first| shown(first).last().map_or(first, |l| l.1);
-        let mut first = scroll.0.min(selected);
-        while first < selected && end(first) <= selected {
-            first += 1;
-        }
-        // never leave room empty at the end
-        while first > 0 && end(first - 1) == windows {
-            first -= 1;
-        }
-        *scroll = Scroll(first);
-        shown(first)
+    /// Arranges [`SwitcherLayout::Columns`] with an optional separate `open_column` (so a
+    /// hovered slim column can delay widening without moving the selection marker).
+    pub fn arrange_columns(
+        &self,
+        counts: &[usize],
+        selected: Option<(usize, usize)>,
+        open_column: Option<usize>,
+        scroll: &mut Scroll,
+    ) -> Layout {
+        columns::arrange_with_tabs(
+            self,
+            counts,
+            &[],
+            false,
+            selected,
+            None,
+            &[],
+            open_column,
+            false,
+            scroll,
+        )
     }
 
-    fn pane(&self) -> Pane {
+    /// Arranges [`SwitcherLayout::Columns`] with per-window visible tab counts.
+    ///
+    /// `open_tabs` names the `(column, row)` of the windows that show the longer tab list;
+    /// empty means the selected one. With `pin_scroll` nothing scrolls, so that what lies
+    /// under a pointer stays there.
+    #[allow(clippy::too_many_arguments)]
+    pub fn arrange_columns_with_tabs(
+        &self,
+        counts: &[usize],
+        tab_counts: &[Vec<usize>],
+        searching: bool,
+        selected: Option<(usize, usize)>,
+        selected_tab: Option<usize>,
+        open_tabs: &[(usize, usize)],
+        open_column: Option<usize>,
+        pin_scroll: bool,
+        scroll: &mut Scroll,
+    ) -> Layout {
+        columns::arrange_with_tabs(
+            self,
+            counts,
+            tab_counts,
+            searching,
+            selected,
+            selected_tab,
+            open_tabs,
+            open_column,
+            pin_scroll,
+            scroll,
+        )
+    }
+
+    /// Arranges folded [`SwitcherLayout::List`] or [`SwitcherLayout::Compact`] with explicit
+    /// unfolded groups, search state, and optional scroll pinning (for hover unfold).
+    #[allow(clippy::too_many_arguments)]
+    pub fn arrange_folded(
+        &self,
+        counts: &[usize],
+        unfolded: &[usize],
+        searching: bool,
+        selected: Option<(usize, usize)>,
+        on_app_line: bool,
+        pin_scroll: bool,
+        scroll: &mut Scroll,
+    ) -> Layout {
+        fold::arrange_with_tabs(
+            self,
+            counts,
+            &[],
+            unfolded,
+            searching,
+            selected,
+            None,
+            &[],
+            on_app_line,
+            pin_scroll,
+            scroll,
+        )
+    }
+
+    /// Arranges folded [`SwitcherLayout::List`] or [`SwitcherLayout::Compact`] with
+    /// per-window visible tab counts; `open_tabs` as in [`Self::arrange_columns_with_tabs`],
+    /// naming every window whose tabs are shown.
+    #[allow(clippy::too_many_arguments)]
+    pub fn arrange_folded_with_tabs(
+        &self,
+        counts: &[usize],
+        tab_counts: &[Vec<usize>],
+        unfolded: &[usize],
+        searching: bool,
+        selected: Option<(usize, usize)>,
+        selected_tab: Option<usize>,
+        open_tabs: &[(usize, usize)],
+        on_app_line: bool,
+        pin_scroll: bool,
+        scroll: &mut Scroll,
+    ) -> Layout {
+        fold::arrange_with_tabs(
+            self,
+            counts,
+            tab_counts,
+            unfolded,
+            searching,
+            selected,
+            selected_tab,
+            open_tabs,
+            on_app_line,
+            pin_scroll,
+            scroll,
+        )
+    }
+
+    pub(super) fn pane(&self) -> Pane {
         let body = self.body();
         let (line, x) = if self.kind == Kind::Single {
             (None, ((self.width - self.pane) / 2.0).floor())
@@ -414,15 +440,15 @@ impl Frame {
     }
 }
 
-impl Kind {
-    fn of(windows: usize) -> Self {
-        match windows {
-            0 => Self::Empty,
-            1 => Self::Single,
-            2..=FEW_MOST => Self::Few,
-            _ => Self::List,
+fn flat_to_col_row(counts: &[usize], flat: usize) -> Option<(usize, usize)> {
+    let mut seen = 0;
+    for (col, &count) in counts.iter().enumerate() {
+        if flat < seen + count {
+            return Some((col, flat - seen));
         }
+        seen += count;
     }
+    None
 }
 
 /// The thumbnail's destination: `source` (physical px) fitted into `area` keeping its

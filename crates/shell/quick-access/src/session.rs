@@ -2,21 +2,24 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use slint::{ComponentHandle, Timer};
 use tt_core::quick_access::{
-    Loaded, RAIL_WIDTH, ReadOnly, Style, place_popup, popup_height, popup_width, text,
+    Board, FileAction, Loaded, RAIL_WIDTH, ReadOnly, Style, place_popup, popup_height, popup_width,
+    text,
 };
 use tt_ui::{ToolWindow, apply_theme, create_tool_window, release_modifiers};
 
-use crate::app::Inner;
-use crate::desktop::{Desktop, FocusTarget, Screen, Signal};
+#[cfg(test)]
+use crate::app::OpenOutcome;
+use crate::app::{Inner, WarmWindow};
+use crate::desktop::{FocusTarget, Screen, Signal};
 use crate::state::{State, Tools};
-use crate::store::Store;
-use crate::ui::{Qa, QuickWindow, Tokens};
+use crate::store::{FileStamp, Store};
+use crate::ui::{CardData, DragData, FolderData, MenuData, NameData, Pk, Qa, QuickWindow, Tokens};
 use crate::view::View;
 
 mod apps;
@@ -29,21 +32,6 @@ mod open;
 mod picker;
 mod work;
 
-pub(crate) use edit::Saving;
-
-const FADE_STEPS: u8 = 5;
-const FADE_STEP: Duration = Duration::from_millis(16);
-
-/// One step of the closing fade; the last one takes the window down.
-fn fade(desktop: Rc<dyn Desktop>, session: Rc<Session>, handle: isize, step: u8) {
-    if step >= FADE_STEPS {
-        return session.abandon();
-    }
-    let left = u16::from(FADE_STEPS - step) * 255 / u16::from(FADE_STEPS);
-    desktop.set_alpha(handle, u8::try_from(left).unwrap_or(u8::MAX));
-    Timer::single_shot(FADE_STEP, move || fade(desktop, session, handle, step + 1));
-}
-
 /// Whether closing gives the focus back to the window that was in front.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Close {
@@ -55,17 +43,26 @@ pub(crate) struct Session {
     id: u64,
     this: Weak<Session>,
     inner: Weak<Inner>,
+    warm: Rc<WarmWindow>,
     ui: QuickWindow,
     pressed_at: Instant,
     screen: Screen,
     previous: Option<Rc<dyn FocusTarget>>,
     /// Empty until the layout is read.
     state: RefCell<Option<State>>,
-    view: View,
-    saving: Saving,
+    /// Letters typed before the layout finished loading on a cold open.
+    pending_keys: RefCell<String>,
+    /// Board from a failed write in this opening, kept for retry on close.
+    failed_save: RefCell<Option<Board>>,
+    /// `(read_only, copy_to_bad, existed)` of the loaded store.
+    store_meta: Cell<(bool, bool, bool)>,
     read_only: Cell<Option<ReadOnly>>,
-    /// The popup's native window, 0 until it has the keyboard.
+    /// The popup's native window, 0 until realized.
     handle: Cell<isize>,
+    /// True once this opening has received initial focus and read the running window list.
+    focused: Cell<bool>,
+    #[cfg(test)]
+    focused_at: Cell<Option<Instant>>,
     closed: Cell<bool>,
     /// Tells the workers to stop.
     stopped: Arc<AtomicBool>,
@@ -86,7 +83,6 @@ pub(crate) struct Session {
     scroll_timer: Timer,
     /// Import from Start as soon as the layout is there.
     import_asked: Cell<bool>,
-    opened_timer: Timer,
 }
 
 impl Session {
@@ -94,30 +90,53 @@ impl Session {
         inner: &Rc<Inner>,
         pressed_at: Instant,
     ) -> Result<Rc<Self>, slint::PlatformError> {
+        let t0 = Instant::now();
         let screen = inner
             .desktop
             .screen()
             .ok_or_else(|| slint::PlatformError::Other("no monitor".into()))?;
         // before any window of ours can take its place
         let previous = inner.desktop.foreground();
-        let ui = create_tool_window(ToolWindow::Active, QuickWindow::new)?;
-        apply_theme!(&ui, &inner.host.appearance());
-        ui.global::<Qa>()
-            .set_motion(inner.desktop.animations_enabled());
-        let view = View::new(&ui);
+        let (warm, reused) = match inner.take_warm() {
+            Some(warm) => (warm, true),
+            None => {
+                let ui = create_tool_window(ToolWindow::Active, QuickWindow::new)?;
+                let view = View::new(&ui);
+                (
+                    Rc::new(WarmWindow {
+                        ui,
+                        view,
+                        handle: Cell::new(0),
+                    }),
+                    false,
+                )
+            }
+        };
+        Self::reset_warm_ui(&warm);
+        apply_theme!(&warm.ui, &inner.host.appearance());
+        let qa = warm.ui.global::<Qa>();
+        qa.set_motion(inner.desktop.animations_enabled());
+        qa.set_shown(true);
+        let ui = warm.ui.clone_strong();
+        let handle = warm.handle.get();
         let session = Rc::new_cyclic(|this| Session {
             id: inner.next_serial(),
             this: this.clone(),
             inner: Rc::downgrade(inner),
+            warm,
             ui,
             pressed_at,
             screen,
             previous,
             state: RefCell::default(),
-            view,
-            saving: Saving::default(),
+            pending_keys: RefCell::default(),
+            failed_save: RefCell::default(),
+            store_meta: Cell::new((false, false, false)),
             read_only: Cell::new(None),
-            handle: Cell::new(0),
+            handle: Cell::new(handle),
+            focused: Cell::new(false),
+            #[cfg(test)]
+            focused_at: Cell::new(None),
             closed: Cell::new(false),
             stopped: Arc::default(),
             launching: RefCell::default(),
@@ -130,10 +149,54 @@ impl Session {
             message_timer: Timer::default(),
             scroll_timer: Timer::default(),
             import_asked: Cell::new(false),
-            opened_timer: Timer::default(),
         });
         session.wire();
+        tracing::debug!(
+            warm = reused,
+            window_us = t0.elapsed().as_micros() as u64,
+            "Quick Access window prepared"
+        );
         Ok(session)
+    }
+
+    /// Resets every UI property and model tracker so a reused warm window starts clean and
+    /// holds no active rail/popup timers while hidden.
+    pub(crate) fn reset_warm_ui(warm: &WarmWindow) {
+        warm.view.reset();
+        warm.ui.invoke_clear_chrome();
+        let qa = warm.ui.global::<Qa>();
+        qa.set_shown(false);
+        qa.set_view(0);
+        qa.set_searching(false);
+        qa.set_tiled(true);
+        qa.set_scroll(0.0);
+        qa.set_folder_scroll(0.0);
+        qa.set_list_scroll(0.0);
+        qa.set_mark_shown(false);
+        qa.set_rail_selected(false);
+        qa.set_pulse_id("".into());
+        qa.set_hint("".into());
+        qa.set_status("".into());
+        qa.set_undo_shown(false);
+        qa.set_count("".into());
+        qa.set_edit_blocked("".into());
+        qa.set_empty_title("".into());
+        qa.set_empty_body("".into());
+        qa.set_empty_invite(false);
+        qa.set_empty_action("".into());
+        qa.set_error("".into());
+        qa.set_error_dismissable(false);
+        qa.set_folder(FolderData::default());
+        qa.set_menu(MenuData::default());
+        qa.set_drag(DragData::default());
+        qa.set_name(NameData::default());
+        qa.set_name_text("".into());
+        qa.set_card(CardData::default());
+        let pk = warm.ui.global::<Pk>();
+        pk.set_shown(false);
+        pk.set_status("".into());
+        pk.set_nothing("".into());
+        pk.set_nothing_body("".into());
     }
 
     pub(crate) fn id(&self) -> u64 {
@@ -145,30 +208,103 @@ impl Session {
         &self.ui
     }
 
-    /// Reads the layout on a worker; [`loaded`](Self::loaded) follows.
+    #[cfg(test)]
+    pub(crate) fn native_window(&self) -> isize {
+        self.handle.get()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn focused_at(&self) -> Option<Instant> {
+        self.focused_at.get()
+    }
+
+    /// Shows the cached layout immediately when available (checking for hand edits on a worker),
+    /// otherwise reads the layout on a worker; [`loaded`](Self::loaded) follows.
     pub(crate) fn load(&self) {
         let Some(inner) = self.inner.upgrade() else {
             return;
         };
         let folder = inner.host.data_dir();
+        if let Some(cached) = inner.cached.borrow().clone() {
+            let store = Store::from_cached(
+                &folder,
+                cached.read_only.is_some(),
+                cached.copy_to_bad,
+                cached.existed,
+            );
+            let loaded = Loaded {
+                board: Some(cached.board),
+                action: FileAction::Keep,
+                read_only: cached.read_only,
+                first_run: false,
+                notice: None,
+            };
+            self.loaded(store, loaded, true);
+            if !inner.has_save_in_flight() {
+                self.verify_cached_stamp(&inner, folder, cached.stamp, cached.rev);
+            }
+            return;
+        }
         let relay = inner.relay();
         let id = self.id;
+        let rev = inner.save_rev();
+        let started = Instant::now();
         inner.desktop.spawn(Box::new(move || {
-            let (store, loaded) = Store::open(&folder);
-            let store = Arc::new(Mutex::new(store));
+            let (store, loaded, stamp) = Store::open_with_stamp(&folder);
+            let read_us = started.elapsed().as_micros() as u64;
             relay(Box::new(move |inner| {
+                tracing::debug!(read_us, cached = false, "Quick Access layout read");
+                if !inner.has_save_in_flight() && inner.save_rev() == rev {
+                    inner.update_cached(&loaded, &store, stamp);
+                }
                 if let Some(session) = inner.session_of(id) {
-                    session.loaded(store, loaded);
+                    session.loaded(store, loaded, false);
+                }
+            }));
+        }));
+    }
+
+    /// Checks on a worker whether `quick-access.toml` changed on disk since it was cached;
+    /// reloads into the open popup only when the file's mtime or size changed and no save ran.
+    fn verify_cached_stamp(
+        &self,
+        inner: &Inner,
+        folder: std::path::PathBuf,
+        expected: Option<FileStamp>,
+        expected_rev: u64,
+    ) {
+        let relay = inner.relay();
+        let stopped = self.stopped.clone();
+        let id = self.id;
+        inner.desktop.spawn(Box::new(move || {
+            if stopped.load(Ordering::Relaxed) {
+                return;
+            }
+            if Store::stamp(&folder) == expected {
+                return;
+            }
+            let (store, loaded, stamp) = Store::open_with_stamp(&folder);
+            if stopped.load(Ordering::Relaxed) {
+                return;
+            }
+            relay(Box::new(move |inner| {
+                if inner.has_save_in_flight() || inner.save_rev() != expected_rev {
+                    return;
+                }
+                inner.update_cached(&loaded, &store, stamp);
+                if let Some(session) = inner.session_of(id) {
+                    session.reloaded(inner, store, loaded);
                 }
             }));
         }));
     }
 
     /// Builds the board, sizes and places the window and shows it.
-    fn loaded(&self, store: Arc<Mutex<Store>>, loaded: Loaded) {
+    fn loaded(&self, store: Store, loaded: Loaded, cached: bool) {
         let Some(inner) = self.inner.upgrade() else {
             return;
         };
+        let t_model = Instant::now();
         if let Some(notice) = loaded.notice {
             inner.host.notice(notice.to_owned());
         }
@@ -176,15 +312,31 @@ impl Session {
             inner.start_import();
         }
         self.apply(&inner, store, loaded);
+        let early = std::mem::take(&mut *self.pending_keys.borrow_mut());
+        if !early.is_empty() {
+            self.ui.invoke_set_filter(early.as_str().into());
+            if let Some(state) = self.state.borrow_mut().as_mut() {
+                state.set_query(&early);
+            }
+            if !early.trim().is_empty() {
+                self.read_directory();
+            }
+        }
         let place = self.place();
         self.render();
+        let model_us = t_model.elapsed().as_micros() as u64;
         if let Err(error) = self.show(&inner, place) {
             tracing::warn!(%error, "Quick Access not shown");
             inner.host.notice(text::OPEN_FAILED.to_owned());
+            #[cfg(test)]
+            inner.notify_open_settled(self.id, OpenOutcome::NoFocus);
             return self.close(Close::Keep);
         }
-        tracing::info!(
+        tracing::debug!(
+            cached,
+            model_us,
             ms = self.pressed_at.elapsed().as_millis() as u64,
+            scale = self.screen.scale,
             "Quick Access opened"
         );
         self.check_targets();
@@ -192,8 +344,13 @@ impl Session {
     }
 
     /// Takes a layout that was read as what the popup shows.
-    fn apply(&self, inner: &Inner, store: Arc<Mutex<Store>>, loaded: Loaded) {
-        self.saving.set_store(store);
+    fn apply(&self, inner: &Inner, store: Store, loaded: Loaded) {
+        self.store_meta.set((
+            loaded.read_only.is_some(),
+            store.copy_to_bad(),
+            store.existed(),
+        ));
+        inner.set_store(store);
         self.read_only.set(loaded.read_only);
         let tools: Tools = tt_core::ModuleId::ALL
             .iter()
@@ -220,11 +377,14 @@ impl Session {
             return;
         };
         let folder = inner.host.data_dir();
-        let (relay, id) = (inner.relay(), self.id);
+        let (relay, id, rev) = (inner.relay(), self.id, inner.save_rev());
         inner.desktop.spawn(Box::new(move || {
-            let (store, loaded) = Store::open(&folder);
-            let store = Arc::new(Mutex::new(store));
+            let (store, loaded, stamp) = Store::open_with_stamp(&folder);
             relay(Box::new(move |inner| {
+                if inner.has_save_in_flight() || inner.save_rev() != rev {
+                    return;
+                }
+                inner.update_cached(&loaded, &store, stamp);
                 if let Some(session) = inner.session_of(id) {
                     session.reloaded(inner, store, loaded);
                 }
@@ -232,7 +392,7 @@ impl Session {
         }));
     }
 
-    fn reloaded(&self, inner: &Inner, store: Arc<Mutex<Store>>, loaded: Loaded) {
+    fn reloaded(&self, inner: &Inner, store: Store, loaded: Loaded) {
         let typed = self.state.borrow().as_ref().map(|s| s.query.clone());
         self.apply(inner, store, loaded);
         if let Some(state) = self.state.borrow_mut().as_mut() {
@@ -240,10 +400,13 @@ impl Session {
             state.set_query(&typed.unwrap_or_default());
         }
         let place = self.place();
-        inner.desktop.resize(self.handle.get(), place);
+        let handle = self.handle.get();
+        if handle != 0 {
+            inner.desktop.resize(handle, place);
+        }
         self.render();
         self.check_targets();
-        self.read_windows(self.handle.get());
+        self.read_windows(handle);
         self.import_if_asked();
     }
 
@@ -290,19 +453,11 @@ impl Session {
                 session.contained(|| session.signalled(signal));
             }
         });
-        inner.desktop.present(&self.ui, place, signal)?;
+        // Focus the filter before presenting so the very first key event lands there.
         self.ui.invoke_focus_filter();
-        // the blocks rise once the window is there
-        let weak = self.ui.as_weak();
-        self.opened_timer.start(
-            slint::TimerMode::SingleShot,
-            std::time::Duration::from_millis(1),
-            move || {
-                if let Some(ui) = weak.upgrade() {
-                    ui.global::<Qa>().set_opened(true);
-                }
-            },
-        );
+        inner
+            .desktop
+            .present(&self.ui, place, self.handle.get(), signal)?;
         Ok(())
     }
 
@@ -315,9 +470,17 @@ impl Session {
         }
         match signal {
             Signal::Focused(handle) => {
-                if self.handle.replace(handle) == 0 {
+                self.warm.handle.set(handle);
+                self.handle.set(handle);
+                if !self.focused.replace(true) {
                     self.ui.invoke_focus_filter();
                     self.read_windows(handle);
+                    #[cfg(test)]
+                    {
+                        let now = Instant::now();
+                        self.focused_at.set(Some(now));
+                        inner.notify_open_settled(self.id, OpenOutcome::Focused(now));
+                    }
                 }
             }
             Signal::FocusLost => {
@@ -328,6 +491,8 @@ impl Session {
                 self.close(Close::Keep);
             }
             Signal::NoFocus => {
+                #[cfg(test)]
+                inner.notify_open_settled(self.id, OpenOutcome::NoFocus);
                 inner.host.notice(text::OPEN_FAILED.to_owned());
                 self.close(Close::Keep);
             }
@@ -341,7 +506,7 @@ impl Session {
         }
     }
 
-    /// Hides the window and forgets the opening.
+    /// Hides the window and parks it warm for the next opening.
     pub(crate) fn close(&self, how: Close) {
         if !self.closed.get() {
             self.commit_name();
@@ -351,9 +516,10 @@ impl Session {
         }
         self.stopped.store(true, Ordering::Relaxed);
         self.stop_apps();
-        self.opened_timer.stop();
         self.message_timer.stop();
         self.scroll_timer.stop();
+        // Stop rail timer immediately so nothing ticks while closing or hidden.
+        self.ui.global::<Qa>().set_shown(false);
         if let Some(close_dialog) = self.dialog.borrow_mut().take() {
             close_dialog();
         }
@@ -370,32 +536,46 @@ impl Session {
         self.fade_out();
     }
 
-    /// Fades for 80 ms when motion is on. The popup is forgotten at once, so that it can be
-    /// opened again meanwhile.
+    /// Fades for 80 ms when motion is on, then hides and parks the warm window. The session is
+    /// forgotten at once, and a new opening cancels the fade immediately.
     fn fade_out(&self) {
         let handle = self.handle.get();
-        let inner = self.inner.upgrade();
+        let Some(inner) = self.inner.upgrade() else {
+            return self.abandon();
+        };
         let motion = self.ui.global::<Qa>().get_motion();
-        let Some(inner) = inner.filter(|_| motion && handle != 0) else {
-            return self.abandon();
-        };
-        let Some(session) = inner.forget(self.id) else {
-            return self.abandon();
-        };
-        fade(inner.desktop.clone(), session, handle, 1);
+        let owned = inner.forget(self.id);
+        if motion && handle != 0 && inner.enabled.get() {
+            inner.start_fade(self.warm.clone(), handle);
+            if let Some(session) = owned.or_else(|| self.this.upgrade()) {
+                Timer::single_shot(std::time::Duration::ZERO, move || drop(session));
+            }
+            return;
+        }
+        Self::reset_warm_ui(&self.warm);
+        inner.desktop.hide_window(&self.ui, handle);
+        inner.park_warm(self.warm.clone());
+        if let Some(session) = owned.or_else(|| self.this.upgrade()) {
+            Timer::single_shot(std::time::Duration::ZERO, move || drop(session));
+        }
     }
 
-    /// Takes the window off the screen and drops the opening on a later turn: this may be
-    /// running inside one of the window's own callbacks.
+    /// Takes the window off the screen and drops it without parking it warm (used on panic or
+    /// when Quick Access is turned off).
     pub(crate) fn abandon(&self) {
         self.closed.set(true);
         self.stopped.store(true, Ordering::Relaxed);
-        if let Err(error) = self.ui.hide() {
+        self.message_timer.stop();
+        self.scroll_timer.stop();
+        self.ui.global::<Qa>().set_shown(false);
+        if let Some(inner) = self.inner.upgrade() {
+            inner.desktop.hide_window(&self.ui, self.handle.get());
+            let owned = inner.forget(self.id);
+            if let Some(session) = owned.or_else(|| self.this.upgrade()) {
+                Timer::single_shot(std::time::Duration::ZERO, move || drop(session));
+            }
+        } else if let Err(error) = self.ui.hide() {
             tracing::warn!(%error, "popup not hidden");
-        }
-        let owned = self.inner.upgrade().and_then(|inner| inner.forget(self.id));
-        if let Some(session) = owned.or_else(|| self.this.upgrade()) {
-            Timer::single_shot(std::time::Duration::ZERO, move || drop(session));
         }
     }
 
@@ -409,7 +589,7 @@ impl Session {
             return;
         };
         let writable = self.read_only.get().is_none();
-        self.view.render(
+        self.warm.view.render(
             &self.ui,
             state,
             &inner.icons.borrow(),

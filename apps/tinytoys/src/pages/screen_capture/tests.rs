@@ -57,10 +57,23 @@ fn the_capture_keys_switch_shows_the_setting_and_asks_to_change_it() {
     let state = window.global::<ScreenCaptureState>();
     let mut settings = Settings::default();
     refresh(&window, &settings);
-    assert!(state.get_use_windows_keys(), "on by default");
+    assert!(!state.get_use_windows_keys(), "off by default");
+    assert!(!saved.borrow().windows_keys_asked);
+
+    state.invoke_set_use_windows_keys(true);
+    settings.screen_capture = saved.borrow().clone();
+    assert!(settings.screen_capture.use_windows_keys);
+    assert!(
+        settings.screen_capture.windows_keys_asked,
+        "toggling the switch counts as an answer"
+    );
+    refresh(&window, &settings);
+    assert!(state.get_use_windows_keys());
 
     state.invoke_set_use_windows_keys(false);
     settings.screen_capture = saved.borrow().clone();
+    assert!(!settings.screen_capture.use_windows_keys);
+    assert!(settings.screen_capture.windows_keys_asked);
     refresh(&window, &settings);
     assert!(!state.get_use_windows_keys());
 }

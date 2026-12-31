@@ -43,6 +43,30 @@ impl Host for SwitcherHost {
         )
     }
 
+    fn layout(&self) -> window_switcher::SwitcherLayout {
+        self.0
+            .upgrade()
+            .and_then(|app| {
+                app.controller
+                    .try_borrow()
+                    .ok()
+                    .map(|c| c.settings().window_switcher.layout)
+            })
+            .unwrap_or_default()
+    }
+
+    fn show_tabs(&self) -> bool {
+        self.0
+            .upgrade()
+            .and_then(|app| {
+                app.controller
+                    .try_borrow()
+                    .ok()
+                    .map(|c| c.settings().window_switcher.show_tabs)
+            })
+            .unwrap_or(true)
+    }
+
     fn notice(&self, text: &str) {
         let Some(app) = self.0.upgrade() else {
             return;

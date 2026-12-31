@@ -1,4 +1,4 @@
-import { Tokens, InlineMessage, Severity, FocusTipLayer } from "@tt-ui/widgets.slint";
+import { Tokens, Tool, InlineMessage, Severity, Dialog, FocusTipLayer } from "@tt-ui/widgets.slint";
 import { AppState } from "state.slint";
 import { Sidebar } from "sidebar.slint";
 import { OverviewPage } from "pages/overview.slint";
@@ -76,7 +76,15 @@ export component MainWindow inherits Window {
                 }
                 Rectangle {
                     vertical-stretch: 1;
-                    if root.page == 0: OverviewPage { window-height: root.height; open-tool(index) => { root.page = index + 1; } }
+                    if root.page == 0: OverviewPage {
+                        window-height: root.height;
+                        open-tool(index) => { root.page = index + 1; }
+                        open-shortcuts => {
+                            AppState.search-edited("");
+                            AppState.filter-attention(false);
+                            root.page = root.tool-count + 3;
+                        }
+                    }
                     // the order of `AppState.tools`
                     if root.page == 1 && root.tool-count > 0: ScreenCapturePage { narrow: root.narrow; }
                     if root.page == 2: ColorPickerPage { narrow: root.narrow; }
@@ -96,6 +104,31 @@ export component MainWindow inherits Window {
                     if root.app-page == 5: AboutPage { }
                 }
             }
+        }
+    }
+    if AppState.ask-windows-keys: Dialog {
+        width: root.width;
+        height: root.height;
+        tool: Tool.capture;
+        title: "Use TinyToys for the Windows capture keys?";
+        body: "Print Screen, Alt+Print Screen, Win+Shift+S and Win+Shift+R can open TinyToys instead of Snipping Tool. You can change this anytime in Screen Capture settings.";
+        cancel-text: "Keep Snipping Tool";
+        primary-text: "Use TinyToys";
+        title-id: "ask-windows-keys-title";
+        body-id: "ask-windows-keys-body";
+        cancel-id: "ask-windows-keys-no";
+        primary-id: "ask-windows-keys-yes";
+        primary => {
+            nav.focus-list();
+            AppState.answer-windows-keys(true);
+        }
+        cancelled => {
+            nav.focus-list();
+            AppState.answer-windows-keys(false);
+        }
+        escaped => {
+            nav.focus-list();
+            AppState.dismiss-windows-keys();
         }
     }
     FocusTipLayer {

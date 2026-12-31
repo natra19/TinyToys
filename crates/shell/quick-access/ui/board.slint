@@ -4,17 +4,6 @@ import { GlassSelection } from "@tt-ui/widgets/glass.slint";
 import { Qa, TileData, Place, Hue } from "data.slint";
 import { GlassButton } from "look.slint";
 
-/// 0 before the popup opens, 1 once risen; later rows start a little later.
-component Rise {
-    in property <int> order;
-    out property <float> at: Qa.opened ? 1 : 0;
-    animate at {
-        duration: Qa.motion ? Tokens.rise : 0ms;
-        delay: Qa.motion ? min(self.order, 3) * Tokens.rise-step : 0ms;
-        easing: ease-out;
-    }
-}
-
 component Mini inherits Image {
     in property <bool> ink;
     width: 18px;
@@ -30,7 +19,6 @@ component TileView inherits Rectangle {
     /// Where the tile's surroundings start on the popup, to snap the icon to whole pixels.
     in property <length> origin-x;
     in property <length> origin-y;
-    rise := Rise { order: root.data.order; }
     property <bool> pulsing: self.data.id != "" && Qa.pulse-id == self.data.id;
     property <length> icon-side: Qa.tile-icon;
     // Snap icon coordinates to whole physical pixels so Slint blits the bitmap 1:1.
@@ -45,10 +33,9 @@ component TileView inherits Rectangle {
     height: self.data.h;
 
     Rectangle {
-        y: (1 - rise.at) * Tokens.space-2;
         width: parent.width;
         height: parent.height;
-        opacity: rise.at * (root.data.lifted ? 0.38 : 1);
+        opacity: root.data.lifted ? 0.38 : 1;
 
         accessible-role: list-item;
         accessible-label: root.data.accessible;

@@ -55,3 +55,49 @@ fn it_happens_once() {
     let saved = load::to_document(&read("[quick_access]\n")).expect("encodes");
     assert_eq!(saved.get(MARKER), Some(&Value::Integer(CURRENT)));
 }
+
+#[test]
+fn existing_files_without_windows_keys_asked_keep_their_value_unasked() {
+    // Explicit true in an old file (including one that already has hotkey_defaults = 2).
+    let with_true = read(&format!(
+        "{MARKER} = {CURRENT}\n[screen_capture]\nuse_windows_keys = true\n"
+    ));
+    assert!(with_true.screen_capture.use_windows_keys);
+    assert!(with_true.screen_capture.windows_keys_asked);
+
+    // Explicit false in an old file stays false and counts as answered.
+    let with_false = read(&format!(
+        "{MARKER} = {CURRENT}\n[screen_capture]\nuse_windows_keys = false\n"
+    ));
+    assert!(!with_false.screen_capture.use_windows_keys);
+    assert!(with_false.screen_capture.windows_keys_asked);
+
+    // Missing use_windows_keys in an existing file relies on the old true default.
+    for text in [
+        format!("{MARKER} = {CURRENT}\n[general]\ntheme = \"dark\"\n"),
+        "[screen_capture]\nauto_save = true\n".to_owned(),
+    ] {
+        let missing = read(&text);
+        assert!(missing.screen_capture.use_windows_keys, "{text}");
+        assert!(missing.screen_capture.windows_keys_asked, "{text}");
+    }
+
+    // Invalid use_windows_keys in an old file warns and falls back to the old true default.
+    let document: Table = "[screen_capture]\nuse_windows_keys = \"yes\"\n"
+        .parse()
+        .expect("toml");
+    let (invalid, warnings) = load::from_document(document).expect("loads");
+    assert_eq!(warnings.len(), 1);
+    assert!(invalid.screen_capture.use_windows_keys);
+    assert!(invalid.screen_capture.windows_keys_asked);
+
+    // Empty document stays unanswered and off.
+    let empty = read("");
+    assert!(!empty.screen_capture.use_windows_keys);
+    assert!(!empty.screen_capture.windows_keys_asked);
+
+    // Current-version file with windows_keys_asked = false stays unanswered and off.
+    let current = read("[screen_capture]\nuse_windows_keys = false\nwindows_keys_asked = false\n");
+    assert!(!current.screen_capture.use_windows_keys);
+    assert!(!current.screen_capture.windows_keys_asked);
+}

@@ -9,11 +9,14 @@ use tt_core::{Hotkey, ModuleId, Settings};
 pub(crate) const QUICK_ACCESS_NAME: &str = "Quick Access";
 /// The name of the Quick Switch feature.
 pub(crate) const QUICK_SWITCH_NAME: &str = "Quick Switch";
+/// The name of the app itself.
+pub(crate) const APP_NAME: &str = "TinyToys";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ShellAction {
     QuickAccess,
     WindowSwitcher,
+    OpenWindow,
 }
 
 impl ShellAction {
@@ -21,6 +24,7 @@ impl ShellAction {
         match self {
             Self::QuickAccess => QUICK_ACCESS_NAME,
             Self::WindowSwitcher => QUICK_SWITCH_NAME,
+            Self::OpenWindow => APP_NAME,
         }
     }
 
@@ -28,6 +32,7 @@ impl ShellAction {
         match self {
             Self::QuickAccess => "quick-access",
             Self::WindowSwitcher => "quick-switch",
+            Self::OpenWindow => "open-tinytoys",
         }
     }
 
@@ -36,6 +41,7 @@ impl ShellAction {
         match self {
             Self::QuickAccess => "open-quick-access",
             Self::WindowSwitcher => "open-window-switcher",
+            Self::OpenWindow => "open-tinytoys",
         }
     }
 
@@ -43,6 +49,7 @@ impl ShellAction {
         match self {
             Self::QuickAccess => settings.quick_access.enabled,
             Self::WindowSwitcher => settings.window_switcher.enabled,
+            Self::OpenWindow => true,
         }
     }
 

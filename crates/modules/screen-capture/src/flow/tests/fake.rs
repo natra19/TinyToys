@@ -40,6 +40,8 @@ impl TextRaster for Blocks {
 pub(crate) struct FakeDesk {
     pub monitors: Vec<Monitor>,
     pub windows: Vec<WindowInfo>,
+    /// Optional flat BGRA colour per monitor bounds (for unique-colour masking tests).
+    pub monitor_colors: Vec<(Rect, [u8; 4])>,
     /// What a window capture answers.
     pub window_answer: Result<(), WindowError>,
     pub panic_on_window: bool,
@@ -69,6 +71,7 @@ impl Default for FakeDesk {
                     title: "Trip planner".to_owned(),
                     blocked: false,
                     minimized: false,
+                    unlisted: false,
                 },
                 WindowInfo {
                     id: VAULT,
@@ -77,12 +80,23 @@ impl Default for FakeDesk {
                     title: "Vault".to_owned(),
                     blocked: true,
                     minimized: false,
+                    unlisted: false,
                 },
             ],
+            monitor_colors: Vec::new(),
             window_answer: Ok(()),
             panic_on_window: false,
             no_memory: false,
         }
+    }
+}
+
+impl FakeDesk {
+    fn pixel_for(&self, bounds: Rect, p: Point) -> [u8; 4] {
+        self.monitor_colors
+            .iter()
+            .find(|(r, _)| *r == bounds)
+            .map_or_else(|| pixel(p.x, p.y), |(_, color)| *color)
     }
 }
 
@@ -96,6 +110,11 @@ impl Desk for FakeDesk {
     }
 
     fn picture(&self, area: Rect) -> Result<Picture, Failure> {
+        let all: Vec<Rect> = self.monitors.iter().map(|m| m.bounds).collect();
+        self.picture_from(area, &all)
+    }
+
+    fn picture_from(&self, area: Rect, allowed: &[Rect]) -> Result<Picture, Failure> {
         if self.no_memory {
             return Err(Failure::Memory);
         }
@@ -103,8 +122,14 @@ impl Desk for FakeDesk {
         for y in area.top()..area.bottom() {
             for x in area.left()..area.right() {
                 let p = at(x as i32, y as i32);
-                let on = self.monitors.iter().any(|m| m.bounds.contains(p));
-                bytes.extend(if on { pixel(p.x, p.y) } else { [0; 4] });
+                let hit = self
+                    .monitors
+                    .iter()
+                    .find(|m| allowed.contains(&m.bounds) && m.bounds.contains(p));
+                bytes.extend(match hit {
+                    Some(m) => self.pixel_for(m.bounds, p),
+                    None => [0; 4],
+                });
             }
         }
         Picture::new(area.width, area.height, bytes).ok_or(Failure::Memory)

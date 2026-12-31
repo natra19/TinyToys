@@ -1,20 +1,24 @@
 //! The real desktop, over `tt_win`.
 
+use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+#[cfg(test)]
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
-use crate::ui::{QuickWindow, Tokens};
+use crate::ui::{Pk, Qa, QuickWindow, Tokens};
 use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::winit::platform::windows::{CornerPreference, WindowExtWindows};
 use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::winit_030::{EventResult, WinitWindowAccessor};
-use slint::{ComponentHandle, PhysicalPosition, Timer, Weak};
+use slint::{ComponentHandle, PhysicalPosition, Timer};
 use tt_core::quick_access::{Item, OpenWindow, Point, parse_pins};
 use tt_core::switcher::WindowList;
 use tt_win::focus::Target;
 use tt_win::shell_items::{self, Icon, Presence, ShellTarget};
+use tt_win::thumbnail;
 use tt_win::window_style::{
     Rect, cursor_position, monitor_at, move_window, set_tool_window, window_rect,
 };
@@ -24,9 +28,36 @@ use super::{
     Desktop, DialogDone, FocusTarget, Job, LaunchDone, Poster, RunningWindow, Screen, Shell, Signal,
 };
 
-/// The native window is made by the event loop shortly after `show`.
-const HANDLE_TRIES: u32 = 100;
-const HANDLE_WAIT: Duration = Duration::from_millis(5);
+/// Where an uncloaked cold/warm window sits until DWM cloaking is active.
+const OFF_SCREEN: i32 = -20_000;
+/// Safety bound in case winit coalesces the first redraw request.
+const REVEAL_FALLBACK: Duration = Duration::from_millis(50);
+
+#[cfg(test)]
+static REUSED_NATIVE: AtomicUsize = AtomicUsize::new(0);
+#[cfg(test)]
+static FALLBACK_REVEALS: AtomicUsize = AtomicUsize::new(0);
+
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct PresentStats {
+    pub(crate) reused_native: usize,
+    pub(crate) fallback_reveals: usize,
+}
+
+#[cfg(test)]
+pub(crate) fn reset_present_stats() {
+    REUSED_NATIVE.store(0, Ordering::Relaxed);
+    FALLBACK_REVEALS.store(0, Ordering::Relaxed);
+}
+
+#[cfg(test)]
+pub(crate) fn present_stats() -> PresentStats {
+    PresentStats {
+        reused_native: REUSED_NATIVE.load(Ordering::Relaxed),
+        fallback_reveals: FALLBACK_REVEALS.load(Ordering::Relaxed),
+    }
+}
 
 struct Previous(Target);
 
@@ -57,6 +88,27 @@ impl Desktop for System {
         })
     }
 
+    fn monitor_scales(&self) -> Vec<f32> {
+        let mut scales = Vec::new();
+        let mut seen = Vec::new();
+        if let Ok(displays) = tt_win::monitors::displays() {
+            for display in displays {
+                let scale = display.monitor.dpi as f32 / 96.0;
+                let key = (scale * 100.0).round() as u32;
+                if !seen.contains(&key) {
+                    seen.push(key);
+                    scales.push(scale);
+                }
+            }
+        }
+        if scales.is_empty()
+            && let Some(screen) = self.screen()
+        {
+            scales.push(screen.scale);
+        }
+        scales
+    }
+
     fn animations_enabled(&self) -> bool {
         shell_items::animations_enabled()
     }
@@ -67,28 +119,98 @@ impl Desktop for System {
         Some(Rc::new(Previous(target)))
     }
 
+    fn warm_window(&self, ui: &QuickWindow, ready: Box<dyn FnOnce(Option<isize>)>) {
+        ui.window()
+            .set_position(PhysicalPosition::new(OFF_SCREEN, OFF_SCREEN));
+        if ui.show().is_err() {
+            return ready(None);
+        }
+        let ui_task = ui.clone_strong();
+        let spawned = slint::spawn_local(async move {
+            let made = ui_task.window().winit_window().await;
+            let handle = made.ok().and_then(|_| native_handle(ui_task.window()));
+            if let Some(handle) = handle {
+                let _ = thumbnail::set_cloaked(handle, true);
+                style_once(&ui_task, handle);
+                frost(&ui_task, handle, tt_win::backdrop::apply);
+                tt_win::backdrop::keep_material(handle);
+            }
+            let _ = ui_task.hide();
+            ready(handle);
+        });
+        if spawned.is_err() {
+            let _ = ui.hide();
+        }
+    }
+
     fn present(
         &self,
         ui: &QuickWindow,
         (x, y, width, height): (i32, i32, i32, i32),
+        handle: isize,
         signal: Rc<dyn Fn(Signal)>,
     ) -> Result<(), slint::PlatformError> {
+        let started = Instant::now();
         let at = Rect {
             x,
             y,
             width,
             height,
         };
+        let previous = Target::foreground();
         let window = ui.window();
-        watch_focus(window, signal.clone());
-        window.set_position(PhysicalPosition::new(x, y));
-        // the event loop made the window, hidden, while the layout was being read
-        if let Some(handle) = native_handle(window) {
+        let hooks = install_hooks(ui, signal.clone());
+        let live_handle = (handle != 0)
+            .then_some(handle)
+            .filter(|&h| native_handle(window) == Some(h));
+        if let Some(handle) = live_handle {
+            #[cfg(test)]
+            REUSED_NATIVE.fetch_add(1, Ordering::Relaxed);
+            // Warm path: cloak, restore alpha, refresh material, place, show, paint, then uncloak.
+            let _ = thumbnail::set_cloaked(handle, true);
+            let _ = thumbnail::set_alpha(handle, 255);
             frost(ui, handle, tt_win::backdrop::apply);
+            tt_win::backdrop::keep_material(handle);
+            window.set_position(PhysicalPosition::new(x, y));
+            place_twice(handle, at);
+            arm_reveal(ui, handle, at, previous, signal, hooks, started);
+            window.show()?;
+            place_twice(handle, at);
+            window.request_redraw();
+            return Ok(());
         }
+        // Cold path: show off-screen, await native handle via winit_window(), cloak, style, paint, reveal.
+        window.set_position(PhysicalPosition::new(OFF_SCREEN, OFF_SCREEN));
         window.show()?;
-        take_focus_later(ui.as_weak(), at, signal, HANDLE_TRIES);
-        Ok(())
+        let ui = ui.clone_strong();
+        slint::spawn_local(async move {
+            let made = ui.window().winit_window().await;
+            let Some(handle) = made.ok().and_then(|_| native_handle(ui.window())) else {
+                signal(Signal::NoFocus);
+                return;
+            };
+            if !ui.window().is_visible() {
+                return;
+            }
+            let _ = thumbnail::set_cloaked(handle, true);
+            let _ = thumbnail::set_alpha(handle, 255);
+            style_once(&ui, handle);
+            frost(&ui, handle, tt_win::backdrop::apply);
+            tt_win::backdrop::keep_material(handle);
+            place_twice(handle, at);
+            arm_reveal(&ui, handle, at, previous, signal, hooks, started);
+            ui.window().request_redraw();
+        })
+        .map(drop)
+        .map_err(|error| slint::PlatformError::Other(error.to_string()))
+    }
+
+    fn hide_window(&self, ui: &QuickWindow, _handle: isize) {
+        ui.window()
+            .on_winit_window_event(|_, _| EventResult::Propagate);
+        if let Err(error) = ui.hide() {
+            tracing::warn!(%error, "popup not hidden");
+        }
     }
 
     fn resize(&self, window: isize, (x, y, width, height): (i32, i32, i32, i32)) {
@@ -254,40 +376,63 @@ fn frost(ui: &QuickWindow, window: isize, apply: impl FnOnce(isize, bool) -> boo
     tokens.set_glass(apply(window, tokens.get_dark()));
 }
 
-fn watch_focus(window: &slint::Window, signal: Rc<dyn Fn(Signal)>) {
-    let mut had_focus = false;
-    window.on_winit_window_event(move |_, event| {
+#[derive(Default)]
+struct WindowHooks {
+    had_focus: bool,
+    revealed: bool,
+    waiting_paint: bool,
+    reveal: Option<Box<dyn FnOnce()>>,
+}
+
+fn install_hooks(ui: &QuickWindow, signal: Rc<dyn Fn(Signal)>) -> Rc<RefCell<WindowHooks>> {
+    let hooks = Rc::new(RefCell::new(WindowHooks::default()));
+    let state = hooks.clone();
+    let weak = ui.as_weak();
+    ui.window().on_winit_window_event(move |_, event| {
         match event {
-            WindowEvent::Focused(true) => had_focus = true,
-            WindowEvent::Focused(false) if had_focus => {
-                let signal = signal.clone();
-                // the window must not be hidden from inside its own event
-                Timer::single_shot(Duration::ZERO, move || signal(Signal::FocusLost));
+            WindowEvent::RedrawRequested => {
+                let pending = {
+                    let mut h = state.borrow_mut();
+                    if h.waiting_paint {
+                        h.waiting_paint = false;
+                        h.reveal.take()
+                    } else {
+                        None
+                    }
+                };
+                if let Some(reveal) = pending {
+                    // Run on the next event-loop turn right after Slint finishes presenting this frame.
+                    Timer::single_shot(Duration::ZERO, reveal);
+                }
+            }
+            WindowEvent::Focused(true) => {
+                state.borrow_mut().had_focus = true;
+                if let Some(ui) = weak.upgrade()
+                    && !ui.global::<Qa>().get_card().shown
+                    && !ui.global::<Pk>().get_shown()
+                {
+                    ui.invoke_focus_filter();
+                }
+            }
+            WindowEvent::Focused(false) => {
+                let should_close = {
+                    let h = state.borrow();
+                    h.had_focus && h.revealed
+                };
+                if should_close {
+                    let signal = signal.clone();
+                    // the window must not be hidden from inside its own event
+                    Timer::single_shot(Duration::ZERO, move || signal(Signal::FocusLost));
+                }
             }
             _ => {}
         }
         EventResult::Propagate
     });
+    hooks
 }
 
-fn take_focus_later(ui: Weak<QuickWindow>, at: Rect, signal: Rc<dyn Fn(Signal)>, tries: u32) {
-    Timer::single_shot(HANDLE_WAIT, move || {
-        // the popup may be gone by now
-        let Some(strong) = ui.upgrade() else {
-            return;
-        };
-        if !strong.window().is_visible() {
-            return;
-        }
-        match native_handle(strong.window()) {
-            Some(handle) => take_focus(&strong, handle, at, &signal),
-            None if tries > 0 => take_focus_later(ui, at, signal, tries - 1),
-            None => signal(Signal::NoFocus),
-        }
-    });
-}
-
-fn take_focus(ui: &QuickWindow, handle: isize, at: Rect, signal: &Rc<dyn Fn(Signal)>) {
+fn style_once(ui: &QuickWindow, handle: isize) {
     ui.window().with_winit_window(|native| {
         native.set_skip_taskbar(true);
         native.set_corner_preference(CornerPreference::Round);
@@ -296,28 +441,98 @@ fn take_focus(ui: &QuickWindow, handle: isize, at: Rect, signal: &Rc<dyn Fn(Sign
     if let Err(error) = set_tool_window(handle) {
         tracing::warn!(%error, "popup not styled");
     }
-    // the size is wrong when the window was first made for another monitor's scale
-    if window_rect(handle).is_ok_and(|now| now != at)
-        && let Err(error) = move_window(handle, at)
-    {
-        tracing::warn!(%error, "popup not placed");
-    }
     // emoji for the filter arrive as two halves
     if let Err(error) = tt_win::text_input::join_surrogates(handle, tt_ui::char_typer(ui)) {
         tracing::warn!(%error, "emoji may not be typed into the popup");
     }
-    // in case the window did not exist yet when the popup was shown
-    if !ui.global::<Tokens<'_>>().get_glass() {
-        frost(ui, handle, tt_win::backdrop::apply);
+}
+
+fn place_twice(handle: isize, at: Rect) {
+    // twice: moving onto a monitor with another DPI changes the window size on the first call
+    for _ in 0..2 {
+        if window_rect(handle).is_ok_and(|now| now != at)
+            && let Err(error) = move_window(handle, at)
+        {
+            tracing::warn!(%error, "popup not placed");
+        }
     }
-    tt_win::backdrop::keep_material(handle);
-    // not winit's `focus_window`: it injects an Alt press that can stay down
-    // the Start menu and other flyouts are dismissed first
-    if tt_win::flyout::take(handle, &mut Target::foreground()) {
-        signal(Signal::Focused(handle));
-    } else {
-        signal(Signal::NoFocus);
+}
+
+fn arm_reveal(
+    ui: &QuickWindow,
+    handle: isize,
+    at: Rect,
+    previous: Option<Target>,
+    signal: Rc<dyn Fn(Signal)>,
+    hooks: Rc<RefCell<WindowHooks>>,
+    started: Instant,
+) {
+    let weak = ui.as_weak();
+    let hooks_for_reveal = hooks.clone();
+    let do_reveal = Rc::new(RefCell::new(Some(Box::new(move |from_fallback: bool| {
+        let Some(strong) = weak.upgrade() else {
+            return;
+        };
+        if !strong.window().is_visible() {
+            return;
+        }
+        {
+            let mut h = hooks_for_reveal.borrow_mut();
+            if h.revealed {
+                return;
+            }
+            h.revealed = true;
+            h.waiting_paint = false;
+            h.reveal = None;
+        }
+        #[cfg(test)]
+        if from_fallback {
+            FALLBACK_REVEALS.fetch_add(1, Ordering::Relaxed);
+        }
+        #[cfg(not(test))]
+        let _ = from_fallback;
+        place_twice(handle, at);
+        if let Err(error) = thumbnail::set_cloaked(handle, false) {
+            tracing::debug!(%error, "popup not uncloaked");
+        }
+        if let Err(error) = thumbnail::announce_pointer(handle) {
+            tracing::debug!(%error, "pointer not announced to the popup");
+        }
+        tt_win::backdrop::keep_material(handle);
+        let paint_ms = started.elapsed().as_millis() as u64;
+        // not winit's `focus_window`: it injects an Alt press that can stay down
+        // the Start menu and other flyouts are dismissed first
+        let mut prev = previous;
+        let focused = tt_win::flyout::take(handle, &mut prev);
+        tracing::debug!(
+            paint_ms,
+            present_ms = started.elapsed().as_millis() as u64,
+            focused,
+            "Quick Access presented"
+        );
+        if focused {
+            signal(Signal::Focused(handle));
+        } else {
+            signal(Signal::NoFocus);
+        }
+    }) as Box<dyn FnOnce(bool)>)));
+
+    let first = do_reveal.clone();
+    {
+        let mut h = hooks.borrow_mut();
+        h.waiting_paint = true;
+        h.reveal = Some(Box::new(move || {
+            if let Some(run) = first.borrow_mut().take() {
+                run(false);
+            }
+        }));
     }
+    // Safety fallback in case winit coalesced the redraw request.
+    Timer::single_shot(REVEAL_FALLBACK, move || {
+        if let Some(run) = do_reveal.borrow_mut().take() {
+            run(true);
+        }
+    });
 }
 
 #[cfg(test)]

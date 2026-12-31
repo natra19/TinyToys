@@ -1,20 +1,42 @@
 //! Writes the session and the layout into the window.
 
-use std::collections::HashMap;
+mod columns;
+mod columns_frame;
+mod folded;
+mod grid;
+mod open;
+mod render;
+
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::time::Instant;
 
 use slint::{ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
+use tt_core::settings::SwitcherLayout;
 use tt_core::switcher::text::item_name;
-use tt_core::switcher::{Frame, Kind, Layout, Mode, RectF, Scroll, Session, View as Shown, Window};
+use tt_core::switcher::{
+    ColumnMotion, ColumnPose, ColumnTarget, Frame, Kind, Layout, Mode, RectF, Scroll, Session,
+    TAB_INDENT_COL, TAB_ROW_HEIGHT, View as Shown, Window, WindowTabs, matching_tabs,
+};
 use tt_ui::pictures::{Bitmap, SHADOW_PADDING};
 use tt_win::process::Icon;
 
-use crate::preview::Wish;
+use crate::preview::{ColumnWish, Wish};
 use crate::system::{IconSizes, SizedIcon};
-use crate::ui::{GroupView, ItemView, SwitcherData, SwitcherWindow};
+use crate::ui::{
+    ColumnView, FoldAppView, GroupView, ItemView, SwitcherData, SwitcherWindow, TabMoreView,
+    TabView,
+};
+
+/// Live thumbnail targets returned by [`View::render`].
+pub(crate) enum RenderWishes {
+    SingleOrGrid(Vec<Wish>),
+    Columns(Vec<ColumnWish>),
+}
 
 /// Rows shown with a digit.
 const DIGITS: usize = 9;
+
 #[derive(Clone)]
 struct SlotPicture {
     icon: Image,
@@ -27,13 +49,83 @@ struct Pictures {
     preview: SlotPicture,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HitKind {
+    Window(isize),
+    Tab { window: isize, tab: usize },
+}
+
+#[derive(Clone, Copy)]
+struct HitTarget {
+    kind: HitKind,
+    rect: RectF,
+}
+
+fn format_more(above: usize, below: usize) -> slint::SharedString {
+    match (above, below) {
+        (0, 0) => Default::default(),
+        (0, b) => format!("+{b} more").into(),
+        (a, 0) => format!("\u{2191} {a} more").into(),
+        (a, b) => format!("\u{2191} {a} \u{b7} \u{2193} {b} more").into(),
+    }
+}
+
 pub(crate) struct View {
     frame: Frame,
+    motion: bool,
+    epoch: Instant,
     scroll: Scroll,
-    /// The window of each item of the model.
+    /// App index (into `WindowList::apps`) currently opened wide in `Columns` mode.
+    open_app: Option<usize>,
+    /// Last selected window per app index in `Columns` mode, so each slim column shows its
+    /// app's most recent / last-selected window and the open column keeps its own window
+    /// during the 80 ms hover dwell on another column.
+    app_preview_window: HashMap<usize, isize>,
+    /// Single-clock column + preview zoom motion engine (`Columns` mode).
+    column_motion: ColumnMotion,
+    /// Eligible preview window (`Some(id)` or `None` if minimized/off-screen) per visible
+    /// column `app_idx`, used on every frame tick of `column_motion`.
+    col_preview_targets: HashMap<usize, Option<isize>>,
+    /// The window each visible column stands for, whether it has a picture or not.
+    col_windows: HashMap<usize, isize>,
+    /// Owning `app_idx` of each visible `items` row in `Columns` mode.
+    col_item_owner: Vec<Option<usize>>,
+    /// Owning `app_idx` of visible `tabs` / `tab_mores` in `Columns` mode.
+    col_tab_owner: Option<usize>,
+    /// Apps currently backed by a live DWM thumbnail in `Columns` mode.
+    col_live_apps: HashSet<usize>,
+    /// Previously selected app index in `Columns` mode (so the per-column marker slides
+    /// vertically within one column and fades cleanly when moving to another column).
+    prev_sel_app: Option<usize>,
+    /// Last arranged `first_row` of the wide column in `Columns` mode.
+    wide_first_row: usize,
+    /// Last arranged `(first_column, top_count, bottom_count)` in `Columns` mode.
+    column_bands: (usize, usize, usize),
+    /// App indices (into `WindowList::apps`) currently unfolded in `List` / `Compact`.
+    unfolded_apps: Vec<usize>,
+    /// True during hover-unfold in `List`/`Compact` so `scroll.first` never shifts the hovered line.
+    pin_scroll: bool,
+    /// The last selection change came from the pointer: nothing scrolls or folds back.
+    pointer_driven: bool,
+    /// The windows whose tabs are open. Keys leave the selected one; the pointer only adds
+    /// to them, so that nothing above it moves.
+    open_tabs: Vec<isize>,
+    /// The window of each item of the `items` model.
     ids: Vec<isize>,
+    /// `(window_id, tab_index)` for each item of the `tabs` model.
+    tab_ids: Vec<(isize, usize)>,
+    /// Tabs that have already completed their initial glide-in entrance.
+    entered_tabs: HashSet<(isize, usize)>,
+    /// Most recent window of each app in `fold_apps` model (for `app-clicked`).
+    app_windows: Vec<Option<isize>>,
+    /// Visible hit targets in logical window coordinates (for pointer hover selection).
+    hits: Vec<HitTarget>,
+    columns: Rc<VecModel<ColumnView>>,
+    fold_apps: Rc<VecModel<FoldAppView>>,
     groups: Rc<VecModel<GroupView>>,
     items: Rc<VecModel<ItemView>>,
+    tabs: Rc<VecModel<TabView>>,
+    tab_mores: Rc<VecModel<TabMoreView>>,
     /// By app identity.
     icons: HashMap<String, Pictures>,
 }
@@ -52,7 +144,7 @@ fn image(icon: &Icon) -> Image {
     Image::from_rgba8(pixels)
 }
 
-/// Changes only the rows that differ, so that their elements stay.
+/// Changes only the rows that differ, so that their elements stay and animate cleanly.
 fn sync<T: Clone + PartialEq + 'static>(model: &VecModel<T>, rows: Vec<T>) {
     if model.row_count() != rows.len() {
         model.set_vec(rows);
@@ -78,9 +170,20 @@ fn pad_logical(side_px: u32, scale: f32) -> f32 {
 }
 
 impl View {
-    pub(crate) fn new(ui: &SwitcherWindow, frame: Frame, scale: f32, sizes: IconSizes) -> Self {
+    pub(crate) fn new(
+        ui: &SwitcherWindow,
+        frame: Frame,
+        scale: f32,
+        sizes: IconSizes,
+        motion: bool,
+        now: Instant,
+    ) -> Self {
+        let columns = Rc::new(VecModel::default());
+        let fold_apps = Rc::new(VecModel::default());
         let groups = Rc::new(VecModel::default());
         let items = Rc::new(VecModel::default());
+        let tabs = Rc::new(VecModel::default());
+        let tab_mores = Rc::new(VecModel::default());
         let body = frame.body();
         let data = ui.global::<SwitcherData<'_>>();
         data.set_scale(scale);
@@ -92,21 +195,99 @@ impl View {
         data.set_preview_shadow_pad(pad_logical(sizes.preview, scale));
         data.set_width(frame.width);
         data.set_height(frame.height);
+        data.set_layout_mode(match frame.mode {
+            SwitcherLayout::List => 0,
+            SwitcherLayout::Thumbnails => 1,
+            SwitcherLayout::Compact => 2,
+            SwitcherLayout::Columns => 3,
+        });
+        if let Some(g) = frame.grid {
+            data.set_card_height(g.card_height);
+            data.set_card_slot_pad(g.slot_pad);
+            data.set_card_slot_width(g.slot_width);
+            data.set_card_slot_height(g.slot_height);
+        }
+        if let Some(c) = frame.columns {
+            data.set_cols_rows_top(c.rows_top);
+            data.set_cols_preview_top(c.preview_top);
+            data.set_cols_preview_height(c.preview_height);
+            data.set_row_height(c.row_height);
+        } else {
+            data.set_row_height(frame.pitch - 2.0);
+            data.set_child_row_height((frame.pitch - 4.0).max(28.0) - 2.0);
+        }
+        data.set_tab_row_height(TAB_ROW_HEIGHT);
         data.set_single(frame.kind == Kind::Single);
         data.set_dense(frame.dense);
-        data.set_row_height(frame.pitch - 2.0);
         data.set_body_y(body.y);
         data.set_body_height(body.height);
+        data.set_columns(ModelRc::from(columns.clone()));
+        data.set_fold_apps(ModelRc::from(fold_apps.clone()));
         data.set_groups(ModelRc::from(groups.clone()));
         data.set_items(ModelRc::from(items.clone()));
+        data.set_tabs(ModelRc::from(tabs.clone()));
+        data.set_tab_mores(ModelRc::from(tab_mores.clone()));
         Self {
             frame,
+            motion,
+            epoch: now,
             scroll: Scroll::default(),
+            open_app: None,
+            app_preview_window: HashMap::new(),
+            column_motion: ColumnMotion::new(),
+            col_preview_targets: HashMap::new(),
+            col_windows: HashMap::new(),
+            col_item_owner: Vec::new(),
+            col_tab_owner: None,
+            col_live_apps: HashSet::new(),
+            prev_sel_app: None,
+            wide_first_row: 0,
+            column_bands: (0, 0, 0),
+            unfolded_apps: Vec::new(),
+            pin_scroll: false,
+            pointer_driven: false,
+            open_tabs: Vec::new(),
             ids: Vec::new(),
+            tab_ids: Vec::new(),
+            entered_tabs: HashSet::new(),
+            app_windows: Vec::new(),
+            hits: Vec::new(),
+            columns,
+            fold_apps,
             groups,
             items,
+            tabs,
+            tab_mores,
             icons: HashMap::new(),
         }
+    }
+
+    pub(crate) fn layout_mode(&self) -> SwitcherLayout {
+        self.frame.mode
+    }
+
+    pub(crate) fn open_app(&self) -> Option<usize> {
+        self.open_app
+    }
+
+    pub(crate) fn set_open_app(&mut self, app: Option<usize>) {
+        self.open_app = app;
+    }
+
+    pub(crate) fn wide_first_row(&self) -> usize {
+        self.wide_first_row
+    }
+
+    pub(crate) fn column_bands(&self) -> (usize, usize, usize) {
+        self.column_bands
+    }
+
+    pub(crate) fn now_ms(&self, now: Instant) -> f64 {
+        now.saturating_duration_since(self.epoch).as_secs_f64() * 1000.0
+    }
+
+    pub(crate) fn columns_motion_active(&self, now: Instant) -> bool {
+        self.frame.mode == SwitcherLayout::Columns && self.column_motion.is_active(self.now_ms(now))
     }
 
     pub(crate) fn add_icon(
@@ -124,30 +305,67 @@ impl View {
         self.icons.insert(identity, pictures);
     }
 
-    /// The window behind item `index` of the model.
+    /// The window behind item `index` of the `items` model.
     pub(crate) fn id(&self, index: i32) -> Option<isize> {
         self.ids.get(usize::try_from(index).ok()?).copied()
     }
 
-    /// Returns where the live preview should go.
-    pub(crate) fn render(&mut self, ui: &SwitcherWindow, session: &Session) -> Option<Wish> {
-        let shown = session.view();
-        let counts: Vec<usize> = shown.columns.iter().map(|c| c.windows.len()).collect();
-        let flat = shown.flat();
-        let at = session
-            .selected()
-            .and_then(|id| flat.iter().position(|&other| other == id));
-        let layout = self.frame.arrange(&counts, at, &mut self.scroll);
-        let picture = Picture {
-            session,
-            flat,
-            shown,
-            layout,
-        };
-        self.render_header(ui, session);
-        self.render_items(&picture);
-        self.render_groups(&picture);
-        self.render_pane(ui, &picture)
+    /// `(window, tab_index)` behind `index` of the `tabs` model.
+    pub(crate) fn tab_at(&self, index: i32) -> Option<(isize, usize)> {
+        self.tab_ids.get(usize::try_from(index).ok()?).copied()
+    }
+
+    /// The window pictured in the column of app `index`, minimized ones included.
+    pub(crate) fn column_window(&self, index: i32) -> Option<isize> {
+        let app = usize::try_from(index).ok()?;
+        self.col_windows.get(&app).copied()
+    }
+
+    /// The most recent window of app `index` of the `fold_apps` model.
+    pub(crate) fn app_window(&self, index: i32) -> Option<isize> {
+        self.app_windows
+            .get(usize::try_from(index).ok()?)
+            .copied()
+            .flatten()
+    }
+
+    /// The listed window or tab under logical client coordinate `(x, y)`, if any.
+    pub(crate) fn hit(&self, x: f32, y: f32) -> Option<HitKind> {
+        self.hit_rect_at(x, y).map(|(kind, _)| kind)
+    }
+
+    /// The hit target and its exact rectangle under logical client coordinate `(x, y)`.
+    pub(crate) fn hit_rect_at(&self, x: f32, y: f32) -> Option<(HitKind, RectF)> {
+        self.hits.iter().find_map(|target| {
+            let r = target.rect;
+            let inside = x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+            inside.then_some((target.kind, r))
+        })
+    }
+
+    /// True if any currently rendered tab row is awaiting its `entered = true` reveal flip.
+    pub(crate) fn has_unentered_tabs(&self) -> bool {
+        (0..self.tabs.row_count()).any(|i| {
+            self.tabs
+                .row_data(i)
+                .is_some_and(|row| row.shown && !row.entered)
+        })
+    }
+
+    /// Flips newly inserted tab rows from `entered = false` to `entered = true` so they
+    /// glide and fade in smoothly over 130 ms ease-out.
+    pub(crate) fn reveal_pending_tabs(&mut self) {
+        for index in 0..self.tabs.row_count() {
+            if let Some(mut row) = self.tabs.row_data(index)
+                && !row.entered
+            {
+                row.entered = true;
+                self.tabs.set_row_data(index, row);
+                if let Some(&key) = self.tab_ids.get(index) {
+                    self.entered_tabs.insert(key);
+                }
+            }
+        }
     }
 
     fn render_header(&self, ui: &SwitcherWindow, session: &Session) {
@@ -167,13 +385,11 @@ impl View {
     }
 
     fn item(&self, identity: &str, app: &str, window: &Window, for_caption: bool) -> ItemView {
-        let pictures = self
-            .icons
-            .get(identity)
-            .map(|p| if for_caption { &p.caption } else { &p.row });
+        let icon_set = self.icons.get(identity);
+        let pictures = icon_set.map(|p| if for_caption { &p.caption } else { &p.row });
+        let thumb_pic = icon_set.map(|p| &p.preview);
         ItemView {
             title: window.label.as_str().into(),
-            // the tooltip holds the full title
             full_title: window.title.as_str().into(),
             name: item_name(window, app).into(),
             minimized: window.minimized,
@@ -181,121 +397,9 @@ impl View {
             has_icon: pictures.is_some(),
             icon: pictures.map(|p| p.icon.clone()).unwrap_or_default(),
             shadow: pictures.map(|p| p.shadow.clone()).unwrap_or_default(),
+            thumb_icon: thumb_pic.map(|p| p.icon.clone()).unwrap_or_default(),
+            thumb_shadow: thumb_pic.map(|p| p.shadow.clone()).unwrap_or_default(),
             ..ItemView::default()
         }
-    }
-
-    fn render_items(&mut self, picture: &Picture<'_>) {
-        let mut ids = Vec::with_capacity(picture.session.list().len());
-        let mut rows = Vec::with_capacity(ids.capacity());
-        for app in &picture.session.list().apps {
-            for window in &app.windows {
-                let mut row = self.item(&app.identity, &app.name, window, false);
-                row.selected = picture.session.selected() == Some(window.id);
-                place_item(&mut row, picture, window.id);
-                ids.push(window.id);
-                rows.push(row);
-            }
-        }
-        self.ids = ids;
-        sync(&self.items, rows);
-    }
-
-    /// One element over the rows of each app, so that screen readers hear the group.
-    fn render_groups(&self, picture: &Picture<'_>) {
-        let apps = &picture.session.list().apps;
-        let mut start = 0;
-        let mut groups = Vec::with_capacity(picture.shown.columns.len());
-        for (c, column) in picture.shown.columns.iter().enumerate() {
-            let end = start + column.windows.len();
-            let visible = (start..end)
-                .filter_map(|flat| flat.checked_sub(picture.layout.first))
-                .filter_map(|i| picture.layout.rows.get(i))
-                .map(|row| row.rect);
-            // a group split over two lanes is told by its first part
-            let area = visible.reduce(|a, b| {
-                if a.x == b.x {
-                    RectF {
-                        height: b.y + b.height - a.y,
-                        ..a
-                    }
-                } else {
-                    a
-                }
-            });
-            let area = area.or_else(|| picture.layout.pane.map(|pane| pane.caption));
-            if let (Some(area), Some(app)) = (area, apps.get(column.app)) {
-                groups.push(GroupView {
-                    id: format!("sw-app-{c}").into(),
-                    name: app.name.as_str().into(),
-                    x: area.x,
-                    y: area.y,
-                    width: area.width,
-                    height: area.height,
-                });
-            }
-            start = end;
-        }
-        sync(&self.groups, groups);
-    }
-
-    fn render_pane(&self, ui: &SwitcherWindow, picture: &Picture<'_>) -> Option<Wish> {
-        let data = ui.global::<SwitcherData<'_>>();
-        data.set_lane_line(picture.layout.lane_line.unwrap_or_default());
-        let pane = picture.layout.pane;
-        data.set_pane_line(pane.and_then(|p| p.line).unwrap_or_default());
-        let selected = picture.session.selected();
-        let found = selected.and_then(|id| picture.session.list().window(id));
-        data.set_has_preview(found.is_some() && pane.is_some());
-        let ((app, window), pane) = found.zip(pane)?;
-        data.set_caption_x(pane.caption.x);
-        data.set_caption_y(pane.caption.y);
-        data.set_caption_width(pane.caption.width);
-        data.set_caption_app(app.name.as_str().into());
-        let mut caption = self.item(&app.identity, &app.name, window, true);
-        let index = self.ids.iter().position(|&id| id == window.id);
-        if let Some(row) = index.and_then(|i| self.items.row_data(i)) {
-            caption.id = row.id;
-            caption.digit = row.digit;
-        }
-        data.set_caption(caption);
-        let preview_pic = self.icons.get(&app.identity).map(|p| &p.preview);
-        data.set_preview_has_icon(preview_pic.is_some());
-        data.set_preview_icon(preview_pic.map(|p| p.icon.clone()).unwrap_or_default());
-        data.set_preview_shadow(preview_pic.map(|p| p.shadow.clone()).unwrap_or_default());
-        data.set_preview_x(pane.slot.x);
-        data.set_preview_y(pane.slot.y);
-        data.set_preview_width(pane.slot.width);
-        data.set_preview_height(pane.slot.height);
-        data.set_preview_minimized(window.minimized);
-        (!window.minimized && window.on_screen).then_some(Wish {
-            window: window.id,
-            area: pane.slot,
-        })
-    }
-}
-
-/// The row's place, id and digit. With one window the caption carries them instead.
-fn place_item(row: &mut ItemView, picture: &Picture<'_>, window: isize) {
-    let Some(flat) = picture.flat.iter().position(|&id| id == window) else {
-        return;
-    };
-    let placed = flat
-        .checked_sub(picture.layout.first)
-        .and_then(|i| picture.layout.rows.get(i));
-    // no rows at all: the one window of the opening
-    if placed.is_none() && !picture.layout.rows.is_empty() {
-        return;
-    }
-    row.id = format!("sw-item-{flat}").into();
-    if flat < DIGITS {
-        row.digit = (flat + 1).to_string().into();
-    }
-    if let Some(placed) = placed {
-        row.shown = true;
-        row.rule = placed.rule;
-        row.x = placed.rect.x;
-        row.y = placed.rect.y;
-        row.width = placed.rect.width;
     }
 }

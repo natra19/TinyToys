@@ -9,6 +9,65 @@ export struct GroupView {
     height: length,
 }
 
+export struct ColumnView {
+    id: string,
+    name: string,
+    icon: image,
+    shadow: image,
+    preview-icon: image,
+    preview-shadow: image,
+    has-icon: bool,
+    hue: int,
+    wide: bool,
+    shown: bool,
+    preview-minimized: bool,
+    // True when Windows is drawing a live DWM thumbnail in this column's preview slot.
+    preview-live: bool,
+    // Preview slot relative to this column's top-left, driven on the single motion clock.
+    preview-x: length,
+    preview-y: length,
+    preview-width: length,
+    preview-height: length,
+    preview-opacity: float,
+    slim-width: length,
+    has-selection: bool,
+    marker-slide: bool,
+    selection-x: length,
+    selection-y: length,
+    selection-width: length,
+    selection-height: length,
+    more-label: string,
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+}
+
+export struct FoldAppView {
+    id: string,
+    name: string,
+    full-title: string,
+    accessible: string,
+    digit: string,
+    count: int,
+    badge: string,
+    tab-badge: string,
+    unfolded: bool,
+    selected: bool,
+    shown: bool,
+    minimized: bool,
+    warning: bool,
+    icon: image,
+    shadow: image,
+    has-icon: bool,
+    more-label: string,
+    more-y: length,
+    x: length,
+    y: length,
+    width: length,
+    children-height: length,
+}
+
 export struct ItemView {
     id: string,
     title: string,
@@ -21,11 +80,45 @@ export struct ItemView {
     warning: bool,
     selected: bool,
     shown: bool,
+    // in the Columns layout: one line in the wide column, up to two in a slim one
+    wide: bool,
     // a group starts here: a hairline above
     rule: bool,
     icon: image,
     shadow: image,
+    thumb-icon: image,
+    thumb-shadow: image,
     has-icon: bool,
+    // Windows draws a live thumbnail in this card's slot (Thumbnails layout)
+    thumb-live: bool,
+    // Number of tabs in this window once known ("3", "40", "40+"), empty until loaded
+    tab-badge: string,
+    // Settled width for Columns text layout so titles never reflow during column motion
+    target-width: length,
+    x: length,
+    y: length,
+    width: length,
+}
+
+export struct TabView {
+    id: string,
+    title: string,
+    full-title: string,
+    name: string,
+    active: bool,
+    selected: bool,
+    shown: bool,
+    // Flips false -> true on next tick when newly inserted with motion enabled, so tabs
+    // glide smoothly out from under their parent window row while fading in.
+    entered: bool,
+    x: length,
+    y: length,
+    anchor-y: length,
+    width: length,
+}
+
+export struct TabMoreView {
+    label: string,
     x: length,
     y: length,
     width: length,
@@ -41,6 +134,33 @@ export global SwitcherData {
     in property <length> preview-shadow-pad: 10px;
     in property <length> width: 999px;
     in property <length> height: 520px;
+    // 0 = list and preview, 1 = thumbnails grid, 2 = compact list, 3 = spotlight columns
+    in property <int> layout-mode: 0;
+    in property <length> card-height: 200px;
+    in property <length> card-slot-pad: 10px;
+    in property <length> card-slot-width: 200px;
+    in property <length> card-slot-height: 125px;
+    in property <string> page-label;
+    // Columns layout state
+    in property <[ColumnView]> columns;
+    in property <length> cols-rows-top: 252px;
+    in property <length> cols-preview-top: 40px;
+    in property <length> cols-preview-height: 200px;
+    in property <string> cols-more-left;
+    in property <string> cols-more-right;
+    // Folding List / Compact state
+    in property <[FoldAppView]> fold-apps;
+    in property <length> child-row-height: 32px;
+    // Tab rows (Columns, List, Compact)
+    in property <[TabView]> tabs;
+    in property <[TabMoreView]> tab-mores;
+    in property <length> tab-row-height: 24px;
+    // Sliding selection marker (List, Compact, and Columns)
+    in property <bool> has-selection;
+    in property <length> selection-x;
+    in property <length> selection-y;
+    in property <length> selection-width;
+    in property <length> selection-height: 36px;
     // Windows animation effects
     in property <bool> motion;
     // set at the first paint: everything fades in
@@ -75,8 +195,9 @@ export global SwitcherData {
     in property <length> preview-y;
     in property <length> preview-width;
     in property <length> preview-height;
-    // Windows draws the thumbnail there: nothing of ours is under it then
+    // Windows draws the thumbnail there; while fading in, keep stand-in underneath.
     in property <bool> preview-live;
+    in property <bool> preview-fading;
     in property <bool> preview-minimized;
     in property <string> empty-title;
     in property <string> empty-help;
@@ -84,6 +205,9 @@ export global SwitcherData {
     callback query-edited(string);
     callback search-clicked();
     callback item-clicked(int);
+    callback app-clicked(int);
+    callback tab-clicked(int);
+    callback column-clicked(int);
     // the worker left something in the inbox
     callback loaded();
 }

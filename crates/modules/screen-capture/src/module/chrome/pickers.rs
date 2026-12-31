@@ -5,7 +5,7 @@
 //! runs before the panel opens, and everything stops or unregisters on drop. Window titles
 //! never reach any log.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -23,7 +23,7 @@ use tt_ui::{ToolWindow, apply_theme, create_tool_window};
 use tt_win::thumbnail::Thumbnail;
 
 use super::bind::{image, keys};
-use super::shown::{Home, Shown, keep_in_work, move_to, reveal};
+use super::shown::{Home, Shown, keep_in_work_live, move_to, reveal};
 use super::{Chromes, Send, physical};
 use crate::flow::{Action, Input, Monitor};
 use crate::overlay::Event;
@@ -36,11 +36,14 @@ const PREVIEW_INSET: f32 = 6.0;
 
 pub(super) struct ScreenPickerState {
     pub(super) model: ScreenPicker,
+    pub(super) monitor: Rc<Cell<Monitor>>,
+    pub(super) work: Rc<Cell<Rect>>,
     pub(super) dragged: Rc<RefCell<Option<Point>>>,
 }
 
 pub(super) struct WindowPickerState {
     pub(super) monitor: Monitor,
+    pub(super) work: Rc<Cell<Rect>>,
     pub(super) all: Vec<WindowEntry>,
     pub(super) visible: Vec<WindowEntry>,
     pub(super) query: String,
@@ -86,6 +89,7 @@ pub(in crate::module) fn set_screen_picker(window: &ScreenPickerWindow, picker: 
                 height: tile.height,
                 preview,
                 active: picker.active == ScreenPick::Monitor(i),
+                ticked: picker.ticked.contains(&i),
             }
         })
         .collect();
@@ -94,6 +98,7 @@ pub(in crate::module) fn set_screen_picker(window: &ScreenPickerWindow, picker: 
     window.set_all_preview(all_preview);
     window.set_all_size(picker.map.all_size_text().into());
     window.set_all_active(picker.active == ScreenPick::All);
+    window.set_ticked_count(i32::try_from(picker.ticked.len()).unwrap_or(0));
 }
 
 /// Builds a `WindowPickItem` row for `entry`.
@@ -347,6 +352,8 @@ impl Chromes {
                 if shown.model.dragged.borrow().is_none()
                     && shown.model.model.monitor != picker.monitor
                 {
+                    shown.model.monitor.set(picker.monitor);
+                    shown.model.work.set(picker.monitor.work);
                     let size = physical(
                         shown.window.get_natural_width(),
                         shown.window.get_natural_height(),
@@ -371,6 +378,14 @@ impl Chromes {
             }
         });
         let send = self.send.clone();
+        window.on_toggle_screen(move |idx| {
+            if let Ok(idx) = usize::try_from(idx) {
+                send(Event::Input(Input::Do(Action::ToggleScreen(idx))));
+            }
+        });
+        let send = self.send.clone();
+        window.on_take_ticked(move || send(Event::Input(Input::Do(Action::TakeTickedScreens))));
+        let send = self.send.clone();
         window.on_pick_all(move || send(Event::Input(Input::Do(Action::PickAllScreens))));
         let send = self.send.clone();
         window.on_hover_screen(move |idx| {
@@ -390,12 +405,14 @@ impl Chromes {
         window.on_hover_none(move || send(Event::Input(Input::Do(Action::HoverScreen(None)))));
         window.on_key(keys(&self.send));
         let dragged = Rc::new(RefCell::new(None));
+        let monitor = Rc::new(Cell::new(picker.monitor));
+        let work = Rc::new(Cell::new(picker.monitor.work));
         let weak = window.as_weak();
-        let monitor = picker.monitor;
+        let monitor_cb = Rc::clone(&monitor);
         let dragged_cb = Rc::clone(&dragged);
         window.on_drag(move |dx, dy| {
             if let Some(window) = weak.upgrade() {
-                drag_panel(&window, monitor, &dragged_cb, dx, dy);
+                drag_panel(&window, monitor_cb.get(), &dragged_cb, dx, dy);
             }
         });
         let size = physical(
@@ -404,12 +421,14 @@ impl Chromes {
             picker.monitor,
         );
         let at = panel_place(picker.monitor, size);
-        keep_in_work(&window, picker.monitor.work);
+        keep_in_work_live(&window, Rc::clone(&work));
         reveal(&window, at, &self.send);
         self.screen_picker = Some(Shown {
             window,
             model: ScreenPickerState {
                 model: picker,
+                monitor,
+                work,
                 dragged,
             },
             home: self.home.clone(),
@@ -436,6 +455,7 @@ impl Chromes {
             }
             if state.dragged.borrow().is_none() && state.monitor != picker.monitor {
                 state.monitor = picker.monitor;
+                state.work.set(picker.monitor.work);
                 let size = physical(
                     shown.window.get_natural_width(),
                     shown.window.get_natural_height(),
@@ -459,8 +479,10 @@ impl Chromes {
         let model = fill_window_picker(&window, &picker.windows, initial_selected, &icons, "");
         let cancel = Arc::new(AtomicBool::new(false));
         let dragged = Rc::new(RefCell::new(None));
+        let work = Rc::new(Cell::new(picker.monitor.work));
         let state = Rc::new(RefCell::new(WindowPickerState {
             monitor: picker.monitor,
+            work: Rc::clone(&work),
             all: picker.windows.clone(),
             visible: picker.windows.clone(),
             query: String::new(),
@@ -472,7 +494,7 @@ impl Chromes {
             dragged: Rc::clone(&dragged),
         }));
 
-        wire_window_picker(&window, &state, &self.send, picker.monitor);
+        wire_window_picker(&window, &state, &self.send);
 
         let size = physical(
             window.get_natural_width(),
@@ -480,7 +502,7 @@ impl Chromes {
             picker.monitor,
         );
         let at = panel_place(picker.monitor, size);
-        keep_in_work(&window, picker.monitor.work);
+        keep_in_work_live(&window, work);
         reveal(&window, at, &self.send);
 
         // Once the native HWND exists, register the initial DWM thumbnail.
@@ -540,7 +562,6 @@ fn wire_window_picker(
     window: &WindowPickerWindow,
     state: &Rc<RefCell<WindowPickerState>>,
     send: &Send,
-    monitor: Monitor,
 ) {
     let weak = window.as_weak();
     let st = Rc::clone(state);
@@ -634,7 +655,10 @@ fn wire_window_picker(
         let Some(window) = weak.upgrade() else {
             return;
         };
-        let dragged = Rc::clone(&st.borrow().dragged);
+        let (dragged, monitor) = {
+            let st = st.borrow();
+            (Rc::clone(&st.dragged), st.monitor)
+        };
         drag_panel(&window, monitor, &dragged, dx, dy);
     });
 }

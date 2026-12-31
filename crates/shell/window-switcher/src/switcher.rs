@@ -9,13 +9,14 @@ use std::time::Instant;
 
 use slint::Timer;
 use tt_core::Hotkey;
-use tt_core::switcher::{Event, Open, Session};
+use tt_core::switcher::{Event, Open, PointerGuard, Session};
 use tt_ui::apply_theme;
 use tt_win::window_style::Rect;
 
 use crate::Host;
 use crate::preview::Preview;
 use crate::system::{Live, Loaded, System};
+use crate::tabs::TabLoader;
 use crate::ui::{SwitcherWindow, Tokens};
 use crate::view::View;
 
@@ -38,12 +39,20 @@ pub(crate) struct Opening {
     pub(crate) session: RefCell<Session>,
     pub(crate) view: RefCell<View>,
     pub(crate) preview: RefCell<Preview>,
+    pub(crate) tabs: RefCell<TabLoader>,
     pub(crate) handle: Cell<Option<isize>>,
     /// Painted: uncloaked.
     pub(crate) revealed: Cell<bool>,
     /// Events that arrived while another one was being carried out.
     queue: RefCell<VecDeque<Event>>,
     running: Cell<bool>,
+    /// Tracks real pointer motion so a resting pointer or reflow never steals selection.
+    pub(crate) pointer: RefCell<PointerGuard>,
+    /// Latest pointer coordinate inside the popup (logical px) while pointer-active, used to
+    /// prevent newly arrived tabs from shifting the row under a resting pointer.
+    pub(crate) pointer_pos: Cell<Option<(f32, f32)>>,
+    /// True when the latest selection change came from pointer hover (for preview coalescing).
+    pub(crate) from_hover: Cell<bool>,
     /// The window in front when the switcher opened.
     pub(crate) original: isize,
     pub(crate) chord: Hotkey,
@@ -52,6 +61,13 @@ pub(crate) struct Opening {
     pub(crate) motion: bool,
     pub(crate) paint_timer: Timer,
     pub(crate) retry_timer: Timer,
+    /// 80 ms hover dwell before opening a slim column in `Columns` layout.
+    pub(crate) column_open_timer: Timer,
+    /// Zero-delay timer that flips newly inserted tab rows from `entered = false` to `true`.
+    pub(crate) tab_reveal_timer: Timer,
+    /// Single 60 Hz frame clock driving `Columns` card/preview motion and cross-fades;
+    /// stopped immediately when settled or closed.
+    pub(crate) motion_timer: Timer,
     pub(crate) composing: Cell<bool>,
     /// Filled by the worker; it goes with the opening, so late results are dropped.
     pub(crate) inbox: Arc<Mutex<Vec<Loaded>>>,
@@ -74,7 +90,11 @@ impl Switcher {
     /// `chord` is the registered forward hotkey, `at` when Windows delivered the press.
     pub fn press(&self, open: Open, chord: Hotkey, at: Instant) {
         self.0.guard(|inner| match inner.current() {
-            Some(opening) => inner.feed(&opening, Event::Hotkey(open)),
+            Some(opening) => {
+                opening.pointer_pos.set(None);
+                inner.flush_deferred_tabs(&opening);
+                inner.feed(&opening, Event::Hotkey(open));
+            }
             None => inner.open(open, chord, at),
         });
     }
@@ -130,6 +150,8 @@ impl Inner {
 
     /// Every way in from outside: a panic closes the switcher and leaves the app running.
     pub(crate) fn guard(self: &Rc<Self>, run: impl FnOnce(&Rc<Self>)) {
+        // kept here: a panic while closing comes after `current` was emptied
+        let open = self.current.try_borrow().ok().and_then(|c| c.clone());
         if catch_unwind(AssertUnwindSafe(|| run(self))).is_ok() {
             return;
         }
@@ -138,8 +160,21 @@ impl Inner {
             .current
             .try_borrow_mut()
             .ok()
-            .and_then(|mut current| current.take());
+            .and_then(|mut current| current.take())
+            .or(open);
         if let Some(opening) = opening {
+            // Release all DWM thumbnails and cancel any tab reads immediately even on panic.
+            if let Ok(mut preview) = opening.preview.try_borrow_mut() {
+                preview.release();
+            }
+            if let Ok(mut tabs) = opening.tabs.try_borrow_mut() {
+                tabs.cancel_all();
+            }
+            opening.paint_timer.stop();
+            opening.retry_timer.stop();
+            opening.column_open_timer.stop();
+            opening.tab_reveal_timer.stop();
+            opening.motion_timer.stop();
             self.dispose_later(opening);
         }
     }

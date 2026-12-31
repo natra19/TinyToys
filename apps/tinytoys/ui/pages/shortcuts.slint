@@ -70,6 +70,16 @@ export component ShortcutsPage inherits PageBody {
             toggled(value) => { AppState.filter-attention(value); }
         }
     }
+    if AppState.shell-rows.length > 2 && AppState.shell-rows[2].shown: VerticalLayout {
+        GroupTitle {
+            text: "TinyToys";
+            icon: Icons.home;
+            tint: Tokens.text2;
+        }
+        RowList {
+            Line { data: AppState.shell-rows[2]; hue: Tool.app; on: true; }
+        }
+    }
     if AppState.shell-rows.length > 0 && AppState.shell-rows[0].shown: VerticalLayout {
         GroupTitle {
             text: "Quick Access";

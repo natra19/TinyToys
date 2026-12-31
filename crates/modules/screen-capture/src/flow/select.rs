@@ -20,6 +20,7 @@ impl Flow {
             Stage::Pick {
                 press: Some(press),
                 dragging,
+                ..
             } => {
                 let far = press.x.abs_diff(at.x).max(press.y.abs_diff(at.y)) >= threshold;
                 // Window and Screen modes never drag a free area.
@@ -50,7 +51,7 @@ impl Flow {
         Step::Stay
     }
 
-    pub(super) fn pressed(&mut self, at: Point, clicks: u8) -> Step {
+    pub(super) fn pressed(&mut self, at: Point, clicks: u8, control: bool) -> Step {
         if self.discard.is_some() {
             return Step::Stay;
         }
@@ -62,6 +63,7 @@ impl Flow {
             Stage::Pick { .. } => {
                 self.stage = Stage::Pick {
                     press: Some(self.pointer),
+                    press_control: control,
                     dragging: false,
                 };
                 Step::Stay
@@ -107,15 +109,20 @@ impl Flow {
             self.unselect();
             self.stage = Stage::Pick {
                 press: Some(self.pointer),
+                press_control: false,
                 dragging: false,
             };
         }
         Step::Stay
     }
 
-    /// A window capture with drawings keeps its size and place.
+    /// A window capture or masked multi-screen set with drawings keeps its size and place.
     pub(super) fn locked(&self) -> bool {
-        self.has_drawings() && self.selection.as_ref().is_some_and(|s| s.window.is_some())
+        self.has_drawings()
+            && self
+                .selection
+                .as_ref()
+                .is_some_and(|s| s.window.is_some() || s.screens.is_some())
     }
 
     pub(super) fn handle_under(&self, at: Point) -> Option<Handle> {
@@ -138,35 +145,47 @@ impl Flow {
         self.set_rect(new);
     }
 
-    /// A window capture that is moved or resized becomes an ordinary area of the screen.
+    /// Moving or resizing a window capture or a masked screen set turns it into an ordinary
+    /// area of the screen, visibly dropping the mask.
     fn set_rect(&mut self, rect: Rect) {
         if self.selection.as_ref().is_none_or(|s| s.rect == rect) {
             return;
         }
-        if self.selection.as_ref().is_some_and(|s| s.window.is_some()) {
+        if self
+            .selection
+            .as_ref()
+            .is_some_and(|s| s.window.is_some() || s.screens.is_some())
+        {
             self.drop_editor();
             self.restore_window();
         }
         if let Some(selection) = &mut self.selection {
+            selection.screens = None;
             selection.rect = rect;
         }
     }
 
-    pub(super) fn released(&mut self, at: Point) -> Step {
+    pub(super) fn released(&mut self, at: Point, control: bool) -> Step {
         self.pointer = self.bounds.nearest(at);
         match &mut self.stage {
-            Stage::Pick { press, dragging } => {
+            Stage::Pick {
+                press,
+                press_control,
+                dragging,
+            } => {
                 let dragged = *dragging;
+                let ctrl = *press_control || control;
                 let Some(start) = press.take() else {
                     return Step::Stay;
                 };
+                *press_control = false;
                 *dragging = false;
                 if dragged {
                     let rect = Rect::spanning(start, self.pointer);
                     self.select(rect, None, false);
                     self.picked()
                 } else {
-                    self.take_at(self.pointer)
+                    self.take_at(self.pointer, ctrl)
                 }
             }
             Stage::Selected { drag } => {
@@ -185,8 +204,13 @@ impl Flow {
 
     pub(super) fn drag_lost(&mut self) -> Step {
         match &mut self.stage {
-            Stage::Pick { press, dragging } => {
+            Stage::Pick {
+                press,
+                press_control,
+                dragging,
+            } => {
                 *press = None;
+                *press_control = false;
                 *dragging = false;
             }
             Stage::Selected { drag } => *drag = None,
@@ -200,10 +224,23 @@ impl Flow {
     }
 
     /// The window or screen at `at`, or the monitor when there is none.
-    pub(super) fn take_at(&mut self, at: Point) -> Step {
+    pub(super) fn take_at(&mut self, at: Point, control: bool) -> Step {
         if self.mode == Mode::Screen {
-            let monitor = self.monitor(at).bounds;
-            self.select(monitor, None, false);
+            let index = self.screen_map.index_at(at).or_else(|| {
+                let bounds = self.monitor(at).bounds;
+                self.screen_map
+                    .tiles
+                    .iter()
+                    .position(|tile| tile.bounds() == bounds)
+            });
+            if let Some(index) = index {
+                if control || !self.screen_ticked.is_empty() {
+                    self.toggle_screen(index);
+                } else {
+                    let bounds = self.screen_map.tiles[index].bounds();
+                    self.select(bounds, None, false);
+                }
+            }
             return Step::Stay;
         }
         match self.window_at(at) {
@@ -308,13 +345,60 @@ impl Flow {
     }
 
     pub(super) fn select(&mut self, rect: Rect, window: Option<Picture>, blocked: bool) {
+        self.select_with_screens(rect, window, None, blocked);
+    }
+
+    pub(super) fn select_with_screens(
+        &mut self,
+        rect: Rect,
+        window: Option<Picture>,
+        screens: Option<Vec<Rect>>,
+        blocked: bool,
+    ) {
         self.drop_editor();
         self.selection = Some(Selection {
             rect,
             window,
+            screens,
             blocked,
         });
         self.stage = Stage::Selected { drag: None };
+    }
+
+    pub(super) fn toggle_screen(&mut self, index: usize) {
+        if index >= self.screen_map.tiles.len() {
+            return;
+        }
+        if let Some(pos) = self.screen_ticked.iter().position(|&i| i == index) {
+            self.screen_ticked.remove(pos);
+        } else {
+            self.screen_ticked.push(index);
+            self.screen_ticked.sort_unstable();
+        }
+        self.screen_focus = crate::pick::ScreenPick::Monitor(index);
+    }
+
+    pub(super) fn take_ticked_screens(&mut self) {
+        if self.screen_ticked.is_empty() {
+            return;
+        }
+        let Some(rect) = self.screen_map.bounds_of(&self.screen_ticked) else {
+            return;
+        };
+        let all_ticked = self.screen_ticked.len() == self.screen_map.tiles.len();
+        let one_ticked = self.screen_ticked.len() == 1;
+        let allowed: Vec<Rect> = self
+            .screen_ticked
+            .iter()
+            .filter_map(|&i| self.screen_map.tiles.get(i).map(|t| t.bounds()))
+            .collect();
+        self.screen_ticked.clear();
+        self.unselect();
+        if all_ticked || one_ticked {
+            self.select(rect, None, false);
+        } else {
+            self.select_with_screens(rect, None, Some(allowed), false);
+        }
     }
 
     pub(super) fn select_screen(&mut self) {
@@ -324,7 +408,27 @@ impl Flow {
     }
 
     pub(super) fn select_last_region(&mut self) {
-        let Some(rect) = self.last_region.and_then(|r| r.intersect(self.bounds)) else {
+        let Some(last) = self.last_region.clone() else {
+            return;
+        };
+        if let Some(allowed) = last.screens {
+            let present: Vec<Rect> = self
+                .desk
+                .monitors()
+                .iter()
+                .map(|m| m.bounds)
+                .filter(|b| allowed.contains(b))
+                .collect();
+            let joined = present.iter().fold(Rect::default(), |all, &b| all.union(b));
+            let Some(rect) = last.rect.intersect(joined) else {
+                return;
+            };
+            self.unselect();
+            let screens = (present.len() < self.desk.monitors().len()).then_some(present);
+            self.select_with_screens(rect, None, screens, false);
+            return;
+        }
+        let Some(rect) = last.rect.intersect(self.bounds) else {
             return;
         };
         self.unselect();
@@ -335,6 +439,7 @@ impl Flow {
         self.unselect();
         self.mode = mode;
         self.screen_hover = None;
+        self.screen_ticked.clear();
         self.window_hover = None;
         if mode == Mode::Screen {
             if let Some(idx) = self.screen_map.index_at(self.pointer) {
@@ -429,14 +534,33 @@ impl Flow {
                 }
             }
             Action::PickScreen(index) => {
-                if let Some(tile) = self.screen_map.tiles.get(index) {
+                if !self.screen_ticked.is_empty() {
+                    self.toggle_screen(index);
+                } else if let Some(tile) = self.screen_map.tiles.get(index) {
                     let bounds = tile.bounds();
                     self.unselect();
                     self.select(bounds, None, false);
                 }
                 Step::Stay
             }
+            Action::ToggleScreen(index) => {
+                self.toggle_screen(index);
+                Step::Stay
+            }
+            Action::ToggleAllScreens => {
+                if self.screen_ticked.len() == self.screen_map.tiles.len() {
+                    self.screen_ticked.clear();
+                } else {
+                    self.screen_ticked = (0..self.screen_map.tiles.len()).collect();
+                }
+                Step::Stay
+            }
+            Action::TakeTickedScreens => {
+                self.take_ticked_screens();
+                Step::Stay
+            }
             Action::PickAllScreens => {
+                self.screen_ticked.clear();
                 let all = self.bounds;
                 self.unselect();
                 self.select(all, None, false);

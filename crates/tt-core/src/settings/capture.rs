@@ -90,6 +90,8 @@ pub struct ScreenCapture {
     pub card_hotkey: Option<Hotkey>,
     /// The tool takes Print Screen, Alt+Print Screen, Win+Shift+S and Win+Shift+R.
     pub use_windows_keys: bool,
+    /// The user has answered whether TinyToys should take the Windows capture keys.
+    pub windows_keys_asked: bool,
     /// Captures the window in front; unassigned by default, as Alt+Print Screen does it.
     #[serde(with = "optional")]
     pub capture_window_hotkey: Option<Hotkey>,
@@ -131,7 +133,8 @@ impl Default for ScreenCapture {
             capture_hotkey: Some(built_in("Win+Shift+Z")),
             repeat_hotkey: None,
             card_hotkey: None,
-            use_windows_keys: true,
+            use_windows_keys: false,
+            windows_keys_asked: false,
             capture_window_hotkey: None,
             show_card: true,
             auto_save: false,

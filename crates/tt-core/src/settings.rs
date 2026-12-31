@@ -22,7 +22,7 @@ pub use performance::{
     HistoryDays, Overlay, OverlayCorner, OverlayLayout, OverlayMonitor, OverlayShow, OverlaySize,
     Performance, PerformanceTab, UpdateSeconds,
 };
-pub use shell::{QuickAccess, WindowSwitcher};
+pub use shell::{QuickAccess, SwitcherLayout, WindowSwitcher};
 pub use store::{Loaded, SettingsError, SettingsStore};
 pub use tables::{AdvancedCopy, AlwaysOnTop, Awake, ColorPicker, DeskNotes, General};
 pub use values::{
@@ -65,13 +65,15 @@ impl Settings {
     /// Every setting back to its default. Unknown keys and tables stay.
     pub fn reset(&mut self) {
         let document = std::mem::take(&mut self.document);
-        // not a preference: it records a change TinyToys made in Windows
+        // not preferences: they record a change made in Windows or a one-time answer
         let fps_added_by_app = self.performance.fps_added_by_app;
+        let windows_keys_asked = self.screen_capture.windows_keys_asked;
         *self = Self {
             document,
             ..Self::default()
         };
         self.performance.fps_added_by_app = fps_added_by_app;
+        self.screen_capture.windows_keys_asked = windows_keys_asked;
     }
 
     pub fn is_enabled(&self, module: ModuleId) -> bool {

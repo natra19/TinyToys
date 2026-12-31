@@ -1,9 +1,8 @@
 //! Changing the board (Undo, Locate), saving it, the status and the error bar.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::PoisonError;
 use std::time::Duration;
 
-use tt_core::quick_access::text;
 use tt_core::quick_access::{Board, ItemRef, Target};
 
 use super::Session;
@@ -12,19 +11,6 @@ use crate::store::{SaveError, Store};
 
 /// How long the status beside the views stays.
 const STATUS_SHOWN: Duration = Duration::from_millis(5500);
-
-/// The file of this session and the newest board not yet written to it.
-#[derive(Default)]
-pub(crate) struct Saving {
-    store: std::cell::RefCell<Option<Arc<Mutex<Store>>>>,
-    latest: Arc<Mutex<Option<Board>>>,
-}
-
-impl Saving {
-    pub(super) fn set_store(&self, store: Arc<Mutex<Store>>) {
-        *self.store.borrow_mut() = Some(store);
-    }
-}
 
 impl Session {
     /// Gives the keyboard back to what is in front: the picker and a name keep it.
@@ -81,9 +67,13 @@ impl Session {
         }
     }
 
-    pub(super) fn show_error(&self, message: String) {
+    pub(crate) fn show_error(&self, message: String) {
         *self.error.borrow_mut() = message;
         self.render();
+    }
+
+    pub(crate) fn remember_failed_save(&self, board: Board) {
+        *self.failed_save.borrow_mut() = Some(board);
     }
 
     pub(super) fn error_cleared(&self) {
@@ -150,58 +140,75 @@ impl Session {
         });
     }
 
-    /// Hands the board to a worker. A failed write stays pending for the next edit or close.
+    /// Hands the board to a worker, updating the cache on the UI thread immediately so a
+    /// close and reopen while the write is still running never drops the edit.
     pub(super) fn save(&self) {
-        let board = self.state.borrow().as_ref().map(|s| s.board().clone());
-        let latest = &self.saving.latest;
-        *latest.lock().unwrap_or_else(PoisonError::into_inner) = board;
-        self.retry_save();
+        let Some(board) = self.state.borrow().as_ref().map(|s| s.board().clone()) else {
+            return;
+        };
+        *self.failed_save.borrow_mut() = None;
+        self.queue_save(board);
     }
 
+    /// Retries a save that failed earlier in this session (called on close).
     pub(super) fn retry_save(&self) {
+        if let Some(board) = self.failed_save.borrow_mut().take() {
+            self.queue_save(board);
+        }
+    }
+
+    fn queue_save(&self, board: Board) {
         let Some(inner) = self.inner.upgrade() else {
             return;
         };
-        let latest = self.saving.latest.clone();
-        if latest
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .is_none()
-        {
-            return;
-        }
-        let Some(store) = self.saving.store.borrow().clone() else {
-            return;
-        };
+        let meta = self.store_meta.get();
+        let _rev = inner.begin_save(self.id, board, meta);
+        let queue = inner.save_queue.clone();
+        let folder = inner.host.data_dir();
         let relay = inner.relay();
-        let id = self.id;
         inner.desktop.spawn(Box::new(move || {
-            // the lock keeps the writes in the order of the edits
-            let mut store = store.lock().unwrap_or_else(PoisonError::into_inner);
-            let taken = latest.lock().unwrap_or_else(PoisonError::into_inner).take();
-            let Some(board) = taken else {
+            // The writer lock keeps all disk writes in order across openings.
+            let mut writer = queue.writer.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(fresh) = queue
+                .next_store
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take()
+            {
+                *writer = Some(fresh);
+            }
+            let store =
+                writer.get_or_insert_with(|| Store::from_cached(&folder, meta.0, meta.1, meta.2));
+            let taken = queue
+                .pending
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take();
+            let Some((taken_rev, board, owner_id)) = taken else {
+                drop(writer);
+                relay(Box::new(|inner| inner.finish_save_noop()));
                 return;
             };
             let saved = store.save(&board);
-            if matches!(saved, Err(SaveError::Removed)) {
-                // the popup shows a layout that no longer exists
-                relay(Box::new(move |inner| {
-                    if let Some(session) = inner.session_of(id) {
-                        session.close(super::Close::Keep);
-                    }
-                }));
-                return;
-            }
-            if let Err(error) = saved {
-                tracing::warn!(%error, "the layout was not saved");
-                latest
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .get_or_insert(board);
-                relay(Box::new(move |inner| match inner.session_of(id) {
-                    Some(session) => session.show_error(text::SAVE_FAILED.to_owned()),
-                    None => inner.host.notice(text::SAVE_FAILED.to_owned()),
-                }));
+            let stamp = saved.is_ok().then(|| store.current_stamp()).flatten();
+            drop(writer);
+            match saved {
+                Ok(()) => {
+                    relay(Box::new(move |inner| {
+                        inner.finish_save_ok(taken_rev, stamp);
+                    }));
+                }
+                Err(SaveError::Removed) => {
+                    relay(Box::new(move |inner| {
+                        inner.finish_save_removed(owner_id, taken_rev);
+                    }));
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "the layout was not saved");
+                    relay(Box::new(move |inner| {
+                        inner.finish_save_err(owner_id, taken_rev, board);
+                    }));
+                }
             }
         }));
     }

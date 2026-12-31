@@ -126,3 +126,42 @@ fn network_and_missing_targets_get_generic_icons() {
     let app = ShellTarget::App("TinyToys.Test.NoSuchApp!App".to_owned());
     assert_eq!(load_icon(&app, 36), Icon::Generic(Generic::App));
 }
+
+/// Reads this PC's own apps, in a process that knows the scale like the app does: Windows
+/// draws small icons differently for a program that does not. Run it alone; shows nothing.
+#[test]
+#[ignore = "reads the apps of this PC"]
+fn no_app_icon_is_left_small_in_a_frame() {
+    use windows::Win32::UI::HiDpi::{
+        DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem, SetProcessDpiAwarenessContext,
+    };
+    // SAFETY: plain calls, before this process makes any window.
+    let dpi = unsafe {
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
+            .expect("scale awareness");
+        GetDpiForSystem()
+    };
+    let apps = super::super::installed_apps().expect("apps");
+    let mut small = Vec::new();
+    for app in &apps {
+        let Icon::Image(icon) = load_icon(&ShellTarget::App(app.app_id.clone()), 100) else {
+            continue;
+        };
+        let solid = icon.rgba.as_chunks::<4>().0.iter().zip(0_u32..);
+        let (mut low, mut high) = ((100, 100), (0, 0));
+        for (_, at) in solid.filter(|(pixel, _)| pixel[3] >= 128) {
+            let (x, y) = (at % 100, at / 100);
+            low = (low.0.min(x), low.1.min(y));
+            high = (high.0.max(x + 1), high.1.max(y + 1));
+        }
+        let side = high
+            .0
+            .saturating_sub(low.0)
+            .max(high.1.saturating_sub(low.1));
+        if side < 50 {
+            small.push((&app.name, side));
+        }
+    }
+    println!("{} apps at {dpi} dpi, too small: {small:?}", apps.len());
+    assert!(small.is_empty());
+}

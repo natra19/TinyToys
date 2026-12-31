@@ -42,6 +42,21 @@ impl Default for QuickAccess {
     }
 }
 
+/// Layout of the Quick Switch popup (`[window_switcher] layout`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SwitcherLayout {
+    /// Grouped list alongside one large live preview ("Index").
+    #[default]
+    List,
+    /// Grid of live window thumbnails.
+    Thumbnails,
+    /// Grouped list alone, without a preview pane.
+    Compact,
+    /// One column per app, with the selected column opened wide ("Spotlight columns").
+    Columns,
+}
+
 /// `[window_switcher]`
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WindowSwitcher {
@@ -51,6 +66,12 @@ pub struct WindowSwitcher {
         deserialize_with = "without_shift"
     )]
     pub open_hotkey: Option<Hotkey>,
+    /// Popup layout; missing or unknown values fall back to `list`.
+    #[serde(default)]
+    pub layout: SwitcherLayout,
+    /// Show tabs of browsers and other supported apps inside Quick Switch.
+    #[serde(default = "default_true")]
+    pub show_tabs: bool,
     /// A later stage; no UI yet.
     pub use_alt_tab: bool,
 }
@@ -83,6 +104,8 @@ impl Default for WindowSwitcher {
         Self {
             enabled: true,
             open_hotkey: Some(built_in("Alt+`")),
+            layout: SwitcherLayout::List,
+            show_tabs: true,
             use_alt_tab: false,
         }
     }

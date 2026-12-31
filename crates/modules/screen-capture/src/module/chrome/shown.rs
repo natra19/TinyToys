@@ -1,6 +1,7 @@
 //! A window of the chrome on screen: placed in physical pixels, kept out of captures, and
 //! gone when dropped.
 
+use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -16,12 +17,10 @@ pub(super) fn move_to(window: &slint::Window, at: Rect) {
     window.set_position(slint::PhysicalPosition::new(at.origin.x, at.origin.y));
 }
 
-/// Clamps `window` into `work` after a scale or size change so it never runs off a scaled
-/// monitor.
-pub(super) fn keep_in_work<T: ComponentHandle + 'static>(component: &T, work: Rect) {
-    if work.is_empty() {
-        return;
-    }
+/// Clamps the window into `work` after a scale or size change, so that it never runs off a
+/// scaled monitor. `work` is read each time: a window that follows the pointer or the selection
+/// to another monitor must not be pulled back to the first one (it would flicker between them).
+pub(super) fn keep_in_work_live<T: ComponentHandle + 'static>(component: &T, work: Rc<Cell<Rect>>) {
     let weak = component.as_weak();
     component.window().on_winit_window_event(move |_, event| {
         if matches!(
@@ -29,7 +28,12 @@ pub(super) fn keep_in_work<T: ComponentHandle + 'static>(component: &T, work: Re
             WindowEvent::ScaleFactorChanged { .. } | WindowEvent::Resized(_)
         ) {
             let weak = weak.clone();
+            let work = Rc::clone(&work);
             Timer::single_shot(Duration::ZERO, move || {
+                let area = work.get();
+                if area.is_empty() {
+                    return;
+                }
                 if let Some(component) = weak.upgrade() {
                     let win = component.window();
                     let pos = win.position();
@@ -39,7 +43,7 @@ pub(super) fn keep_in_work<T: ComponentHandle + 'static>(component: &T, work: Re
                         width: size.width,
                         height: size.height,
                     };
-                    let clamped = current.clamped_into(work);
+                    let clamped = current.clamped_into(area);
                     if clamped.origin != current.origin {
                         win.set_position(slint::PhysicalPosition::new(
                             clamped.origin.x,

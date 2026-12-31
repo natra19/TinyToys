@@ -50,7 +50,16 @@ pub fn hold_hint(required: Modifiers) -> String {
 
 /// `count` is `(found, total)`, given only while there is a query.
 pub fn search_hint(count: Option<(usize, usize)>) -> String {
-    let keys = "Enter to switch \u{b7} Alt+1\u{2013}9 to pick \u{b7} Esc";
+    search_hint_for(count, false)
+}
+
+/// Hint for search mode; names "app" when digits 1–9 pick apps (`List`/`Compact`).
+pub fn search_hint_for(count: Option<(usize, usize)>, fold_apps: bool) -> String {
+    let keys = if fold_apps {
+        "Enter to switch \u{b7} Alt+1\u{2013}9 for app \u{b7} Esc"
+    } else {
+        "Enter to switch \u{b7} Alt+1\u{2013}9 to pick \u{b7} Esc"
+    };
     match count {
         Some((found, total)) => format!("{found} of {total} \u{b7} {keys}"),
         None => keys.to_owned(),

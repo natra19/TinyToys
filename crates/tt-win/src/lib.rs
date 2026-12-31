@@ -4,6 +4,7 @@
 //! identified by their handle value as `isize`.
 
 mod alt_mask;
+pub mod app_tabs;
 pub mod atomic_file;
 pub mod autostart;
 pub mod backdrop;

@@ -89,6 +89,7 @@ fn quick_access_and_quick_switch_have_their_own_pages_and_shortcuts() {
         [
             ("open-quick-access".to_owned(), "Alt+Space".to_owned()),
             ("open-window-switcher".to_owned(), "Alt+`".to_owned()),
+            ("open-tinytoys".to_owned(), "Alt+Shift+Space".to_owned()),
         ]
     );
     assert_eq!(
