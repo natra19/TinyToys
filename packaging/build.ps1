@@ -4,7 +4,8 @@ Builds the TinyToys MSIX package for the Microsoft Store (x64).
 .DESCRIPTION
 Without the three identity parameters the package carries local test
 values and cannot be uploaded. -Portable also writes a zip of the same
-binary that runs without installing.
+binary that runs without installing. -Installer also writes a setup
+program of it; it needs Inno Setup 6.7 or later.
 #>
 param(
     [string]$IdentityName,
@@ -12,6 +13,7 @@ param(
     [string]$PublisherDisplayName,
     [string]$Version,
     [switch]$Portable,
+    [switch]$Installer,
     # sign with a throwaway self-signed certificate, for local installs only
     [switch]$TestSign
 )
@@ -50,6 +52,12 @@ elseif (@($identity).Count -ne 3) {
 $makeappx = Find-SdkTool 'makeappx.exe'
 $makepri = Find-SdkTool 'makepri.exe'
 if ($TestSign) { $signtool = Find-SdkTool 'signtool.exe' }
+if ($Installer) {
+    $iscc = "${env:ProgramFiles(x86)}", $env:ProgramFiles, "$env:LOCALAPPDATA\Programs" |
+        ForEach-Object { Join-Path $_ 'Inno Setup 6\ISCC.exe' } | Where-Object { Test-Path $_ } |
+        Select-Object -First 1
+    if (-not $iscc) { throw 'Inno Setup 6 not found. Install it from https://jrsoftware.org/isdl.php' }
+}
 
 Push-Location $root
 try {
@@ -127,6 +135,12 @@ if ($Portable) {
     Compress-Archive -LiteralPath $files -DestinationPath $zip -Force
 }
 
+if ($Installer) {
+    Invoke-Tool $iscc @('/Qp', "/DVersion=$cargoVersion", "/DLayout=$layout", "/DOutDir=$work",
+        (Join-Path $PSScriptRoot 'installer.iss'))
+    $setup = Join-Path $work "TinyToys_${cargoVersion}_x64_setup.exe"
+}
+
 $suffix = if ($local) { '_localtest' } else { '' }
 $package = Join-Path $work "TinyToys_${Version}_x64$suffix.msix"
 Invoke-Tool $makeappx @('pack', '/o', '/h', 'SHA256', '/d', $layout, '/p', $package)
@@ -168,6 +182,10 @@ Write-Output "SHA-256: $((Get-FileHash $package -Algorithm SHA256).Hash.ToLowerI
 if ($Portable) {
     Write-Output "Portable: $zip"
     Write-Output "SHA-256: $((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant())"
+}
+if ($Installer) {
+    Write-Output "Installer: $setup"
+    Write-Output "SHA-256: $((Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant())"
 }
 if ($local) { Write-Warning 'Local test identity: this package cannot be uploaded to the Store.' }
 elseif ($TestSign) { Write-Warning 'Test-signed: upload a package built without -TestSign.' }

@@ -52,13 +52,13 @@ TinyToys uses the network only in these cases:
 
 1. **HTTP Client:** when you send a request or get a token. What you put in the request goes to the server you address, including redirects the app follows. For a token sign-in, TinyToys opens your browser and waits for the answer on your own PC (127.0.0.1).
 2. **Vietnamese text recognition:** only if you press Download. TinyToys gets a third-party Tesseract program from nuget.org and language data from github.com, and checks both against fixed hashes. These sites see your IP address. Your pictures are not sent; text is read on your PC.
-3. **Other Windows OCR languages:** only if you ask for one. The Microsoft Store version opens Windows Settings. A version built from source asks first, then lets Windows download the language with administrator approval.
+3. **Other Windows OCR languages:** only if you ask for one. The Microsoft Store version opens Windows Settings. The other versions (installer, portable or built from source) ask first, then let Windows download the language with administrator approval.
 
 Links you open (for example in a note or from a QR code) open in your browser or mail app, which follows its own policy.
 
 ## Administrator rights
 
-The Microsoft Store version does not ask for administrator rights. A version built from source asks only when you turn on the FPS counter (it adds your account to the Windows group "Performance Log Users") or add a Windows OCR language.
+The Microsoft Store version does not ask for administrator rights. The other versions ask only when you turn on the FPS counter (this adds your account to the Windows group "Performance Log Users") or add a Windows OCR language.
 
 ## Sharing
 
@@ -69,7 +69,7 @@ The publisher does not collect, sell or share your data. Data leaves your PC onl
 - Your data is on your PC, and you can open, copy and delete it at any time.
 - Switch off a tool, or Recent, history or tab reading, in Settings.
 - Uninstalling the Microsoft Store version removes the app's private storage, including settings, notes and history. Copy notes you want to keep first. Screenshots, recordings, HTTP collections, exports and other files in your own folders stay.
-- A version built from source keeps its data in %APPDATA%\TinyToys and %LOCALAPPDATA%\TinyToys. Delete these folders to remove it.
+- The other versions keep their data, also after uninstalling, in %APPDATA%\TinyToys and %LOCALAPPDATA%\TinyToys. Delete these folders to remove it.
 
 ## Changes
 

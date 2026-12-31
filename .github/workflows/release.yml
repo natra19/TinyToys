@@ -33,6 +33,7 @@ jobs:
           $json = cargo metadata --locked --no-deps --format-version 1
           if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed' }
           $version = (($json | ConvertFrom-Json).packages | Where-Object name -eq 'tinytoys').version
+          if (-not (Select-String -Path CHANGELOG.md -SimpleMatch "## $version" -Quiet)) { throw "CHANGELOG.md has no '## $version'" }
           if ($env:GITHUB_REF_NAME -cne "v$version") { throw "Tag '$env:GITHUB_REF_NAME' is not 'v$version'" }
       - name: Build packages
         env:
@@ -49,7 +50,7 @@ jobs:
               throw 'Set the repository variables STORE_IDENTITY_NAME, STORE_PUBLISHER and STORE_PUBLISHER_DISPLAY_NAME.'
           }
           # without any of them the script builds its local test identity
-          ./packaging/build.ps1 -Portable @identity
+          ./packaging/build.ps1 -Portable -Installer @identity
       # Straight from this job: release files do not count towards the artifact storage quota.
       # The msix is unsigned (the Store signs it), so Windows will not install it.
       - name: Draft the release
@@ -60,9 +61,17 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Set-Location target/tinytoys-msix
           Get-ChildItem *.msix | Rename-Item -NewName { $_.BaseName + '_store-upload.msix' }
-          $files = Get-ChildItem *_portable.zip, *_store-upload.msix
+          $files = Get-ChildItem *_setup.exe, *_portable.zip, *_store-upload.msix
           $files | ForEach-Object { "$((Get-FileHash $_).Hash.ToLowerInvariant())  $($_.Name)" } |
               Set-Content SHA256SUMS.txt
+          # the section of this version in the changelog, then the downloads
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $changelog = Get-Content -Raw "$env:GITHUB_WORKSPACE/CHANGELOG.md"
+          $section = [regex]::Match($changelog, "(?ms)^## $([regex]::Escape($version))\s*?\n(.*?)(?=^## |\z)")
+          if (-not $section.Success) { throw "CHANGELOG.md has no section $version" }
+          $downloads = Get-Content -Raw "$env:GITHUB_WORKSPACE/packaging/release-downloads.md"
+          $section.Groups[1].Value.Trim() + "`n`n" + $downloads.Replace('{{Version}}', $version) |
+              Set-Content notes.md
           gh release create $env:GITHUB_REF_NAME $files.Name SHA256SUMS.txt `
-              --repo $env:GITHUB_REPOSITORY --verify-tag --draft --generate-notes `
-              --notes 'Download the portable zip, unpack it and start tinytoys.exe. The msix is only for the upload to the Microsoft Store and cannot be installed.'
+              --repo $env:GITHUB_REPOSITORY --verify-tag --draft `
+              --title "TinyToys $version" --notes-file notes.md

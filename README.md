@@ -8,9 +8,20 @@ TinyToys brings 12 tools to the Windows system tray. Choose the ones you use and
 - **Performance** can log CPU and memory use so you can investigate a slowdown later.
 - **HTTP Client** breaks down request times by stage, including each redirect.
 
-[Build from source](#build-from-source) · [Default shortcuts](#default-shortcuts)
+[Install](#install) · [Build from source](#build-from-source) · [Default shortcuts](#default-shortcuts)
 
 <img src="assets/readme/overview.png" width="800" alt="Overview with switches and keyboard shortcuts for individual tools">
+
+## Install
+
+Download from the [latest release](https://github.com/natra19/TinyToys/releases/latest), for 64-bit Windows 10 or 11:
+
+- **Installer** (`..._x64_setup.exe`): installs for your Windows account, without administrator rights. Run a newer one to update.
+- **Portable** (`..._x64_portable.zip`): unpack it and start `tinytoys.exe`.
+
+The files are not signed, so Windows may show "Windows protected your PC". Compare the download with `SHA256SUMS.txt`, then choose **More info** > **Run anyway**.
+
+Uninstalling keeps your settings and notes in `%APPDATA%\TinyToys` and `%LOCALAPPDATA%\TinyToys`. Delete these folders to remove them.
 
 ## Launch apps and switch windows
 
