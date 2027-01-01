@@ -5,7 +5,7 @@
 <h1 align="center">TinyToys</h1>
 
 <p align="center">
-  <strong>12 small Windows tools in one tray app.</strong><br>
+  <strong>Small Windows tools in one tray app.</strong><br>
   <sub>Use the ones you want and set your own shortcuts. No account, no ads, no telemetry.</sub>
 </p>
 
@@ -43,30 +43,33 @@ Uninstalling keeps your settings and notes in `%APPDATA%\TinyToys` and `%LOCALAP
 
 ### Launch and capture
 
-| Tool | What it does | Shortcut |
-| --- | --- | --- |
-| <img src="assets/readme/tools/quick-access.svg" width="24" height="24" align="top" alt=""> **Quick Access** | Open pinned apps, files and folders, or type to find an installed app | `Alt+Space` |
-| <img src="assets/readme/tools/quick-switch.svg" width="24" height="24" align="top" alt=""> **Quick Switch** | See open windows grouped by app with a live preview, and the tabs of common browsers | `` Alt+` `` |
-| <img src="assets/readme/tools/screen-capture.svg" width="24" height="24" align="top" alt=""> **Screen Capture** | Draw on screenshots, blur parts, read text and QR codes, record MP4 or GIF | `Win+Shift+Z` |
-| <img src="assets/readme/tools/color-picker.svg" width="24" height="24" align="top" alt=""> **Color Picker** | Copy a color from anywhere on screen | `Win+Shift+X` |
+<table>
+  <tr><th align="left">Tool</th><th align="left">What it does</th><th align="left">Shortcut</th></tr>
+  <tr><td nowrap><img src="assets/readme/tools/quick-access.svg" width="24" height="24" align="top" alt=""> <b>Quick Access</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td><td>Open pinned apps, files and folders, or type to find an installed app</td><td nowrap><code>Alt+Space</code></td></tr>
+  <tr><td nowrap><img src="assets/readme/tools/quick-switch.svg" width="24" height="24" align="top" alt=""> <b>Quick Switch</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td><td>See open windows grouped by app with a live preview, and the tabs of common browsers</td><td nowrap><code>Alt+`</code></td></tr>
+  <tr><td nowrap><img src="assets/readme/tools/screen-capture.svg" width="24" height="24" align="top" alt=""> <b>Screen Capture</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td><td>Draw on screenshots, blur parts, read text and QR codes, record MP4 or GIF</td><td nowrap><code>Win+Shift+Z</code></td></tr>
+  <tr><td nowrap><img src="assets/readme/tools/color-picker.svg" width="24" height="24" align="top" alt=""> <b>Color Picker</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td><td>Copy a color from anywhere on screen</td><td nowrap><code>Win+Shift+X</code></td></tr>
+</table>
 
 ### Text and notes
 
-| Tool | What it does | Shortcut |
-| --- | --- | --- |
-| <img src="assets/readme/tools/advanced-copy.svg" width="24" height="24" align="top" alt=""> **Advanced Copy** | Paste as plain text, Markdown, JSON or a file, and collect several selections | `Alt+Shift+V` |
-| <img src="assets/readme/tools/desk-notes.svg" width="24" height="24" align="top" alt=""> **Desk Notes** | Keep sticky notes and checklists, saved as Markdown files | `Alt+Shift+N` |
-| <img src="assets/readme/tools/compare-format.svg" width="24" height="24" align="top" alt=""> **Compare & Format** | Compare two texts and format JSON, XML, YAML, TOML and SQL |  |
-| <img src="assets/readme/tools/converter.svg" width="24" height="24" align="top" alt=""> **Converter** | Convert units, timestamps and time zones offline |  |
+<table>
+  <tr><th align="left">Tool</th><th align="left">What it does</th><th align="left">Shortcut</th></tr>
+  <tr><td nowrap><img src="assets/readme/tools/advanced-copy.svg" width="24" height="24" align="top" alt=""> <b>Advanced Copy</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td><td>Paste as plain text, Markdown, JSON or a file, and collect several selections</td><td nowrap><code>Alt+Shift+V</code></td></tr>
+  <tr><td nowrap><img src="assets/readme/tools/desk-notes.svg" width="24" height="24" align="top" alt=""> <b>Desk Notes</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td><td>Keep sticky notes and checklists, saved as Markdown files</td><td nowrap><code>Alt+Shift+N</code></td></tr>
+  <tr><td nowrap><img src="assets/readme/tools/compare-format.svg" width="24" height="24" align="top" alt=""> <b>Compare &amp; Format</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td><td>Compare two texts and format JSON, XML, YAML, TOML and SQL</td><td nowrap></td></tr>
+  <tr><td nowrap><img src="assets/readme/tools/converter.svg" width="24" height="24" align="top" alt=""> <b>Converter</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td><td>Convert units, timestamps and time zones offline</td><td nowrap></td></tr>
+</table>
 
 ### Windows and network
 
-| Tool | What it does | Shortcut |
-| --- | --- | --- |
-| <img src="assets/readme/tools/always-on-top.svg" width="24" height="24" align="top" alt=""> **Always On Top** | Keep a window above the others | `Alt+Shift+T` |
-| <img src="assets/readme/tools/awake.svg" width="24" height="24" align="top" alt=""> **Awake** | Keep the PC awake during a long task |  |
-| <img src="assets/readme/tools/performance.svg" width="24" height="24" align="top" alt=""> **Performance** | Watch processes, graphs and connections, with an overlay and optional history | `Alt+Shift+M` |
-| <img src="assets/readme/tools/http-client.svg" width="24" height="24" align="top" alt=""> **HTTP Client** | Send requests, import from Postman or Bruno, and see where the time went |  |
+<table>
+  <tr><th align="left">Tool</th><th align="left">What it does</th><th align="left">Shortcut</th></tr>
+  <tr><td nowrap><img src="assets/readme/tools/always-on-top.svg" width="24" height="24" align="top" alt=""> <b>Always On Top</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td><td>Keep a window above the others</td><td nowrap><code>Alt+Shift+T</code></td></tr>
+  <tr><td nowrap><img src="assets/readme/tools/awake.svg" width="24" height="24" align="top" alt=""> <b>Awake</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td><td>Keep the PC awake during a long task</td><td nowrap></td></tr>
+  <tr><td nowrap><img src="assets/readme/tools/performance.svg" width="24" height="24" align="top" alt=""> <b>Performance</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td><td>Watch processes, graphs and connections, with an overlay and optional history</td><td nowrap><code>Alt+Shift+M</code></td></tr>
+  <tr><td nowrap><img src="assets/readme/tools/http-client.svg" width="24" height="24" align="top" alt=""> <b>HTTP Client</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td><td>Send requests, import from Postman or Bruno, and see where the time went</td><td nowrap></td></tr>
+</table>
 
 ## A closer look
 

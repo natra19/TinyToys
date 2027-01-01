@@ -4,7 +4,7 @@ The text of a version is also the text of its GitHub release.
 
 ## 0.2.0
 
-First public release: 12 tools in one tray app for 64-bit Windows 10 and 11. No account, no ads, no telemetry.
+First public release: small tools in one tray app for 64-bit Windows 10 and 11. No account, no ads, no telemetry.
 
 ### Launch and switch
 
