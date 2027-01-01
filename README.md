@@ -1,16 +1,32 @@
-# <img src="packaging/assets/Square44x44Logo.targetsize-96_altform-unplated.png" width="36" alt=""> TinyToys
+<p align="center">
+  <img src="assets/readme/logo.png" width="112" alt="TinyToys logo">
+</p>
 
-TinyToys brings 12 tools to the Windows system tray. Choose the ones you use and set your own keyboard shortcuts. No account required.
+<h1 align="center">TinyToys</h1>
 
-- **Quick Access** opens with `Alt+Space`. Search for an app or launch a pinned file.
-- **Screen Capture** reads text from screenshots locally and records MP4 or GIF clips.
-- **Advanced Copy** collects text from several selections so you can paste it all at once.
-- **Performance** can log CPU and memory use so you can investigate a slowdown later.
-- **HTTP Client** breaks down request times by stage, including each redirect.
+<p align="center">
+  <strong>12 small Windows tools in one tray app.</strong><br>
+  <sub>Use the ones you want and set your own shortcuts. No account, no ads, no telemetry.</sub>
+</p>
 
-[Install](#install) · [Build from source](#build-from-source) · [Default shortcuts](#default-shortcuts)
+<p align="center">
+  <a href="https://github.com/natra19/TinyToys/releases/latest"><img src="https://img.shields.io/github/v/release/natra19/TinyToys?color=347ff2" alt="Latest release"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 and 11"></a>
+  <a href="#build-from-source"><img src="https://img.shields.io/badge/Rust-Slint-B7410E?logo=rust&logoColor=white" alt="Built with Rust and Slint"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-64748b" alt="License: GPL-3.0"></a>
+</p>
 
-<img src="assets/readme/overview.png" width="800" alt="Overview with switches and keyboard shortcuts for individual tools">
+<p align="center">
+  <a href="https://github.com/natra19/TinyToys/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
+  <a href="#tools">Tools</a> &nbsp;·&nbsp;
+  <a href="#default-shortcuts">Shortcuts</a> &nbsp;·&nbsp;
+  <a href="#build-from-source">Build from source</a> &nbsp;·&nbsp;
+  <a href="PRIVACY.md">Privacy</a>
+</p>
+
+<p align="center">
+  <img src="assets/readme/cover.png" width="100%" alt="TinyToys windows: the overview of all tools, processor graphs and the Quick Access launcher">
+</p>
 
 ## Install
 
@@ -23,45 +39,52 @@ The files are not signed, so Windows may show "Windows protected your PC". Compa
 
 Uninstalling keeps your settings and notes in `%APPDATA%\TinyToys` and `%LOCALAPPDATA%\TinyToys`. Delete these folders to remove them.
 
-## Launch apps and switch windows
+## Tools
 
-Group pins into folders in **Quick Access**. Type to find an installed app or pick a tool from the side rail. **Quick Switch** groups open windows by app and shows a live preview of the selected window.
+### Launch and capture
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/access-dark.png">
-  <img src="assets/readme/access-light.png" width="600" alt="Quick Access with pinned apps and two folders, Adobe and Everyday">
-</picture>
+| Tool | What it does | Shortcut |
+| --- | --- | --- |
+| <img src="assets/readme/tools/quick-access.svg" width="24" height="24" align="top" alt=""> **Quick Access** | Open pinned apps, files and folders, or type to find an installed app | `Alt+Space` |
+| <img src="assets/readme/tools/quick-switch.svg" width="24" height="24" align="top" alt=""> **Quick Switch** | See open windows grouped by app with a live preview, and the tabs of common browsers | `` Alt+` `` |
+| <img src="assets/readme/tools/screen-capture.svg" width="24" height="24" align="top" alt=""> **Screen Capture** | Draw on screenshots, blur parts, read text and QR codes, record MP4 or GIF | `Win+Shift+Z` |
+| <img src="assets/readme/tools/color-picker.svg" width="24" height="24" align="top" alt=""> **Color Picker** | Copy a color from anywhere on screen | `Win+Shift+X` |
 
-## Capture and reuse text
+### Text and notes
 
-- **Screen Capture** can blur part of a screenshot, pin it on screen or read a QR code. You can also trim MP4 recordings.
-- **Advanced Copy** appends each selection with `Alt+Shift+C`. Press `Ctrl+V` to paste the collected text.
-- **Desk Notes** turns clipboard text into a sticky note and saves notes and checklists as Markdown files.
+| Tool | What it does | Shortcut |
+| --- | --- | --- |
+| <img src="assets/readme/tools/advanced-copy.svg" width="24" height="24" align="top" alt=""> **Advanced Copy** | Paste as plain text, Markdown, JSON or a file, and collect several selections | `Alt+Shift+V` |
+| <img src="assets/readme/tools/desk-notes.svg" width="24" height="24" align="top" alt=""> **Desk Notes** | Keep sticky notes and checklists, saved as Markdown files | `Alt+Shift+N` |
+| <img src="assets/readme/tools/compare-format.svg" width="24" height="24" align="top" alt=""> **Compare & Format** | Compare two texts and format JSON, XML, YAML, TOML and SQL |  |
+| <img src="assets/readme/tools/converter.svg" width="24" height="24" align="top" alt=""> **Converter** | Convert units, timestamps and time zones offline |  |
 
-## Investigate a slowdown
+### Windows and network
 
-Watch CPU use per core in **Performance** or match network connections to processes. Turn on **Record history** to look back at a spike and see which processes used the most CPU or memory. History stays on your PC.
+| Tool | What it does | Shortcut |
+| --- | --- | --- |
+| <img src="assets/readme/tools/always-on-top.svg" width="24" height="24" align="top" alt=""> **Always On Top** | Keep a window above the others | `Alt+Shift+T` |
+| <img src="assets/readme/tools/awake.svg" width="24" height="24" align="top" alt=""> **Awake** | Keep the PC awake during a long task |  |
+| <img src="assets/readme/tools/performance.svg" width="24" height="24" align="top" alt=""> **Performance** | Watch processes, graphs and connections, with an overlay and optional history | `Alt+Shift+M` |
+| <img src="assets/readme/tools/http-client.svg" width="24" height="24" align="top" alt=""> **HTTP Client** | Send requests, import from Postman or Bruno, and see where the time went |  |
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/cores-dark.png">
-  <img src="assets/readme/cores-light.png" width="800" alt="Performance showing 60 seconds of CPU activity across 12 logical processors">
-</picture>
+## A closer look
 
-## Inspect an HTTP request
+### Investigate a slowdown
 
-Import requests from Postman or Bruno into **HTTP Client**. Open **Timeline** after sending a request to see how much time went into the connection, the wait for a response and the download.
+Watch each processor core in **Performance** or match network connections to processes. Turn on **Record history** to look back at a spike and see which processes used the most CPU or memory. History stays on your PC.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/timeline-dark.png">
+<p align="center">
+  <img src="assets/readme/cores-dark.png" width="800" alt="Performance showing 60 seconds of CPU activity across 12 logical processors">
+</p>
+
+### See where a request spends its time
+
+Open **Timeline** in **HTTP Client** after sending a request. It splits the time into connection, wait and download, for each redirect.
+
+<p align="center">
   <img src="assets/readme/timeline-light.png" width="800" alt="HTTP Client timeline with the name lookup, connect, TLS, sending, waiting and download times of a redirected request">
-</picture>
-
-## Other tools
-
-- **Color Picker** copies a color from the screen. **Always On Top** pins a window above others.
-- **Awake** keeps your PC awake during a long task without changing your power plan.
-- **Compare & Format** compares snippets and formats JSON, XML, YAML, TOML and SQL.
-- **Converter** works offline with units, timestamps and time zones.
+</p>
 
 ## Build from source
 
