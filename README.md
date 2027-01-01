@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/natra19/TinyToys/releases/latest"><img src="https://img.shields.io/github/v/release/natra19/TinyToys?color=347ff2" alt="Latest release"></a>
+  <a href="https://github.com/natra19/TinyToys/releases/latest"><img src="https://img.shields.io/github/v/release/natra19/TinyToys?sort=semver&color=347ff2" alt="Latest release"></a>
   <a href="#install"><img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 and 11"></a>
   <a href="#build-from-source"><img src="https://img.shields.io/badge/Rust-Slint-B7410E?logo=rust&logoColor=white" alt="Built with Rust and Slint"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-64748b" alt="License: GPL-3.0"></a>
