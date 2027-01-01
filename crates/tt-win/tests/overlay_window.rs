@@ -47,7 +47,7 @@ fn an_overlay_lets_clicks_through_and_keeps_its_styles() {
     assert_eq!(window_at(INSIDE), panel.id());
     let active = active_window();
 
-    let style = OverlayStyle::apply(panel.id(), 85).expect("style");
+    let style = OverlayStyle::apply(panel.id(), 85, false).expect("style");
 
     assert_overlay(panel.id(), 217);
     assert!(window_styles(panel.id()).topmost);
@@ -80,7 +80,7 @@ fn the_style_survives_the_window_going_first() {
         return;
     }
     let panel = ProbeWindow::open(PANEL).expect("panel");
-    let style = OverlayStyle::apply(panel.id(), 100).expect("style");
+    let style = OverlayStyle::apply(panel.id(), 100, false).expect("style");
     drop(panel);
     assert!(style.raise().is_err());
     drop(style);

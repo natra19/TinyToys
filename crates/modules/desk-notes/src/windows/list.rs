@@ -256,6 +256,8 @@ impl List {
         let w = with.clone();
         ui.on_new_note(move || w(&|l| l.outbox.send(ListEvent::New)));
         let w = with.clone();
+        ui.on_settings_requested(move || w(&|l| l.outbox.send(ListEvent::Settings)));
+        let w = with.clone();
         ui.on_open(move |id| {
             w(&|l| {
                 // a note in Trash is restored before it opens

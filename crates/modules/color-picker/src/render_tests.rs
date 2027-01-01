@@ -127,9 +127,9 @@ fn loupe_at_150_percent() {
     loupe("loupe-light-150", false, 1.5, 5, ColorFormat::Rgb);
 }
 
-fn details(name: &str, dark: bool) {
+fn details(name: &str, dark: bool, color: Rgb) {
     let screen = screen();
-    let details = Details::new(Rgb(47, 111, 235), &theme(dark), |_| {}).expect("a window");
+    let details = Details::new(color, &theme(dark), |_| {}).expect("a window");
     details.window().show().expect("shown");
     details.window().invoke_grab_focus();
     let drawn = draw(&screen, 1.0, 340, 256);
@@ -138,10 +138,20 @@ fn details(name: &str, dark: bool) {
 
 #[test]
 fn details_light() {
-    details("details-light", false);
+    details("details-light", false, Rgb(47, 111, 235));
 }
 
 #[test]
 fn details_dark() {
-    details("details-dark", true);
+    details("details-dark", true, Rgb(47, 111, 235));
+}
+
+#[test]
+fn details_longest_text_light() {
+    details("details-longest-light", false, Rgb(254, 100, 255));
+}
+
+#[test]
+fn details_longest_text_dark() {
+    details("details-longest-dark", true, Rgb(254, 100, 255));
 }

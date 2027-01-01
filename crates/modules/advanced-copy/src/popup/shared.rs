@@ -183,6 +183,11 @@ impl Shared {
 
     /// Hides the window and reports it, once.
     pub(super) fn close(&self, reason: CloseReason) {
+        self.close_with(PopupEvent::Closed(reason));
+    }
+
+    /// Hides the window and sends `event` once, preventing any later paste or close.
+    fn close_with(&self, event: PopupEvent) {
         if self.closed.replace(true) {
             return;
         }
@@ -191,7 +196,7 @@ impl Shared {
         if let Err(error) = self.window.hide() {
             tracing::warn!(%error, "popup not hidden");
         }
-        self.send(PopupEvent::Closed(reason));
+        self.send(event);
     }
 
     pub(super) fn is_closed(&self) -> bool {
@@ -262,6 +267,13 @@ impl Shared {
             w(&|s| {
                 s.touched();
                 s.send(PopupEvent::OpenClipboardSettings);
+            });
+        });
+        let w = with.clone();
+        window.on_app_settings_clicked(move || {
+            w(&|s| {
+                s.touched();
+                s.close_with(PopupEvent::OpenAppSettings);
             });
         });
         let this = self.this.clone();

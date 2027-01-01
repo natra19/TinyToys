@@ -2,7 +2,7 @@
 import { Tokens, Icons, Badge, ScrollArea } from "@tt-ui/widgets.slint";
 import { GlassSelection } from "@tt-ui/widgets/glass.slint";
 import { Qa, TileData, Place, Hue } from "data.slint";
-import { GlassButton } from "look.slint";
+import { GlassButton, QaMotion } from "look.slint";
 
 component Mini inherits Image {
     in property <bool> ink;
@@ -45,13 +45,26 @@ component TileView inherits Rectangle {
         accessible-action-default => { Qa.clicked(root.place, root.index, false); }
 
         Rectangle {
-            x: 2px;
-            width: parent.width - 4px;
+            property <bool> hovered: touch.has-hover && !root.data.selected && !Qa.drag.active;
+            property <bool> animate-hover: QaMotion.hover-animated && !root.data.selected && !touch.pressed;
+            property <length> inset: self.hovered ? 0px : 4px;
+            animate inset {
+                duration: !self.animate-hover ? 0ms : self.hovered ? QaMotion.tile-in : 1ms;
+                delay: !self.animate-hover ? 0ms : self.hovered ? 0ms : QaMotion.tile-out;
+                easing: cubic-bezier(0.2, 0, 0, 1);
+            }
+            x: 2px + self.inset;
+            y: self.inset;
+            width: max(0px, parent.width - 4px - 2 * self.inset);
+            height: max(0px, parent.height - 2 * self.inset);
             border-radius: 12px;
-            background: touch.has-hover && !root.data.selected && !Qa.drag.active ? Tokens.glass-hover : transparent;
-            border-width: Tokens.high-contrast && touch.has-hover && !root.data.selected ? 1px : 0px;
+            background: self.hovered ? Tokens.glass-hover : Tokens.glass-hover.with-alpha(0);
+            animate background {
+                duration: !self.animate-hover ? 0ms : self.hovered ? QaMotion.tile-in : QaMotion.tile-out;
+                easing: self.hovered ? cubic-bezier(0.2, 0, 0, 1) : ease-out;
+            }
+            border-width: Tokens.high-contrast && self.hovered ? 1px : 0px;
             border-color: Tokens.glass-ink;
-            animate background { duration: Qa.motion ? 80ms : 0ms; }
         }
         if root.data.folder: Rectangle {
             x: root.icon-x - 4px;

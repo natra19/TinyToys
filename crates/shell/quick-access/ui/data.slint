@@ -129,6 +129,8 @@ export global Qa {
     in property <bool> rail-selected;
     /// True while the popup is open; false while parked warm and hidden (stops rail timer).
     in property <bool> shown;
+    /// True once the popup has finished opening, so initial pointer placement never animates.
+    in property <bool> hover-ready;
     /// Off with the Windows "Animation effects" setting.
     in property <bool> motion: true;
     in property <float> scale: 1.0;
@@ -222,6 +224,7 @@ export global Qa {
     callback recent-turn-off();
     callback empty-clicked();
     callback settings-clicked();
+    callback open-app-clicked();
     callback invite-clicked();
     callback import-clicked();
     callback rail-clicked(int);

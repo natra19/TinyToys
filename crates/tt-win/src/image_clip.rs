@@ -47,6 +47,19 @@ pub fn copy(picture: &Picture, retention: Retention) -> Result<Copied, CopyError
     Ok(copied)
 }
 
+/// As [`copy`], with the file the picture is in as well, so that it can also be pasted as a
+/// file.
+pub fn copy_with_file(
+    picture: &Picture,
+    file: std::path::PathBuf,
+    retention: Retention,
+) -> Result<Copied, CopyError> {
+    let (mut items, copied) = prepare(picture)?;
+    items.push(Item::Files(vec![file]));
+    clipboard::write(items, retention, &Privacy::default(), None, WRITE_TIMEOUT)?;
+    Ok(copied)
+}
+
 fn prepare(picture: &Picture) -> Result<(Vec<Item>, Copied), CopyError> {
     let png = png_file::encode_picture(picture).map_err(CopyError::Encode)?;
     let mut items = vec![Item::Png(png)];

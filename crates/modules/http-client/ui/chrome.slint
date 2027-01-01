@@ -126,6 +126,16 @@ export component TabBar inherits Rectangle {
             alignment: center;
             EnvButton { }
         }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.settings;
+                label: "HTTP Client settings";
+                tool: Tool.http;
+                accessible-id: "http-app-settings";
+                clicked => { HttpData.act("app-settings", 0); }
+            }
+        }
     }
 }
 

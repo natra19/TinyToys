@@ -22,14 +22,19 @@ export component Button inherits Pressable {
     /// The button opens a menu; `expanded` while that menu is showing. No visual change.
     in property <bool> expandable;
     in property <bool> expanded;
+    /// A button that can be on: `checked` says it is, with `IconButton`'s on look.
+    in property <bool> checkable;
+    in property <bool> checked;
     callback clicked();
 
     property <bool> solid: self.kind == ButtonKind.primary;
     property <color> ink: !self.enabled ? Tokens.disabled
         : self.solid ? Tokens.tool(self.tool).on-mid
+        : self.checked ? Tokens.tool(self.tool).text
         : self.kind == ButtonKind.danger ? Tokens.danger
         : Tokens.text;
-    property <color> fill: self.solid && self.enabled ? Tokens.tool(self.tool).mid
+    property <color> fill: self.checked && self.enabled ? Tokens.tool(self.tool).tint
+        : self.solid && self.enabled ? Tokens.tool(self.tool).mid
         : self.on-block ? (self.hovered ? Tokens.hover : Tokens.raised)
         : self.on-raised ? (self.hovered ? Tokens.tool(self.tool).tint : Tokens.hover)
         : self.hovered ? Tokens.hover : Tokens.quiet;
@@ -48,6 +53,8 @@ export component Button inherits Pressable {
     accessible-description: self.hint;
     accessible-expandable: self.expandable;
     accessible-expanded: self.expanded;
+    accessible-checkable: self.checkable;
+    accessible-checked: self.checked;
     accessible-action-default => { if (self.enabled) { self.clicked(); } }
     accessible-action-expand => { if (self.enabled && self.expandable && !self.expanded) { self.clicked(); } }
     activated => { self.clicked(); }
@@ -55,9 +62,10 @@ export component Button inherits Pressable {
     Rectangle {
         y: root.down ? Tokens.hairline : 0px;
         border-radius: Tokens.radius-control;
-        // high contrast has no fills, so it keeps an outline
-        border-width: Tokens.high-contrast ? Tokens.hairline : 0px;
-        border-color: !root.enabled ? Tokens.disabled : root.hovered ? Tokens.tool(root.tool).mid : Tokens.text;
+        // high contrast has no fills, so it keeps an outline; a checked one a wider mid one
+        border-width: Tokens.high-contrast ? (root.checked ? Tokens.stroke : Tokens.hairline) : 0px;
+        border-color: !root.enabled ? Tokens.disabled
+            : root.checked || root.hovered ? Tokens.tool(root.tool).mid : Tokens.text;
         background: root.fill;
         animate background { duration: Tokens.move; }
 
@@ -75,7 +83,7 @@ export component Button inherits Pressable {
                 label := Text {
                     text: root.text;
                     color: root.ink;
-                    font-weight: root.solid ? Tokens.weight-strong : Tokens.weight-normal;
+                    font-weight: root.solid || root.checked ? Tokens.weight-strong : Tokens.weight-normal;
                     accessible-role: none;
                 }
             }
@@ -131,7 +139,9 @@ export component IconButton inherits Pressable {
             : root.on-block ? Tokens.raised
             : root.on-raised ? (root.hovered ? Tokens.tool(root.tool).tint : Tokens.hover)
             : Tokens.quiet;
-        border-width: Tokens.high-contrast && root.hovered ? Tokens.hairline : 0px;
+        // high contrast has no fill: a checked one keeps a mid outline, a hovered one a hairline
+        border-width: Tokens.high-contrast && root.checked ? Tokens.stroke
+            : Tokens.high-contrast && root.hovered ? Tokens.hairline : 0px;
         border-color: Tokens.tool(root.tool).mid;
         Icon {
             x: (parent.width - self.width) / 2;

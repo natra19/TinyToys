@@ -318,7 +318,7 @@ fn draw(shot: Shot) {
         window.show().expect("show");
         screen.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 1.0 });
         // tall enough that the group is in view without scrolling
-        let (width, height) = (960u32, 2000u32);
+        let (width, height) = (960u32, 3600u32);
         screen.set_size(PhysicalSize::new(width, height));
         let mut pixels = vec![Rgb8Pixel::default(); (width * height) as usize];
         let mut render = || {

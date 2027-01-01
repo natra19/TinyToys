@@ -60,7 +60,7 @@ struct Theme<'a> {
 }
 
 impl Theme<'_> {
-    /// `name` or `name.n` for the n-th light/dark pair of a tool or note colour.
+    /// `name` or `name.n` for the n-th light/dark pair of a tool.
     fn get(&self, key: &str) -> u32 {
         let (name, pair) = key.split_once('.').unwrap_or((key, "0"));
         let pair: usize = pair.parse().expect("pair index");
@@ -169,14 +169,18 @@ fn every_used_pair_has_enough_contrast() {
         ] {
             theme.check("text", back, TEXT);
         }
-        for note in notes {
-            for part in [format!("{note}.0"), format!("{note}.1")] {
-                theme.check("text", &part, TEXT);
-                theme.check("text2", &part, TEXT);
-                theme.check("danger", &part, TEXT);
+        failures.append(&mut theme.failures);
+    }
+    // a note is the same light paper in both themes, with the light theme's text on it
+    for note in notes {
+        for &back in &colors[note] {
+            for front in ["text", "text2", "danger"] {
+                let got = ratio(colors[front][0], back);
+                if got < TEXT {
+                    failures.push(format!("{front} on {note} = {got:.2} < {TEXT}"));
+                }
             }
         }
-        failures.append(&mut theme.failures);
     }
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
@@ -186,5 +190,5 @@ fn every_token_group_is_parsed() {
     let colors = parse();
     assert_eq!(colors["text"].len(), 2);
     assert_eq!(colors["notes"].len(), 10);
-    assert_eq!(colors["paper"].len(), 4);
+    assert_eq!(colors["paper"].len(), 2);
 }

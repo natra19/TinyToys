@@ -13,7 +13,7 @@ First public release: 12 tools in one tray app for 64-bit Windows 10 and 11. No 
 
 ### Capture
 
-- **Screen Capture** (`Win+Shift+Z`): draw on a screenshot, blur parts of it, pin it on screen, read its text or a QR code. Record the screen as MP4 or GIF (`Win+Shift+E`) and trim MP4 clips.
+- **Screen Capture** (`Win+Shift+Z`): draw on a screenshot, blur parts of it, pin it on screen, read its text or a QR code. Record the screen as MP4 or GIF (`Win+Shift+E`) and trim MP4 clips. The **Captures** window finds, edits, renames and deletes what you saved.
 - **Color Picker** (`Win+Shift+X`): copy a color from anywhere on screen.
 
 ### Text and notes
@@ -25,7 +25,7 @@ First public release: 12 tools in one tray app for 64-bit Windows 10 and 11. No 
 
 - **Always On Top** (`Alt+Shift+T`): keep a window above the others.
 - **Awake**: keep the PC awake during a long task.
-- **Performance** (`Alt+Shift+M`): processes, live graphs, network connections, system information, a corner overlay and an optional history.
+- **Performance** (`Alt+Shift+M`): processes, live graphs, network connections, system information and an optional history. The corner overlay (`Alt+Shift+O`) has several layouts, backgrounds and graphs.
 
 ### Data
 

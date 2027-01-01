@@ -50,6 +50,12 @@ impl Inner {
                 inner.guard(|inner| inner.column_clicked(&opening, app));
             }
         });
+        let (inner, weak) = (Rc::downgrade(self), Rc::downgrade(opening));
+        data.on_settings_clicked(move || {
+            if let (Some(inner), Some(opening)) = (inner.upgrade(), weak.upgrade()) {
+                inner.guard(|inner| inner.open_settings(&opening));
+            }
+        });
         let lost = self.later(opening, |inner, opening| {
             inner.feed(opening, Event::FocusLost);
         });
@@ -68,6 +74,9 @@ impl Inner {
     }
 
     fn window_event(self: &Rc<Self>, opening: &Rc<Opening>, event: &WindowEvent) -> EventResult {
+        if !self.is_current(opening) {
+            return EventResult::Propagate;
+        }
         match event {
             WindowEvent::Focused(true) => self.focused(opening),
             WindowEvent::Focused(false) => self.unfocused(opening),
@@ -127,7 +136,7 @@ impl Inner {
 
     /// Handles a real pointer move in logical client coordinates.
     pub(crate) fn pointer_moved(self: &Rc<Self>, opening: &Rc<Opening>, x: f32, y: f32) {
-        if !opening.revealed.get() {
+        if !self.is_current(opening) || !opening.revealed.get() {
             return;
         }
         if !opening.pointer.borrow_mut().on_move(x, y) {
@@ -162,6 +171,9 @@ impl Inner {
 
     /// True when the key was used up.
     pub(crate) fn key(self: &Rc<Self>, opening: &Rc<Opening>, stroke: &Stroke) -> bool {
+        if !self.is_current(opening) {
+            return false;
+        }
         let context = Context {
             searching: opening.session.borrow().mode() == Mode::Search,
             composing: opening.composing.get(),

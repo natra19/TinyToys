@@ -6,6 +6,7 @@
 
 mod extras;
 mod jobs;
+mod library;
 pub(crate) mod resample;
 mod trimming;
 #[cfg(test)]
@@ -46,6 +47,8 @@ const COPIED: &str = "Copied to the clipboard";
 pub(crate) struct Options {
     /// `screenshots_folder`; empty for the default.
     pub screenshots_folder: String,
+    /// `recordings_folder`; empty for the default.
+    pub recordings_folder: String,
     pub show_card: bool,
     pub auto_save: bool,
     /// `AppPaths::capture_temp_dir()`, for files made only to be dragged.
@@ -116,6 +119,8 @@ struct Held {
     queued: Option<Wanted>,
     /// Why something was not done, for the card.
     notice: Option<&'static str>,
+    /// A file opened from the captures window: it is never written over.
+    original: Option<PathBuf>,
 }
 
 impl Held {
@@ -132,6 +137,7 @@ impl Held {
             busy: false,
             queued: None,
             notice: None,
+            original: None,
         }
     }
 
@@ -221,6 +227,8 @@ struct Inner {
     pins: RefCell<Vec<extras::Pinned>>,
     next_pin: Cell<u64>,
     reading: Reading,
+    open_settings: RefCell<Rc<dyn Fn()>>,
+    captures: library::Captures,
 }
 
 pub(crate) struct After(Rc<Inner>);
@@ -257,6 +265,8 @@ impl After {
             pins: RefCell::default(),
             next_pin: Cell::new(0),
             reading,
+            open_settings: RefCell::new(Rc::new(|| {})),
+            captures: library::Captures::default(),
         });
         let weak = Rc::downgrade(&inner);
         inner
@@ -341,6 +351,7 @@ impl After {
         let inner = &self.0;
         drop(inner.card.take());
         inner.clips.show(clip, &inner.appearance.borrow());
+        inner.files_changed();
     }
 
     /// "Open the last capture card": the card comes back, with the keyboard.
@@ -355,9 +366,14 @@ impl After {
         }
     }
 
+    pub(crate) fn on_open_settings(&self, open: impl Fn() + 'static) {
+        *self.0.open_settings.borrow_mut() = Rc::new(open);
+    }
+
     pub(crate) fn set_options(&self, options: Options) {
         self.0.reading.set_language(&options.ocr_language);
         *self.0.options.borrow_mut() = options;
+        self.0.library_settings();
     }
 
     pub(crate) fn set_appearance(&self, appearance: Appearance) {
@@ -373,6 +389,9 @@ impl After {
             preview.refresh();
         }
         *self.0.appearance.borrow_mut() = appearance;
+        if let Some(library) = self.0.captures.window.borrow().as_ref() {
+            library.set_theme(&appearance);
+        }
         extras::theme(&self.0, appearance);
     }
 }
@@ -386,6 +405,7 @@ impl Drop for After {
         self.0.reading.shutdown();
         // nothing left to do when `close_trim` was asked before
         self.0.close_trim();
+        self.0.captures.end();
         drop(self.0.pins.take());
         drop(self.0.card.take());
         self.0.clips.clear();
@@ -432,6 +452,7 @@ impl Inner {
     }
 
     fn done(self: &Rc<Self>, held: &Shared, report: Report, output: Document, card: bool) {
+        let saved_now = matches!(report.save, Some(Ok(_)));
         let status = {
             let mut held = held.borrow_mut();
             held.busy = false;
@@ -495,6 +516,16 @@ impl Inner {
             let outcome = held.borrow().outcome;
             outcome.copy_failed.is_some() || outcome.save_failed.is_some()
         };
+        if saved_now {
+            self.files_changed();
+        }
+        // the edit window may be closed by now: the captures window says what went wrong
+        if failed
+            && held.borrow().original.is_some()
+            && let Some((text, true)) = &status
+        {
+            self.library_toast(text);
+        }
         if let Some((preview, shown)) = self.preview.borrow().as_ref()
             && Rc::ptr_eq(shown, held)
         {
@@ -594,6 +625,7 @@ impl Inner {
                 self.take_drawings(&held);
                 self.read_held(&held, None);
             }
+            PreviewEvent::OpenSettings => (self.open_settings.borrow())(),
             PreviewEvent::Close => self.close_preview(),
             PreviewEvent::Discard => {
                 self.close_preview();
@@ -627,13 +659,26 @@ impl Inner {
         }
     }
 
+    /// Where a save of `held` goes.
+    fn save_target(&self, held: &Shared) -> SaveTo {
+        match &held.borrow().original {
+            Some(original) => SaveTo::Beside(original.clone()),
+            None => SaveTo::Folder {
+                setting: self.options.borrow().screenshots_folder.clone(),
+            },
+        }
+    }
+
     fn copy(self: &Rc<Self>, held: &Shared) {
         let auto_save = self.options.borrow().auto_save;
+        // an opened file that nothing was changed in needs no second file
+        let unchanged = {
+            let held = held.borrow();
+            held.original.is_some() && held.shot.saved.is_none() && !jobs::changed(&held.shot)
+        };
         // an auto-saved file is replaced after an edit
-        let save = if auto_save {
-            SaveTo::Folder {
-                setting: self.options.borrow().screenshots_folder.clone(),
-            }
+        let save = if auto_save && !unchanged {
+            self.save_target(held)
         } else {
             SaveTo::Nowhere
         };
@@ -648,12 +693,12 @@ impl Inner {
     }
 
     fn save(self: &Rc<Self>, held: &Shared) {
-        let setting = self.options.borrow().screenshots_folder.clone();
+        let save = self.save_target(held);
         self.start(
             held,
             Wanted {
                 copy: false,
-                save: SaveTo::Folder { setting },
+                save,
                 card: false,
             },
         );
@@ -803,6 +848,11 @@ fn drop_on_target(
             .clone()
             .filter(|_| current)
             .or_else(|| held.drag.clone().filter(|_| current))
+            // the opened file, while nothing was changed in it
+            .or_else(|| {
+                let untouched = held.shot.saved.is_none() && !jobs::changed(&held.shot);
+                held.original.clone().filter(|_| untouched)
+            })
     };
     let drag = move |path: PathBuf| {
         let started = tt_win::drag::start(path, source, move |outcome| {

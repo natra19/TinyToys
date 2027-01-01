@@ -35,6 +35,8 @@ pub(crate) struct Services {
     pub(crate) context: ModuleContext,
     /// Closes the window; the module destroys it and ends its threads.
     pub(crate) close: Rc<dyn Fn()>,
+    /// Shows or hides the corner overlay; the module owns its state.
+    pub(crate) toggle_overlay: Rc<dyn Fn()>,
 }
 
 /// Tells the answers for one confirmation dialog from those for another.

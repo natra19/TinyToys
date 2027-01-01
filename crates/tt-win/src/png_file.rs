@@ -137,6 +137,48 @@ impl Write for Growing {
     }
 }
 
+/// Pictures larger than this are not read.
+const MAX_PIXELS: u64 = 100_000_000;
+
+/// The picture of the PNG file at `path`, as 8-bit BGRA. Blocks: call it on a worker thread.
+pub fn load(path: &Path) -> io::Result<Picture> {
+    let invalid = |error: png::DecodingError| match error {
+        png::DecodingError::IoError(error) => error,
+        other => io::Error::new(io::ErrorKind::InvalidData, other),
+    };
+    let mut decoder = png::Decoder::new(io::BufReader::new(File::open(path)?));
+    decoder.set_transformations(png::Transformations::normalize_to_color8());
+    let mut reader = decoder.read_info().map_err(invalid)?;
+    let (width, height) = reader.info().size();
+    if u64::from(width) * u64::from(height) > MAX_PIXELS {
+        return Err(io::ErrorKind::OutOfMemory.into());
+    }
+    let size = reader
+        .output_buffer_size()
+        .ok_or(io::ErrorKind::OutOfMemory)?;
+    let mut data = Vec::new();
+    data.try_reserve_exact(size)
+        .map_err(|_| io::ErrorKind::OutOfMemory)?;
+    data.resize(size, 0);
+    let info = reader.next_frame(&mut data).map_err(invalid)?;
+    let pixels = width as usize * height as usize;
+    let mut bgra = Vec::new();
+    bgra.try_reserve_exact(pixels * BYTES_PER_PIXEL)
+        .map_err(|_| io::ErrorKind::OutOfMemory)?;
+    let channels = info.color_type.samples();
+    for pixel in data[..info.buffer_size()].chunks_exact(channels) {
+        let [r, g, b, a] = match *pixel {
+            [grey] => [grey, grey, grey, 255],
+            [grey, a] => [grey, grey, grey, a],
+            [r, g, b] => [r, g, b, 255],
+            [r, g, b, a] => [r, g, b, a],
+            _ => return Err(io::ErrorKind::InvalidData.into()),
+        };
+        bgra.extend_from_slice(&[b, g, r, a]);
+    }
+    Picture::new(width, height, bgra).ok_or_else(|| io::ErrorKind::InvalidData.into())
+}
+
 /// [`encode`] for a picture held in one piece.
 pub fn encode_picture(picture: &Picture) -> io::Result<Vec<u8>> {
     encode(picture.width(), picture.height(), |bands| {

@@ -29,6 +29,16 @@ pub(super) fn wire(window: &MainWindow, app: &Rc<App>) {
         }
     });
     let weak = Rc::downgrade(app);
+    window
+        .global::<ScreenCaptureState>()
+        .on_open_library(move || {
+            if let Some(app) = weak.upgrade() {
+                app.change(|controller| {
+                    controller.run_action(ModuleId::ScreenCapture, screen_capture::OPEN_LIBRARY);
+                });
+            }
+        });
+    let weak = Rc::downgrade(app);
     wire_text(window, move |action| {
         if let Some(app) = weak.upgrade() {
             app.change(move |controller| {

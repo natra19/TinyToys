@@ -558,6 +558,7 @@ fn opens_fast_on_the_desktop() {
         }
         fn run_action(&self, _: ToolAction) {}
         fn open_tool_page(&self, _: ModuleId) {}
+        fn open_settings(&self) {}
         fn open_app_window(&self) {}
         fn show_tools(&self) -> bool {
             true

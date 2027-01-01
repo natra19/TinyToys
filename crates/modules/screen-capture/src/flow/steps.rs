@@ -86,6 +86,7 @@ impl Flow {
             Key::Char('S') if crate::SCROLLING_CAPTURE => self.action(Action::Scrolling),
             Key::Char('R') => self.action(Action::Record),
             Key::Char('L') => self.action(Action::LastRegion),
+            Key::Char('G') => self.action(Action::Library),
             _ => Step::Stay,
         }
     }
@@ -103,6 +104,7 @@ impl Flow {
             (Key::Char('E'), false) => Step::Finish(Finish::Preview),
             (Key::Char('P'), false) => self.action(Action::Pin),
             (Key::Char('T'), false) => self.action(Action::Read),
+            (Key::Char('G'), false) => self.action(Action::Library),
             _ => Step::Stay,
         }
     }
@@ -111,6 +113,7 @@ impl Flow {
         match key {
             Key::Enter => self.action(Action::RecordStart),
             Key::Char('F') => self.action(Action::OtherFormat),
+            Key::Char('G') => self.action(Action::Library),
             Key::Char('S') => self.action(Action::SystemSound),
             Key::Char('M') => self.action(Action::Microphone),
             Key::Char('C') => self.action(Action::Clicks),
@@ -149,6 +152,8 @@ impl Flow {
             self.delay_menu = false;
         }
         match action {
+            Action::OpenSettings => Step::OpenSettings,
+            Action::Library => Step::OpenLibrary,
             Action::Close | Action::Cancel => self.ask_close(),
             Action::Copy => self.finish(Finish::Copy),
             Action::Save => self.finish(Finish::Save),

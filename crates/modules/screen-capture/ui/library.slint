@@ -1,0 +1,364 @@
+// The Captures window: the saved pictures and recordings. Rust lays the grid out and owns
+// every value; only the tiles and headings in view exist.
+import { Tokens, Tool, Icons, Icon, Button, ButtonKind, IconButton, TabStrip, TextField, ScrollArea, ContextMenu, MenuItem, Dialog, Toast, FocusTipLayer } from "@tt-ui/widgets.slint";
+import { Tile, LibraryTile } from "library-tile.slint";
+
+export struct LibraryHeading { y: length, text: string }
+
+component State inherits VerticalLayout {
+    in property <string> title;
+    in property <string> body;
+    in property <string> action;
+    callback acted();
+
+    alignment: center;
+    spacing: Tokens.space-2;
+    padding: Tokens.space-5;
+    Text {
+        text: root.title;
+        color: Tokens.text;
+        font-size: Tokens.font-block;
+        font-weight: Tokens.weight-strong;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+        accessible-id: "lib-state";
+    }
+    if root.body != "": Text {
+        text: root.body;
+        color: Tokens.text2;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    if root.action != "": HorizontalLayout {
+        alignment: center;
+        Button {
+            text: root.action;
+            tool: Tool.capture;
+            kind: ButtonKind.primary;
+            accessible-id: "lib-capture-now";
+            clicked => { root.acted(); }
+        }
+    }
+}
+
+export component LibraryWindow inherits Window {
+    in property <int> tab;
+    in-out property <string> query;
+    // "loading", "ready", "empty", "no-result" or "unreadable"
+    in property <string> state: "loading";
+    // one of two folders could not be read
+    in property <string> warning;
+    in property <[LibraryTile]> tiles;
+    in property <[LibraryHeading]> headings;
+    in property <length> total-height;
+    in property <length> tile-width: 200px;
+    in property <length> plate-height: 125px;
+    in property <length> tile-height: 170px;
+    in-out property <length> scroll-y <=> area.content-y;
+    in property <int> selected;
+    in property <string> selected-text;
+    in property <bool> menu-open;
+    in property <[MenuItem]> menu-items;
+    in property <length> menu-x;
+    in property <length> menu-y;
+    in property <string> confirm-title;
+    in property <string> confirm-body;
+    in property <string> confirm-text;
+    in property <string> toast;
+    in property <int> toast-serial;
+    in-out property <string> rename-text;
+    in property <string> rename-extension;
+    in property <string> rename-error;
+
+    out property <length> grid-width: area.width - 2 * Tokens.space-4;
+    out property <length> grid-height: area.height;
+    out property <length> grid-left: area.absolute-position.x;
+    out property <length> grid-top: area.absolute-position.y;
+    out property <image> icon-read: @image-url("annotate-icons/scan-text.svg");
+    out property <image> icon-trim: @image-url("record-icons/cut.svg");
+
+    callback tab-requested(int);
+    callback searched(string);
+    callback resized();
+    callback scrolled();
+    callback open(int, bool, bool);
+    callback check(int, bool);
+    callback menu(int, length, length);
+    callback drag(int);
+    callback key(string, bool, bool) -> bool;
+    callback picked(string);
+    callback menu-closed();
+    callback open-folder();
+    callback open-settings();
+    callback capture-now();
+    callback copy-files();
+    callback delete-selected();
+    callback clear-selection();
+    callback rename-accepted(string);
+    callback rename-cancelled();
+    callback confirmed();
+    callback cancelled();
+    callback toast-expired();
+
+    public function focus-grid() { grid.focus(); }
+    public function focus-search() {
+        search.focus();
+        search.select-all();
+    }
+
+    title: "Captures";
+    min-width: 640px;
+    min-height: 440px;
+    preferred-width: 980px;
+    preferred-height: 680px;
+    background: Tokens.surface;
+    default-font-family: Tokens.font;
+    default-font-size: Tokens.font-body;
+
+    changed scroll-y => { root.scrolled(); }
+
+    keys := FocusScope {
+        // what the focused control did not use
+        key-pressed(event) => {
+            if ((event.modifiers.control && (event.text == "f" || event.text == "F")) || event.text == Key.Escape) {
+                return root.key(event.text, event.modifiers.control, event.modifiers.shift) ? accept : reject;
+            }
+            reject
+        }
+
+        VerticalLayout {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            Rectangle {
+                height: Tokens.list-row-tall + Tokens.space-2;
+                background: Tokens.bg;
+                HorizontalLayout {
+                    padding-left: Tokens.space-3;
+                    padding-right: Tokens.space-3;
+                    spacing: Tokens.space-2;
+                    VerticalLayout {
+                        alignment: center;
+                        TabStrip {
+                            label: "Kind of capture";
+                            tool: Tool.capture;
+                            items: [
+                                { id: "lib-tab-all", text: "All" },
+                                { id: "lib-tab-pictures", text: "Pictures" },
+                                { id: "lib-tab-recordings", text: "Recordings" },
+                            ];
+                            current: root.tab;
+                            selection-requested(at) => { root.tab-requested(at); }
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                    VerticalLayout {
+                        alignment: center;
+                        search := TextField {
+                            width: max(130px, min(240px, root.width - 500px));
+                            label: "Search by name";
+                            placeholder: "Search";
+                            icon: Icons.search;
+                            tool: Tool.capture;
+                            text <=> root.query;
+                            accessible-id: "lib-search";
+                            edited(text) => { root.searched(text); }
+                            accepted => { grid.focus(); }
+                            key(event) => {
+                                if (event.text == Key.Escape) {
+                                    return root.key(event.text, false, false) ? accept : reject;
+                                }
+                                if (event.text == Key.DownArrow) { grid.focus(); return accept; }
+                                reject
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Button {
+                            text: "Open folder";
+                            icon: Icons.folder-open;
+                            tool: Tool.capture;
+                            accessible-id: "lib-open-folder";
+                            clicked => { root.open-folder(); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: Icons.settings;
+                            label: "Screen Capture settings";
+                            tool: Tool.capture;
+                            accessible-id: "lib-settings";
+                            clicked => { root.open-settings(); }
+                        }
+                    }
+                }
+            }
+            if root.warning != "": HorizontalLayout {
+                padding-left: Tokens.space-4;
+                padding-top: Tokens.space-2;
+                Text {
+                    text: root.warning;
+                    color: Tokens.warning;
+                    accessible-id: "lib-warning";
+                }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                grid := FocusScope {
+                    accessible-role: list;
+                    accessible-id: "lib-grid";
+                    accessible-label: "Captures";
+                    focus-on-click: false;
+                    key-pressed(event) => {
+                        root.key(event.text, event.modifiers.control, event.modifiers.shift) ? accept : reject
+                    }
+                    TouchArea {
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.down) { grid.focus(); }
+                        }
+                        area := ScrollArea {
+                            drag-scroll: false;
+                            follow-focus: false;
+                            width: parent.width;
+                            height: parent.height;
+                            content := Rectangle {
+                                height: root.total-height;
+                                for heading in root.headings: Text {
+                                    x: Tokens.space-4;
+                                    y: heading.y;
+                                    height: 36px;
+                                    text: heading.text;
+                                    color: Tokens.text2;
+                                    font-weight: Tokens.weight-strong;
+                                    vertical-alignment: center;
+                                }
+                                for tile in root.tiles: Tile {
+                                    x: tile.x + Tokens.space-4;
+                                    y: tile.y;
+                                    width: root.tile-width;
+                                    height: root.tile-height;
+                                    data: tile;
+                                    plate-height: root.plate-height;
+                                    selecting: root.selected > 0;
+                                    focused: grid.has-focus;
+                                    rename-text <=> root.rename-text;
+                                    rename-extension: root.rename-extension;
+                                    rename-error: root.rename-error;
+                                    open(control, shift) => {
+                                        grid.focus();
+                                        root.open(tile.index, control, shift);
+                                    }
+                                    check(shift) => { root.check(tile.index, shift); }
+                                    menu(x, y) => { root.menu(tile.index, x, y); }
+                                    drag => { root.drag(tile.index); }
+                                    rename-accepted(text) => { root.rename-accepted(text); }
+                                    rename-cancelled => { root.rename-cancelled(); }
+                                }
+                            }
+                        }
+                    }
+                }
+                changed width => { root.resized(); }
+                changed height => { root.resized(); }
+                if root.state == "loading": State { title: "Loading captures"; }
+                if root.state == "empty": State {
+                    title: "No captures yet";
+                    body: "Pictures you save and recordings appear here.";
+                    action: "Capture now";
+                    acted => { root.capture-now(); }
+                }
+                if root.state == "no-result": State { title: "No capture has that name"; }
+                if root.state == "unreadable": State {
+                    title: "The folder can’t be read";
+                    body: "Check the folder in Screen Capture settings, then come back to this window.";
+                }
+            }
+            if root.selected > 0: Rectangle {
+                height: Tokens.list-row-tall + Tokens.space-2;
+                background: Tokens.bg;
+                accessible-role: groupbox;
+                accessible-label: "Selection";
+                accessible-id: "lib-selection-bar";
+                HorizontalLayout {
+                    padding-left: Tokens.space-4;
+                    padding-right: Tokens.space-3;
+                    spacing: Tokens.space-2;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.selected-text;
+                        color: Tokens.text;
+                        font-weight: Tokens.weight-strong;
+                        vertical-alignment: center;
+                        accessible-id: "lib-selected";
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Button {
+                            text: "Copy files";
+                            icon: Icons.copy;
+                            tool: Tool.capture;
+                            accessible-id: "lib-copy-files";
+                            clicked => { root.copy-files(); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Button {
+                            text: "Delete";
+                            icon: Icons.delete;
+                            kind: ButtonKind.danger;
+                            tool: Tool.capture;
+                            accessible-id: "lib-delete";
+                            clicked => { root.delete-selected(); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Button {
+                            text: "Clear";
+                            tool: Tool.capture;
+                            accessible-id: "lib-clear";
+                            clicked => { root.clear-selection(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Toast {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - Tokens.list-row-tall - Tokens.space-4;
+        width: min(self.preferred-width, parent.width - 2 * Tokens.space-3);
+        text: root.toast;
+        serial: root.toast-serial;
+        tool: Tool.capture;
+        expired => { root.toast-expired(); }
+    }
+    if root.menu-open: ContextMenu {
+        width: root.width;
+        height: root.height;
+        at-x: root.menu-x;
+        at-y: root.menu-y;
+        items: root.menu-items;
+        label: "Capture";
+        tool: Tool.capture;
+        closed => { root.menu-closed(); }
+        picked(id) => { root.picked(id); }
+    }
+    if root.confirm-title != "": Dialog {
+        width: root.width;
+        height: root.height;
+        title: root.confirm-title;
+        body: root.confirm-body;
+        confirm-text: root.confirm-text;
+        tool: Tool.capture;
+        cancel-id: "lib-confirm-cancel";
+        confirm-id: "lib-confirm";
+        cancelled => { root.cancelled(); }
+        confirmed => { root.confirmed(); }
+    }
+    FocusTipLayer { width: root.width; height: root.height; }
+}

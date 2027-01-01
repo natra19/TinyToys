@@ -239,6 +239,7 @@ impl<E: Env> Engine<E> {
         let picture = recording.picture;
         // Its windows go before anything else shows.
         drop(recording.run);
+        self.present();
         if let (Some(saved), Some(target)) = (ending.saved, &target) {
             self.show_card(saved, target.place, picture.clone());
         }

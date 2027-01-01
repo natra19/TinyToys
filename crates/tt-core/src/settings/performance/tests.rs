@@ -93,9 +93,156 @@ fn overlay_values_fall_back_one_by_one_and_opacity_is_clamped() {
         opacity: 70,
         show: OverlayShow::Fullscreen,
         metrics: ["fps", "ram", "later"].map(str::to_owned).to_vec(),
+        order: Overlay::legacy_order(),
         ..Overlay::default()
     };
     assert_eq!(settings.performance.overlay, expected);
+}
+
+#[test]
+fn new_install_overlay_defaults_and_all_new_keys_round_trip() {
+    let defaults = Overlay::default();
+    assert_eq!(defaults.layout, OverlayLayout::Compact);
+    assert_eq!(
+        defaults.metrics,
+        ["fps", "cpu", "cpu_temp", "gpu", "gpu_temp", "ram"]
+    );
+    assert_eq!(&defaults.order[..6], &defaults.metrics[..]);
+    assert_eq!(defaults.graphs.len(), 14);
+    assert_eq!(defaults.background, OverlayBackground::Panel);
+    assert_eq!(defaults.accent, OverlayAccent::Metric);
+    assert_eq!(defaults.labels, OverlayLabels::Text);
+    assert_eq!(defaults.graph_style, OverlayGraphStyle::Line);
+    assert_eq!(defaults.history_seconds, OverlayHistorySeconds::Thirty);
+    assert_eq!((defaults.offset_x, defaults.offset_y), (0, 0));
+
+    let (settings, warnings) = load(
+        "[performance.overlay]\n\
+         layout = \"traces\"\n\
+         background = \"none\"\n\
+         accent = \"load\"\n\
+         labels = \"icons\"\n\
+         graph_style = \"bars\"\n\
+         history_seconds = 60\n\
+         corner = \"middle-right\"\n\
+         offset_x = -24\n\
+         offset_y = 40\n\
+         order = [\"ram\", \"future_id\", \"fps\"]\n\
+         graphs = [\"fps\", \"future_graph\"]\n",
+    );
+    assert_eq!(warnings, []);
+    let overlay = &settings.performance.overlay;
+    assert_eq!(overlay.layout, OverlayLayout::Traces);
+    assert_eq!(overlay.background, OverlayBackground::None);
+    assert_eq!(overlay.accent, OverlayAccent::Load);
+    assert_eq!(overlay.labels, OverlayLabels::Icons);
+    assert_eq!(overlay.graph_style, OverlayGraphStyle::Bars);
+    assert_eq!(overlay.history_seconds, OverlayHistorySeconds::Sixty);
+    assert_eq!(overlay.corner, OverlayCorner::MiddleRight);
+    assert_eq!((overlay.offset_x, overlay.offset_y), (-24, 40));
+    assert_eq!(overlay.order, ["ram", "future_id", "fps"]);
+    assert_eq!(overlay.graphs, ["fps", "future_graph"]);
+
+    let folder = TempDir::new().expect("temp dir");
+    let store = SettingsStore::new(folder.path().join("settings.toml"));
+    store.save(&settings).expect("saves");
+    let again = store.load(UNIX_EPOCH).expect("loads").settings;
+    assert_eq!(again.performance.overlay, *overlay);
+}
+
+#[test]
+fn old_files_with_compact_and_expanded_and_no_order_use_legacy_order() {
+    for (raw, expected) in [
+        ("compact", OverlayLayout::Compact),
+        ("expanded", OverlayLayout::Expanded),
+        ("traces", OverlayLayout::Traces),
+        ("solo", OverlayLayout::Solo),
+    ] {
+        let (settings, warnings) = load(&format!(
+            "[performance.overlay]\nlayout = \"{raw}\"\nmetrics = [\"ram\", \"cpu\"]\n"
+        ));
+        assert_eq!(warnings, [], "{raw}");
+        assert_eq!(settings.performance.overlay.layout, expected);
+        assert_eq!(settings.performance.overlay.metrics, ["ram", "cpu"]);
+        assert_eq!(settings.performance.overlay.order, Overlay::legacy_order());
+    }
+}
+
+#[test]
+fn bad_new_overlay_keys_cost_only_their_own_key_and_empty_graphs_stays_empty() {
+    let (settings, warnings) = load(
+        "[performance.overlay]\n\
+         background = \"glass\"\n\
+         accent = \"rainbow\"\n\
+         labels = \"both\"\n\
+         graph_style = \"area\"\n\
+         history_seconds = 45\n\
+         corner = \"center\"\n\
+         offset_x = \"left\"\n\
+         offset_y = 12.5\n\
+         order = 9\n\
+         graphs = []\n\
+         layout = \"solo\"\n",
+    );
+    for key in [
+        "performance.overlay.background",
+        "performance.overlay.accent",
+        "performance.overlay.labels",
+        "performance.overlay.graph_style",
+        "performance.overlay.history_seconds",
+        "performance.overlay.corner",
+        "performance.overlay.offset_x",
+        "performance.overlay.offset_y",
+        "performance.overlay.order",
+    ] {
+        assert!(
+            warnings.contains(&invalid(key)),
+            "missing warning {key}: {warnings:?}"
+        );
+    }
+    assert_eq!(warnings.len(), 9);
+    let overlay = &settings.performance.overlay;
+    assert_eq!(overlay.layout, OverlayLayout::Solo);
+    assert!(
+        overlay.graphs.is_empty(),
+        "explicit empty graphs stays empty"
+    );
+    assert_eq!(overlay.background, OverlayBackground::Panel);
+    assert_eq!(overlay.accent, OverlayAccent::Metric);
+    assert_eq!(overlay.labels, OverlayLabels::Text);
+    assert_eq!(overlay.graph_style, OverlayGraphStyle::Line);
+    assert_eq!(overlay.history_seconds, OverlayHistorySeconds::Thirty);
+    assert_eq!(overlay.corner, OverlayCorner::TopLeft);
+    assert_eq!((overlay.offset_x, overlay.offset_y), (0, 0));
+    assert_eq!(overlay.order, Overlay::default().order);
+}
+
+#[test]
+fn all_eight_overlay_corners_and_history_seconds_are_accepted() {
+    for (raw, expected) in [
+        ("top-left", OverlayCorner::TopLeft),
+        ("top-center", OverlayCorner::TopCenter),
+        ("top-right", OverlayCorner::TopRight),
+        ("middle-left", OverlayCorner::MiddleLeft),
+        ("middle-right", OverlayCorner::MiddleRight),
+        ("bottom-left", OverlayCorner::BottomLeft),
+        ("bottom-center", OverlayCorner::BottomCenter),
+        ("bottom-right", OverlayCorner::BottomRight),
+    ] {
+        let (settings, warnings) = load(&format!("[performance.overlay]\ncorner = \"{raw}\"\n"));
+        assert_eq!(warnings, [], "{raw}");
+        assert_eq!(settings.performance.overlay.corner, expected);
+    }
+    for (raw, expected) in [
+        (15, OverlayHistorySeconds::Fifteen),
+        (30, OverlayHistorySeconds::Thirty),
+        (60, OverlayHistorySeconds::Sixty),
+    ] {
+        let (settings, warnings) =
+            load(&format!("[performance.overlay]\nhistory_seconds = {raw}\n"));
+        assert_eq!(warnings, [], "{raw}");
+        assert_eq!(settings.performance.overlay.history_seconds, expected);
+    }
 }
 
 #[test]

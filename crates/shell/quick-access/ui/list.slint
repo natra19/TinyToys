@@ -3,7 +3,7 @@ import { ListView } from "std-widgets.slint";
 import { Tokens, Icons, Badge } from "@tt-ui/widgets.slint";
 import { GlassSelection } from "@tt-ui/widgets/glass.slint";
 import { Qa, RowData, LetterData, Place } from "data.slint";
-import { GlassButton } from "look.slint";
+import { GlassButton, QaMotion } from "look.slint";
 
 component Line inherits Rectangle {
     in property <RowData> data;
@@ -32,9 +32,14 @@ component Line inherits Rectangle {
 
         if root.data.selected: GlassSelection { width: parent.width; height: parent.height; }
         Rectangle {
+            property <bool> hovered: touch.has-hover && !root.data.selected && !Qa.drag.active;
+            property <bool> animate-hover: QaMotion.hover-animated && !root.data.selected && !touch.pressed;
             border-radius: 11px;
-            background: touch.has-hover && !root.data.selected && !Qa.drag.active ? Tokens.glass-hover : transparent;
-            animate background { duration: Qa.motion ? 80ms : 0ms; }
+            background: self.hovered ? Tokens.glass-hover : Tokens.glass-hover.with-alpha(0);
+            animate background {
+                duration: !self.animate-hover ? 0ms : self.hovered ? QaMotion.control-in : QaMotion.control-out;
+                easing: self.hovered ? cubic-bezier(0.2, 0, 0, 1) : ease-out;
+            }
         }
         Image {
             x: 14px;
@@ -148,12 +153,18 @@ export component AppList inherits Rectangle {
         border-radius: 8px;
         background: Tokens.glass-rail;
         for letter[index] in Qa.letters: Rectangle {
+            property <bool> hovered: touch.has-hover && letter.enabled && !Qa.drag.active;
             x: 4px + mod(index, root.per-line) * root.step;
             y: 2px + floor(index / root.per-line) * 32px;
             width: root.step;
             height: 32px;
             border-radius: 6px;
-            background: touch.has-hover && letter.enabled ? Tokens.glass-control-hover : transparent;
+            background: self.hovered ? Tokens.glass-control-hover : Tokens.glass-control-hover.with-alpha(0);
+            animate background {
+                duration: !QaMotion.hover-animated || touch.pressed ? 0ms
+                    : self.hovered ? QaMotion.control-in : QaMotion.control-out;
+                easing: self.hovered ? cubic-bezier(0.2, 0, 0, 1) : ease-out;
+            }
             opacity: letter.enabled ? 1 : 0.35;
             accessible-role: button;
             accessible-label: "Jump to " + letter.letter;

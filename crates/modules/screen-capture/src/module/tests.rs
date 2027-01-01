@@ -317,21 +317,25 @@ fn esc_on_the_overlay_is_answered_with_the_view() {
 
 /// Records every request a module makes of the app.
 #[derive(Default)]
-struct Host(RefCell<Vec<&'static str>>);
+struct Host {
+    events: RefCell<Vec<&'static str>>,
+    opened_settings: RefCell<Vec<ModuleId>>,
+}
 
 impl AppHost for Host {
     fn show_notice(&self, _: ModuleId, _: Notice) {
-        self.0.borrow_mut().push("notice");
+        self.events.borrow_mut().push("notice");
     }
     fn refresh_status(&self) {}
-    fn open_settings(&self, _: ModuleId) {
-        self.0.borrow_mut().push("settings window");
+    fn open_settings(&self, page: ModuleId) {
+        self.events.borrow_mut().push("settings window");
+        self.opened_settings.borrow_mut().push(page);
     }
     fn edit_settings(&self, _: SettingsEdit) {
-        self.0.borrow_mut().push("edit");
+        self.events.borrow_mut().push("edit");
     }
     fn report_failure(&self, _: ModuleId) {
-        self.0.borrow_mut().push("failure");
+        self.events.borrow_mut().push("failure");
     }
     fn appearance(&self) -> Appearance {
         Appearance {
@@ -369,8 +373,96 @@ fn it_starts_and_stops_and_an_unknown_action_does_nothing() {
     module.stop();
     module.on_action(CAPTURE);
     module.settings_changed(&settings);
-    assert!(host.0.borrow().is_empty(), "{:?}", host.0.borrow());
+    assert!(
+        host.events.borrow().is_empty(),
+        "{:?}",
+        host.events.borrow()
+    );
     assert!(module.tray_items().is_empty(), "nothing runs");
+}
+
+#[test]
+fn the_captures_button_and_key_cancel_first_and_then_open_the_window() {
+    for input in [Some(Action::Library), None] {
+        let mut rig = Rig::new();
+        rig.engine.capture();
+        match input {
+            Some(action) => rig.input(Input::Do(action)),
+            None => rig.key(Key::Char('G')),
+        }
+        assert!(rig.all_gone(), "overlay and chrome gone");
+        assert!(rig.log.borrow().finished.is_empty(), "nothing captured");
+        assert_eq!(rig.lines(), ["overlay gone", "windows gone", "library"]);
+    }
+}
+
+#[test]
+fn the_captures_action_opens_the_window_at_once_when_no_capture_is_up() {
+    let mut rig = Rig::new();
+    rig.engine.library();
+    assert_eq!(rig.lines(), ["output library"]);
+}
+
+#[test]
+fn clicking_settings_on_capture_bar_cancels_first_and_opens_settings() {
+    let mut rig = Rig::new();
+    rig.engine.capture();
+    let strip = rig.log.borrow().chrome.strip.expect("strip shown");
+    assert!(strip.show_settings);
+
+    rig.input(Input::Do(Action::OpenSettings));
+    assert!(rig.all_gone(), "overlay and chrome gone");
+    assert!(rig.log.borrow().finished.is_empty(), "nothing captured");
+    assert_eq!(
+        rig.lines(),
+        ["overlay gone", "windows gone", "open settings"]
+    );
+}
+
+#[test]
+fn capture_bar_hides_settings_button_while_a_recording_runs() {
+    let mut rig = Rig::new();
+    rig.engine.record();
+    rig.drag(at(100, 100), at(300, 300));
+    rig.input(Input::Do(Action::RecordStart));
+    assert!(rig.engine.recording.is_some(), "recording started");
+
+    rig.engine.capture();
+    let strip = rig.log.borrow().chrome.strip.expect("strip shown");
+    assert!(!strip.show_settings, "no settings button while recording");
+
+    rig.input(Input::Do(Action::OpenSettings));
+    assert!(rig.engine.busy(), "open-settings ignored while recording");
+    assert!(!rig.lines().contains(&"open settings".to_owned()));
+    rig.engine.end();
+    rig.engine.finish_recording();
+}
+
+#[test]
+fn live_env_open_settings_requests_screen_capture_page() {
+    use super::engine::Env;
+
+    i_slint_backend_testing::init_no_event_loop();
+    let host = Rc::new(Host::default());
+    let ctx = context(&host);
+    let temp = ctx.paths().capture_temp_dir();
+    let mut live = Live {
+        context: ctx,
+        ledger: Ledger::new(temp.with_file_name("recordings-unfinished.txt")),
+        scraps: record::scraps(&temp),
+        run: 1,
+        post: deliver,
+    };
+    live.open_settings();
+    assert!(
+        host.opened_settings.borrow().is_empty(),
+        "deferred until closed windows leave the screen"
+    );
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+    assert_eq!(
+        host.opened_settings.borrow().as_slice(),
+        [ModuleId::ScreenCapture]
+    );
 }
 
 fn planner() -> crate::flow::WindowInfo {

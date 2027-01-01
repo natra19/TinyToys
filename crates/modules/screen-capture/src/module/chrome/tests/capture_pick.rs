@@ -397,6 +397,7 @@ fn render_screen_pickers(stage: &mut Stage, kind: ThemeKind, percent: u32) {
             monitor,
             avoid: None,
             has_last: true,
+            show_settings: true,
         };
         let strip_win = themed!(stage, StripWindow);
         set_strip(&strip_win, &strip);
@@ -526,6 +527,7 @@ fn render_window_pickers(stage: &mut Stage, kind: ThemeKind, percent: u32) {
             monitor,
             avoid: None,
             has_last: true,
+            show_settings: true,
         };
         let strip_win = themed!(stage, StripWindow);
         set_strip(&strip_win, &strip);

@@ -7,6 +7,9 @@ use std::path::Path;
 use sha2::{Digest, Sha256};
 
 const ICON: &str = "ui/logo/TinyToys.ico";
+/// Asks Windows for the segment heap, which gives freed memory back sooner. Nothing else:
+/// winit sets the DPI awareness when it starts.
+const MANIFEST: &str = "tinytoys.manifest";
 const PRESENTMON_DIR: &str = "../../third_party/presentmon";
 const PRESENTMON_SHA256: &str = "809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a";
 /// (name in the repository, name next to the app)
@@ -22,19 +25,29 @@ fn main() -> Result<(), Box<dyn Error>> {
     embed_resources()?;
     bundle_presentmon()?;
     let debug = std::env::var("PROFILE").is_ok_and(|profile| profile == "debug");
+    // the overlay's drawing is the module's own, so that the preview is what is shown
+    let mut libraries = tt_ui::library_paths();
+    let overlay = std::env::current_dir()?.join("../../crates/modules/performance/ui");
+    libraries.insert("performance".to_owned(), overlay);
     let config = slint_build::CompilerConfiguration::new()
-        .with_library_paths(tt_ui::library_paths())
+        .with_library_paths(libraries)
         // the component tests find elements through the debug info
         .with_debug_info(debug);
     slint_build::compile_with_config("ui/app.slint", config)?;
     Ok(())
 }
 
-/// The logo (16 to 256 px) and the version of the exe, for Explorer, Start and the taskbar.
+/// The logo (16 to 256 px) and the version of the exe, for Explorer, Start and the taskbar,
+/// and the manifest.
 fn embed_resources() -> Result<(), Box<dyn Error>> {
     println!("cargo::rerun-if-changed={ICON}");
-    let icon = std::env::current_dir()?.join(ICON);
-    let icon = icon.display().to_string().replace('\\', "/");
+    println!("cargo::rerun-if-changed={MANIFEST}");
+    let resource_path = |name: &str| -> std::io::Result<String> {
+        let path = std::env::current_dir()?.join(name);
+        Ok(path.display().to_string().replace('\\', "/"))
+    };
+    let icon = resource_path(ICON)?;
+    let manifest = resource_path(MANIFEST)?;
     let version = std::env::var("CARGO_PKG_VERSION")?;
     let part = |name: &str| std::env::var(name);
     let numbers = format!(
@@ -45,6 +58,7 @@ fn embed_resources() -> Result<(), Box<dyn Error>> {
     );
     let script = format!(
         r#"1 ICON "{icon}"
+1 24 "{manifest}"
 1 VERSIONINFO
 FILEVERSION {numbers}
 PRODUCTVERSION {numbers}

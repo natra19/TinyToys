@@ -40,7 +40,7 @@ pub(super) fn open(setup: &mut Setup) -> (MainWindow, View) {
     window.show().expect("show");
     window
         .window()
-        .set_size(slint::LogicalSize::new(960.0, 2000.0));
+        .set_size(slint::LogicalSize::new(960.0, 3600.0));
     window.set_page(PAGE);
     (window, view)
 }

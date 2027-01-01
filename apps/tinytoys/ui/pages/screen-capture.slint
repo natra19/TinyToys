@@ -16,6 +16,7 @@ export global ScreenCaptureState {
     in property <bool> use-windows-keys;
 
     callback capture();
+    callback open-library();
     callback set-show-card(bool);
     callback set-auto-save(bool);
     callback choose-screenshots-folder();
@@ -144,6 +145,27 @@ export component ScreenCapturePage inherits ToolPage {
                     id: "set-capture-screenshots-folder";
                     enabled: root.on;
                     clicked => { ScreenCaptureState.choose-screenshots-folder(); }
+                }
+            }
+        }
+    }
+    SettingGroup {
+        title: "Saved files";
+        enabled: root.on;
+        RowList {
+            SettingRow {
+                title: "Captures";
+                description: "Your saved pictures and recordings.";
+                enabled: root.on;
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Open";
+                        tool: Tool.capture;
+                        enabled: root.on;
+                        accessible-id: "set-capture-open-library";
+                        clicked => { ScreenCaptureState.open-library(); }
+                    }
                 }
             }
         }

@@ -170,9 +170,21 @@ fn a_slow_launch_closes_the_popup_and_a_late_failure_is_a_notice() {
 }
 
 #[test]
-fn the_gear_closes_and_opens_the_settings_window() {
+fn the_gear_closes_and_opens_quick_access_settings() {
     let setup = Setup::open(Some(LOOSE));
+    assert_eq!(setup.label("qa-open-settings"), "Quick Access settings");
     setup.click("qa-open-settings");
     assert!(!setup.popup.is_open());
+    assert_eq!(setup.desktop.hide_calls.get(), 1);
+    assert_eq!(setup.lines(), ["quick access settings"]);
+}
+
+#[test]
+fn the_rail_open_button_closes_and_opens_the_overview() {
+    let setup = Setup::open(Some(LOOSE));
+    assert_eq!(setup.label("qa-rail-open"), "Open TinyToys");
+    setup.click("qa-rail-open");
+    assert!(!setup.popup.is_open());
+    assert_eq!(setup.desktop.hide_calls.get(), 1);
     assert_eq!(setup.lines(), ["app window"]);
 }

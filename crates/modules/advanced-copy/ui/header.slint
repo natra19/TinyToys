@@ -1,5 +1,5 @@
-// The top of the paste popup: the two views as a tab strip.
-import { Tokens, Tool, Icons, TabStrip } from "@tt-ui/widgets.slint";
+// The top of the paste popup: the two views as a tab strip and the settings button.
+import { Tokens, Tool, Icons, TabStrip, IconButton } from "@tt-ui/widgets.slint";
 
 export enum PopupView { current, history }
 
@@ -11,12 +11,13 @@ export component Divider inherits Rectangle {
 export component Header inherits Rectangle {
     in property <PopupView> view;
     callback tab-clicked(PopupView);
+    callback app-settings-clicked();
     property <length> edge: Tokens.space-1 + Tokens.stroke;
     height: self.edge + Tokens.control-height + Tokens.space-1;
     HorizontalLayout {
         padding: root.edge;
         padding-bottom: Tokens.space-1;
-        alignment: start;
+        spacing: Tokens.space-2;
         TabStrip {
             items: [
                 { id: "popup-tab-current", text: "Current" },
@@ -31,6 +32,14 @@ export component Header inherits Rectangle {
             // Tab belongs to the popup, which switches the view with it
             focus-on-tab-navigation: false;
             selection-requested(at) => { root.tab-clicked(at == 0 ? PopupView.current : PopupView.history); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        IconButton {
+            icon: Icons.settings;
+            label: "Advanced Copy settings";
+            tool: Tool.copy;
+            accessible-id: "popup-app-settings";
+            clicked => { root.app-settings-clicked(); }
         }
     }
 }

@@ -380,3 +380,80 @@ fn a_hotkey_before_the_window_exists_is_not_lost() {
     assert_eq!(h.selected(), Some(4));
     assert_eq!(h.logged("reveal").len(), 1);
 }
+
+#[test]
+fn clicking_settings_in_search_mode_closes_first_without_switching_or_restoring() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use i_slint_backend_testing::ElementQuery;
+
+    let h = Harness::new(four());
+    let closed_before_host = Rc::new(Cell::new(false));
+    let flag = closed_before_host.clone();
+    let inner = h.switcher.0.clone();
+    *h.host.on_open_settings.borrow_mut() = Some(Box::new(move || {
+        flag.set(inner.current().is_none());
+    }));
+
+    h.press(Open::Pinned);
+    h.ready();
+    let ui = h.opening().ui.clone_strong();
+    let gear = ElementQuery::from_root(&ui)
+        .match_predicate(|e| e.accessible_id().as_deref() == Some("sw-open-settings"))
+        .find_first()
+        .expect("settings button");
+    assert_eq!(
+        gear.accessible_label().as_deref(),
+        Some("Quick Switch settings")
+    );
+
+    gear.invoke_accessible_default_action();
+    h.advance(120);
+    assert!(!h.switcher.is_open());
+    assert!(
+        closed_before_host.get(),
+        "Quick Switch must close before asking the host for settings"
+    );
+    assert_eq!(h.host.settings_opened.get(), 1);
+    // Only the switcher itself was activated on open: neither selected (2) nor original (1).
+    assert_eq!(h.logged("activate"), [format!("activate {OURS}")]);
+}
+
+#[test]
+fn clicking_settings_while_alt_is_held_closes_and_releasing_alt_switches_nothing() {
+    use i_slint_backend_testing::ElementQuery;
+    use slint::LogicalPosition;
+    use slint::platform::{PointerEventButton, WindowEvent};
+
+    let h = Harness::open(four());
+    h.advance(260);
+    assert_eq!(mode(&h), Mode::Held);
+    let opening = h.opening();
+    let ui = opening.ui.clone_strong();
+    let gear = ElementQuery::from_root(&ui)
+        .match_predicate(|e| e.accessible_id().as_deref() == Some("sw-open-settings"))
+        .find_first()
+        .expect("settings button");
+    let (at, size) = (gear.absolute_position(), gear.size());
+    let position = LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+    let button = PointerEventButton::Left;
+
+    ui.window()
+        .dispatch_event(WindowEvent::PointerPressed { position, button });
+    ui.window()
+        .dispatch_event(WindowEvent::PointerReleased { position, button });
+    assert!(!h.switcher.is_open());
+    assert_eq!(h.host.settings_opened.get(), 1);
+
+    // Releasing Alt while the closing fade is still running must not switch to any window.
+    h.advance(16);
+    h.fake.held.set(Modifiers::NONE);
+    let release = named(NamedKey::Alt, false);
+    h.switcher.0.guard(|inner| {
+        let _ = inner.key(&opening, &release);
+    });
+    h.advance(120);
+    assert!(!h.switcher.is_open());
+    assert_eq!(h.logged("activate"), [format!("activate {OURS}")]);
+}

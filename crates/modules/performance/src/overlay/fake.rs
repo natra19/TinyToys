@@ -44,6 +44,7 @@ impl OverlayWindow for Window {
                 height: 1080,
             },
             primary,
+            dpi: 96,
         };
         let mut screens = vec![screen("one", 0, true)];
         if self.0.borrow().two_screens {

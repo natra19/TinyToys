@@ -339,6 +339,11 @@ impl Running {
                 open_clipboard_settings();
                 self.close_popup();
             }
+            PopupEvent::OpenAppSettings => {
+                self.call_off_paste();
+                self.close_popup();
+                self.context.open_settings(ModuleId::AdvancedCopy);
+            }
             PopupEvent::Closed(CloseReason::NoFocus) => {
                 self.context.show_notice(messages::NO_POPUP);
                 self.call_off_paste();

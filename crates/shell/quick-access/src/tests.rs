@@ -8,6 +8,7 @@ mod board;
 mod closing;
 mod drag;
 mod edit;
+mod hover;
 mod import;
 mod items;
 mod opening;

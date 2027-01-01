@@ -24,6 +24,8 @@ pub trait Host {
     fn run_action(&self, action: ToolAction);
     /// The settings window on this tool's page.
     fn open_tool_page(&self, module: ModuleId);
+    /// The settings window on the Quick Access page.
+    fn open_settings(&self);
     /// The settings window on the Overview.
     fn open_app_window(&self);
     /// The `Show TinyToys tools` setting, asked at each opening.

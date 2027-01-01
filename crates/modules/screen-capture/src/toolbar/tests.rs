@@ -77,6 +77,7 @@ fn the_strip_moves_out_of_the_way_of_the_pointer() {
         monitor: monitor(),
         avoid: None,
         has_last: false,
+        show_settings: true,
     };
     assert_eq!(place_strip(&strip, (600, 70)), rect(660, 14, 600, 70));
     strip.avoid = Some(Point { x: 900, y: 40 });

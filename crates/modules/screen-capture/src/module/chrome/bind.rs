@@ -40,6 +40,7 @@ pub(in crate::module) fn set_strip(window: &StripWindow, strip: &Strip) {
     window.set_scroll_mode(crate::SCROLLING_CAPTURE && strip.mode == Mode::Scrolling);
     window.set_record_mode(strip.mode == Mode::Record);
     window.set_has_last(strip.has_last);
+    window.set_show_settings(strip.show_settings);
 }
 
 pub(in crate::module) fn set_selection(window: &SelectionWindow, record_allowed: bool) {

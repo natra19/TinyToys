@@ -1,8 +1,14 @@
 //! Rows: sorting, filtering, grouping, the order hold, missing values, icons and the menu.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use slint::platform::Key;
+use slint::{ComponentHandle, FilterModel, Model};
 
 use crate::engine::Event;
+use crate::fixtures::{process_list, record};
+use crate::ui::ProcData;
 use crate::window::fake::*;
 
 fn start() -> Rig {
@@ -173,4 +179,33 @@ fn refused_actions_are_disabled_with_the_reason() {
         Some("Windows needs this process. TinyToys won't end it.")
     );
     assert_eq!(rig.element("proc-end").accessible_enabled(), Some(false));
+}
+
+#[test]
+fn an_unchanged_sample_changes_no_row() {
+    let rig = Rig::testing();
+    let list = |memory: u64| {
+        let mut second = record(2, "writer.exe");
+        second.private_working_set = memory;
+        process_list(vec![record(1, "browser.exe"), second])
+    };
+    // the second sample is the first with rates
+    rig.processes(list(5_000_000));
+    rig.processes(list(5_000_000));
+
+    // told about every row that is written
+    let writes = Rc::new(Cell::new(0));
+    let counted = writes.clone();
+    let rows = rig.window.ui().global::<ProcData<'_>>().get_rows();
+    let watcher = FilterModel::new(rows, move |_| {
+        counted.set(counted.get() + 1);
+        true
+    });
+    assert_eq!(watcher.row_count(), 2);
+    writes.set(0);
+
+    rig.processes(list(5_000_000));
+    assert_eq!(writes.get(), 0);
+    rig.processes(list(7_000_000));
+    assert_eq!(writes.get(), 1);
 }

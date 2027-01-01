@@ -63,6 +63,9 @@ export global Size {
     out property <bool> narrow: self.width < 860px;
     /// The tabs lose their icons and the interval its caption.
     out property <bool> narrower: self.width < 760px;
+    /// From this width the strip holds its words: the tab's own controls' and the Overlay
+    /// button's. Measured on the tabs that have the interval, which need the most room.
+    out property <bool> strip-words: self.width >= 1000px;
 
     out property <length> header: self.compact ? 44px : 54px;
     out property <length> inset: self.compact ? 9px : self.wide ? 22px : 16px;

@@ -154,6 +154,7 @@ export component StripWindow inherits ChromeWindow {
     in property <bool> scroll-mode;
     in property <bool> record-mode;
     in property <bool> has-last;
+    in property <bool> show-settings: true;
     callback act(string);
     callback key(string, bool, bool);
     out property <length> natural-width: max(root.show-scrolling ? 630px : 520px, column.preferred-width);
@@ -213,6 +214,16 @@ export component StripWindow inherits ChromeWindow {
                         clicked => { root.act("last-region"); }
                     }
                     VerticalLayout { alignment: center; BarSeparator { } }
+                    if root.show-settings: BarButton {
+                        icon: Icons.image-multiple; label: "Captures"; tip: "Captures  G";
+                        accessible-id: "cap-library";
+                        clicked => { root.act("library"); }
+                    }
+                    if root.show-settings: BarButton {
+                        icon: Icons.settings; label: "Screen Capture settings"; tip: "Screen Capture settings";
+                        accessible-id: "cap-app-settings";
+                        clicked => { root.act("app-settings"); }
+                    }
                     BarButton {
                         text: "Close"; icon: Icons.dismiss; tip: "Close  Esc";
                         accessible-id: "cap-close";

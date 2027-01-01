@@ -263,6 +263,12 @@ impl Env for FakeEnv {
     fn remember(&mut self, choices: Choices) {
         self.log.borrow_mut().remembered = Some(choices);
     }
+    fn open_settings(&mut self) {
+        self.log.borrow_mut().lines.push("open settings".to_owned());
+    }
+    fn open_library(&mut self) {
+        self.log.borrow_mut().lines.push("library".to_owned());
+    }
 }
 
 struct Watch(Shared);
@@ -303,5 +309,8 @@ impl Output for FakeOutput {
     }
     fn show_text_licences(&mut self) {
         self.0.borrow_mut().lines.push("licences".to_owned());
+    }
+    fn open_library(&mut self) {
+        self.0.borrow_mut().lines.push("output library".to_owned());
     }
 }

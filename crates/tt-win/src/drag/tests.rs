@@ -50,6 +50,19 @@ fn the_data_object_offers_the_file() {
 }
 
 #[test]
+fn the_data_object_of_several_files_offers_each_across_folders() {
+    let first = tempfile::tempdir().expect("folder");
+    let second = tempfile::tempdir().expect("folder");
+    let paths = [first.path().join("a.png"), second.path().join("b.mp4")];
+    for path in &paths {
+        std::fs::write(path, b"x").expect("writes");
+    }
+    let files = in_ole(|| Ok(dropped_files(&many_data_object(&paths)?))).expect("data");
+    assert_eq!(files.len(), 2);
+    assert!(files.iter().all(|file| file.is_file()));
+}
+
+#[test]
 fn a_missing_file_starts_no_drag() {
     let dir = tempfile::tempdir().expect("folder");
     let (send, outcome) = mpsc::channel();

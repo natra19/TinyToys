@@ -25,6 +25,7 @@ macro_rules! renders {
     };
 }
 
+mod header;
 mod history;
 mod system;
 mod tools;

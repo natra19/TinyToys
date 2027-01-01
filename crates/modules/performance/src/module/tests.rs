@@ -49,12 +49,18 @@ impl Threads for Recording {
     }
 }
 
-struct Host;
+/// A host that also records which settings page a window asked for.
+#[derive(Default)]
+struct Host {
+    opened: Cell<Option<ModuleId>>,
+}
 
 impl AppHost for Host {
     fn show_notice(&self, _: ModuleId, _: Notice) {}
     fn refresh_status(&self) {}
-    fn open_settings(&self, _: ModuleId) {}
+    fn open_settings(&self, page: ModuleId) {
+        self.opened.set(Some(page));
+    }
     fn edit_settings(&self, _: SettingsEdit) {}
     fn report_failure(&self, _: ModuleId) {
         panic!("the module failed");
@@ -72,12 +78,17 @@ impl AppHost for Host {
 }
 
 fn context() -> ModuleContext {
+    context_of(Rc::new(Host::default()))
+}
+
+/// The module's context on a host the test keeps a handle to.
+fn context_of(host: Rc<Host>) -> ModuleContext {
     let environment = Environment {
         data_dir: Some("unused".into()),
         ..Environment::default()
     };
     let paths = AppPaths::resolve(&environment).unwrap();
-    ModuleContext::new(ModuleId::Performance, Rc::new(Host), Rc::new(paths))
+    ModuleContext::new(ModuleId::Performance, host, Rc::new(paths))
 }
 
 fn started() -> (PerformanceModule, Rc<Shared>, Rc<Log>) {
@@ -199,6 +210,117 @@ fn without_a_window_there_is_no_overlay() {
     assert!(!shared.overlay_on());
 }
 
+/// The Overlay button of the window this run has open.
+fn overlay_button(shared: &Shared) -> i_slint_backend_testing::ElementHandle {
+    let running = shared.running.borrow().clone().expect("the module runs");
+    let open = running.open.borrow();
+    let ui = open.as_ref().expect("a window").window.ui();
+    let wanted = "perf-overlay";
+    i_slint_backend_testing::ElementQuery::from_root(ui)
+        .match_predicate(move |e| e.accessible_id().is_some_and(|id| id == wanted))
+        .find_first()
+        .expect("the Overlay button")
+}
+
+#[test]
+fn the_windows_overlay_button_follows_the_overlay_whatever_changes_it() {
+    use crate::overlay::fake::{Log as Drawn, Window, source};
+
+    let drawn = Rc::new(RefCell::new(Drawn::default()));
+    let of_window = drawn.clone();
+    let (make, demands) = source();
+    drop(demands);
+    i_slint_backend_testing::init_no_event_loop();
+    let shared = Rc::new(Shared::default());
+    let mut module = PerformanceModule::with_threads(
+        shared.clone(),
+        Box::new(|_, _, _| Ok(Rc::new(Recording(Rc::default())))),
+    )
+    .with_source(make)
+    .with_overlay(Box::new(move |_| Ok(Box::new(Window(of_window.clone())))));
+    module.start(context(), &Settings::default()).unwrap();
+    shared.open();
+
+    // off, with the shortcut in its tooltip
+    let button = overlay_button(&shared);
+    assert_eq!(button.accessible_checkable(), Some(true));
+    assert_eq!(button.accessible_checked(), Some(false));
+    assert_eq!(
+        button.accessible_description().as_deref(),
+        Some("Show the overlay (Alt+Shift+O)")
+    );
+    button.invoke_accessible_default_action();
+    assert!(shared.overlay_on());
+    assert_eq!(drawn.borrow().shown.len(), 1);
+    let button = overlay_button(&shared);
+    assert_eq!(
+        button.accessible_checked(),
+        Some(true),
+        "the window says so"
+    );
+    assert_eq!(
+        button.accessible_description().as_deref(),
+        Some("Hide the overlay (Alt+Shift+O)")
+    );
+
+    // the hotkey's and the tray's action turns it off again
+    module.on_action(TOGGLE_OVERLAY);
+    assert!(!shared.overlay_on());
+    assert_eq!(overlay_button(&shared).accessible_checked(), Some(false));
+
+    // a show that fails leaves the button off
+    drawn.borrow_mut().fails = true;
+    overlay_button(&shared).invoke_accessible_default_action();
+    assert!(!shared.overlay_on());
+    assert_eq!(overlay_button(&shared).accessible_checked(), Some(false));
+    drawn.borrow_mut().fails = false;
+
+    // closing the window leaves the overlay as it is
+    module.on_action(TOGGLE_OVERLAY);
+    assert!(shared.overlay_on());
+    let running = shared.running.borrow().clone().expect("the module runs");
+    running.close();
+    assert!(running.open.borrow().is_none());
+    assert!(shared.overlay_on(), "the overlay outlives the window");
+
+    // a window opened while the overlay is on starts with the button on
+    shared.open();
+    assert_eq!(overlay_button(&shared).accessible_checked(), Some(true));
+    module.stop();
+    assert!(!shared.overlay_on());
+}
+
+#[test]
+fn the_settings_button_opens_this_tools_page_and_keeps_the_window() {
+    i_slint_backend_testing::init_no_event_loop();
+    let host = Rc::new(Host::default());
+    let shared = Rc::new(Shared::default());
+    let mut module = PerformanceModule::with_threads(
+        shared.clone(),
+        Box::new(|_, _, _| Ok(Rc::new(Recording(Rc::default())))),
+    );
+    module
+        .start(context_of(host.clone()), &Settings::default())
+        .unwrap();
+    shared.open();
+    let running = shared.running.borrow().clone().expect("the module runs");
+
+    let wanted = "perf-app-settings";
+    let button = {
+        let open = running.open.borrow();
+        let ui = open.as_ref().expect("a window").window.ui();
+        i_slint_backend_testing::ElementQuery::from_root(ui)
+            .match_predicate(move |e| e.accessible_id().is_some_and(|id| id == wanted))
+            .find_first()
+            .expect("the settings button")
+    };
+    button.invoke_accessible_default_action();
+
+    assert_eq!(host.opened.get(), Some(ModuleId::Performance));
+    assert!(running.open.borrow().is_some(), "the window stays open");
+    module.stop();
+}
+
 mod history {
     use std::sync::mpsc;
 
@@ -213,7 +335,11 @@ mod history {
             ..Environment::default()
         };
         let paths = AppPaths::resolve(&environment).unwrap();
-        ModuleContext::new(ModuleId::Performance, Rc::new(Host), Rc::new(paths))
+        ModuleContext::new(
+            ModuleId::Performance,
+            Rc::new(Host::default()),
+            Rc::new(paths),
+        )
     }
 
     fn settings(record: bool) -> Settings {

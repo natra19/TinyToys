@@ -36,3 +36,8 @@ png.workspace = true
 [[test]]
 name = "overlay_window"
 harness = false
+
+# shows windows on the desktop, only with `--ignored`; a `main` for the winit event loop
+[[test]]
+name = "overlay_pixels"
+harness = false

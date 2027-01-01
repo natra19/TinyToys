@@ -11,10 +11,11 @@
 //! - toolbar: `note-format-bold`, `-italic`, `-strikethrough`, `-heading`, `-bulleted`,
 //!   `-numbered`, `-checklist`, `-link`, `-code`, `-more`
 //! - menus: `note-menu`, `note-menu-new`, `-new-checklist`, `-text-size`, `-smaller`, `-larger`,
-//!   `-copy-all`, `-all-notes`, `-delete`; overflow rows are `note-menu-format-<name>`
+//!   `-copy-all`, `-all-notes`, `note-app-settings`, `-delete`; overflow rows are
+//!   `note-menu-format-<name>`
 //! - colour picker: `note-colour-<straw|clay|sage|mist|lilac|paper>`
-//! - All notes: `notes-search`, `notes-new`, `notes-tab-notes`, `notes-tab-trash`,
-//!   `notes-list`, `notes-empty`, `notes-row-<id>`, `notes-delete-<id>`,
+//! - All notes: `notes-search`, `notes-new`, `notes-app-settings`, `notes-tab-notes`,
+//!   `notes-tab-trash`, `notes-list`, `notes-empty`, `notes-row-<id>`, `notes-delete-<id>`,
 //!   `notes-restore-<id>`, `notes-forever-<id>`, `notes-confirm-<id>`, `notes-cancel-<id>`
 //!
 //! The window titles are `Note`, `Note menu`, `Note colour` and `All notes - Desk Notes`.
@@ -83,6 +84,8 @@ pub enum NoteEvent {
     NewChecklist,
     CopyAll,
     AllNotes,
+    /// Opens the tool's own page in the TinyToys window.
+    Settings,
     /// Answer with [`NoteWindow::insert_text`] after checking the clipboard.
     PasteWanted,
     /// Typing or formatting would make the text too large; it is unchanged.
@@ -99,6 +102,8 @@ pub enum ListEvent {
     Restore(NoteId),
     DeleteForever(NoteId),
     New,
+    /// Opens the tool's own page in the TinyToys window.
+    Settings,
     Closed,
 }
 

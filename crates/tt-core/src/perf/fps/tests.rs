@@ -146,10 +146,12 @@ fn fps_and_frame_time_cover_the_last_second() {
     let start = Instant::now();
     let mut stats = FrameStats::default();
     feed(&mut stats, start, 10, ms(100), 40.0);
-    feed(&mut stats, start + ms(1000), 50, ms(20), 20.0);
+    feed(&mut stats, start + ms(1000), 49, ms(20), 20.0);
+    stats.push(45.0, start + ms(1980));
     let reading = stats.reading(start + ms(1990));
     assert_eq!(reading.fps, Some(50.0));
-    assert_eq!(reading.frame_ms, Some(20.0));
+    assert_eq!(reading.frame_ms, Some(20.5));
+    assert_eq!(reading.max_frame_ms, Some(45.0));
 }
 
 #[test]

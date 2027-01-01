@@ -38,6 +38,7 @@ use std::rc::{Rc, Weak};
 
 use slint::{ComponentHandle, VecModel};
 use tt_core::Appearance;
+use tt_core::Hotkey;
 use tt_core::perf::{Demand, ProcessDetails, ProcessIdentity, Reading};
 use tt_core::settings::{Performance as Stored, PerformanceTab, UpdateSeconds};
 use tt_ui::{apply_theme, release_modifiers};
@@ -94,6 +95,8 @@ struct State {
     history: history::View,
     /// A process to select when a list has it.
     wanted: Option<Wanted>,
+    /// The overlay toggle's shortcut, shown in its tooltip; the state itself is the module's.
+    overlay_hotkey: Option<Hotkey>,
 }
 
 struct Inner {
@@ -158,6 +161,7 @@ impl OpenWindow {
             finding: Finding::Idle,
             history: history::View::default(),
             wanted: None,
+            overlay_hotkey: None,
         };
         let inner = Rc::new_cyclic(|me| Inner {
             me: me.clone(),
@@ -221,6 +225,17 @@ impl OpenWindow {
 
     pub(crate) fn settings_changed(&self, stored: &Stored) {
         self.inner.settings_changed(stored);
+    }
+
+    /// A new window: whether this build has the overlay, whether it is on, and its toggle's
+    /// shortcut for the tooltip. The module tells the window, which only displays it.
+    pub(crate) fn overlay_started(&self, present: bool, on: bool, hotkey: Option<Hotkey>) {
+        self.inner.overlay_started(present, on, hotkey);
+    }
+
+    /// The overlay was turned on or off by whoever changed it; the toggle follows.
+    pub(crate) fn overlay_shown(&self, on: bool) {
+        self.inner.overlay_shown(on);
     }
 
     /// The size to remember, in logical pixels; `None` while maximized or minimized.
@@ -349,12 +364,14 @@ impl Inner {
             state.view.firmware_zones = stored.firmware_thermal_zones;
             state.perf.set_interval(interval(stored.update_seconds));
             state.procs.chosen.set_group_by_app(stored.group_by_app);
+            state.overlay_hotkey = stored.overlay.toggle_hotkey;
             changed
         };
         if disks_changed {
             self.vendor_disks_changed(stored.vendor_disk_queries);
         }
         self.show_settings();
+        self.overlay_hint();
         self.apply_demand();
         self.render();
     }

@@ -31,7 +31,7 @@ use jiff::Timestamp;
 use slint::{ComponentHandle, Timer};
 use tt_core::settings::{self, ConverterTab, TimeMode};
 use tt_core::units::Category;
-use tt_core::{Appearance, ModuleContext};
+use tt_core::{Appearance, ModuleContext, ModuleId};
 use tt_ui::{apply_theme, release_modifiers};
 
 use crate::ui::{ConverterWindow, FocusRequest, TimeData, Tokens};
@@ -278,6 +278,11 @@ impl Inner {
         if !taken {
             later(self.services.close.clone());
         }
+    }
+
+    /// The settings button: opens this tool's own page in the TinyToys window.
+    fn open_tool_settings(&self) {
+        self.services.context.open_settings(ModuleId::Converter);
     }
 
     fn render_time(&self) {

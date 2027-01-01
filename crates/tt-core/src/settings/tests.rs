@@ -123,11 +123,20 @@ history_days = 7
 [performance.overlay]
 toggle_hotkey = "Alt+Shift+O"
 layout = "compact"
-metrics = ["fps", "cpu", "gpu", "gpu_temp", "ram"]
-corner = "top-left"
-monitor = "active"
+metrics = ["fps", "cpu", "cpu_temp", "gpu", "gpu_temp", "ram"]
+order = ["fps", "cpu", "cpu_temp", "gpu", "gpu_temp", "ram", "frametime", "low1", "cpu_power", "gpu_power", "vram", "net", "fan", "battery"]
+graphs = ["fps", "cpu", "cpu_temp", "gpu", "gpu_temp", "ram", "frametime", "low1", "cpu_power", "gpu_power", "vram", "net", "fan", "battery"]
+graph_style = "line"
+history_seconds = 30
+background = "panel"
 opacity = 85
 size = "medium"
+accent = "metric"
+labels = "text"
+corner = "top-left"
+offset_x = 0
+offset_y = 0
+monitor = "active"
 show = "always"
 
 [screen_capture]

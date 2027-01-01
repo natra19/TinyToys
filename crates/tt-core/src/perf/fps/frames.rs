@@ -15,6 +15,8 @@ const LOW_MIN_FRAMES: usize = 100;
 pub struct FpsReading {
     pub fps: Option<f64>,
     pub frame_ms: Option<f64>,
+    /// Longest valid frame interval in the last second, for Traces stall markers.
+    pub max_frame_ms: Option<f64>,
     pub low1: Option<f64>,
 }
 
@@ -55,17 +57,18 @@ impl FrameStats {
         if !playing {
             return FpsReading::default();
         }
-        let (count, total) = self
+        let (count, total, longest) = self
             .frames
             .iter()
             .rev()
             .take_while(|frame| now.saturating_duration_since(frame.at) < RATE_WINDOW)
-            .fold((0u32, 0.0), |(count, total), frame| {
-                (count + 1, total + frame.ms)
+            .fold((0u32, 0.0, 0.0_f64), |(count, total, longest), frame| {
+                (count + 1, total + frame.ms, longest.max(frame.ms))
             });
         FpsReading {
             fps: (count > 0).then(|| f64::from(count)),
             frame_ms: (count > 0).then(|| total / f64::from(count)),
+            max_frame_ms: (count > 0).then_some(longest),
             low1: self.low1(),
         }
     }

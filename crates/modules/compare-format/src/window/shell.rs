@@ -7,8 +7,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use slint::{ComponentHandle, Weak as UiWeak};
-use tt_core::ModuleContext;
 use tt_core::settings::{CompareFormat, CompareTab};
+use tt_core::{ModuleContext, ModuleId};
 
 use super::{Desktop, TimerKind};
 use crate::jobs::{Crashed, Jobs, Slot};
@@ -117,6 +117,11 @@ impl Shell {
 
     pub(crate) fn notice(&self, text: impl Into<String>) {
         self.services.context.show_notice(text);
+    }
+
+    /// The settings button: opens this tool's own page in the TinyToys window.
+    pub(crate) fn open_tool_settings(&self) {
+        self.services.context.open_settings(ModuleId::CompareFormat);
     }
 
     pub(crate) fn toast(&self, text: &str) {

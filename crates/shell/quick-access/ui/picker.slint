@@ -3,6 +3,7 @@ import { ListView } from "std-widgets.slint";
 import { Tokens, Button, Icon, Icons, TextField, Select } from "@tt-ui/widgets.slint";
 import { SelectionBar } from "@tt-ui/widgets/base.slint";
 import { Qa, Hue } from "data.slint";
+import { QaMotion } from "look.slint";
 
 export struct PickRow {
     heading: bool,
@@ -64,10 +65,22 @@ component PickLine inherits Rectangle {
         accessible-role: none;
     }
     if !self.data.heading: line := Rectangle {
+        property <bool> hovered: touch.has-hover && !Qa.drag.active;
+        property <bool> instant: !QaMotion.hover-animated || touch.pressed;
         // without a fill of its own the row lies on the window
-        property <color> quiet-ink: root.chosen || touch.has-hover ? Tokens.text2 : Tokens.text2-on-popup;
+        property <color> ink-wash: self.hovered ? Tokens.text2 : Tokens.text2-on-popup;
+        property <color> quiet-ink: root.chosen ? Tokens.text2 : self.ink-wash;
+        property <color> wash: self.hovered ? Tokens.hover : Tokens.hover.with-alpha(0);
+        animate ink-wash {
+            duration: self.instant ? 0ms : self.hovered ? QaMotion.control-in : QaMotion.control-out;
+            easing: self.hovered ? cubic-bezier(0.2, 0, 0, 1) : ease-out;
+        }
         border-radius: Tokens.radius-item;
-        background: root.chosen ? Qa.colors(lilac).tint : touch.has-hover ? Tokens.hover : transparent;
+        background: root.chosen ? Qa.colors(lilac).tint : self.wash;
+        animate wash {
+            duration: self.instant ? 0ms : self.hovered ? QaMotion.control-in : QaMotion.control-out;
+            easing: self.hovered ? cubic-bezier(0.2, 0, 0, 1) : ease-out;
+        }
         if root.chosen: SelectionBar {
             x: 0;
             width: parent.width;

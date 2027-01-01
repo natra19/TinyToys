@@ -1,6 +1,6 @@
 // The System info tab: the page list and the chosen page (the overview or one section); and its
 // buttons in the strip.
-import { Tokens, Tool, Button, Icon, Icons, ScrollArea, FocusRing } from "@tt-ui/widgets.slint";
+import { Tokens, Tool, Button, IconButton, Icon, Icons, ScrollArea, FocusRing } from "@tt-ui/widgets.slint";
 import { RailKey } from "data.slint";
 import { SysData } from "system-data.slint";
 import { PageEntry, OverviewTile } from "system-parts.slint";
@@ -8,11 +8,21 @@ import { BlockView } from "system-blocks.slint";
 import { Signal, Size } from "signal.slint";
 
 export component SystemActions inherits HorizontalLayout {
+    /// The strip holds no words below 1000 px: the buttons show their icons only.
+    in property <bool> tight;
     spacing: Tokens.space-2;
     alignment: end;
     VerticalLayout {
         alignment: center;
-        Button {
+        if root.tight: IconButton {
+            label: "Refresh";
+            icon: Icons.arrow-clockwise;
+            tool: Tool.performance;
+            hint: "F5";
+            accessible-id: "sys-refresh";
+            clicked => { SysData.refresh-clicked(); }
+        }
+        if !root.tight: Button {
             text: "Refresh";
             icon: Icons.arrow-clockwise;
             tool: Tool.performance;
@@ -23,7 +33,14 @@ export component SystemActions inherits HorizontalLayout {
     }
     VerticalLayout {
         alignment: center;
-        Button {
+        if root.tight: IconButton {
+            label: "Copy all";
+            icon: Icons.copy;
+            tool: Tool.performance;
+            accessible-id: "sys-copy-all";
+            clicked => { SysData.copy-all-clicked(); }
+        }
+        if !root.tight: Button {
             text: "Copy all";
             icon: Icons.copy;
             tool: Tool.performance;

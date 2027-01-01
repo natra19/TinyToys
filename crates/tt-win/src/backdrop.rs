@@ -75,7 +75,7 @@ fn use_glass(effects: bool, contrast: bool, set: impl FnOnce() -> bool) -> bool 
 }
 
 /// The "Transparency effects" switch of Windows.
-fn transparency_effects() -> bool {
+pub fn transparency_effects() -> bool {
     UISettings::new()
         .and_then(|settings| settings.AdvancedEffectsEnabled())
         .inspect_err(|error| tracing::debug!(%error, "transparency effects not read"))

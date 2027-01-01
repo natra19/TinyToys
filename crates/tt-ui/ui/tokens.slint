@@ -148,13 +148,13 @@ export global Tokens {
     out property <color> syntax-literal: root.hc(root.pick(#763A8A, #DDB9ED), root.hc-text);
     out property <color> syntax-comment: root.hc(root.pick(#56606C, #B0B7C3), root.hc-text);
 
-    // Note colours: paper, title strip
-    out property <NotePaper> straw: { paper: root.pick(#FBF5DF, #37321F), strip: root.pick(#F1E7C2, #453E27) };
-    out property <NotePaper> clay: { paper: root.pick(#F9ECE9, #392A28), strip: root.pick(#EED7D2, #493532) };
-    out property <NotePaper> sage: { paper: root.pick(#EAF3EC, #26332A), strip: root.pick(#D4E5D8, #304136) };
-    out property <NotePaper> mist: { paper: root.pick(#E9F0F7, #263039), strip: root.pick(#D3E0ED, #303D49) };
-    out property <NotePaper> lilac: { paper: root.pick(#F0ECF6, #2E2938), strip: root.pick(#E0D8EC, #3B3548) };
-    out property <NotePaper> paper: { paper: root.pick(#FFFFFF, #2B2F37), strip: root.pick(#ECEFF3, #363B45) };
+    // Note colours: paper, title strip. The same in both themes: a note keeps its colour.
+    out property <NotePaper> straw: { paper: #FBF5DF, strip: #F1E7C2 };
+    out property <NotePaper> clay: { paper: #F9ECE9, strip: #EED7D2 };
+    out property <NotePaper> sage: { paper: #EAF3EC, strip: #D4E5D8 };
+    out property <NotePaper> mist: { paper: #E9F0F7, strip: #D3E0ED };
+    out property <NotePaper> lilac: { paper: #F0ECF6, strip: #E0D8EC };
+    out property <NotePaper> paper: { paper: #FFFFFF, strip: #ECEFF3 };
 
     public pure function note(which: NoteColor) -> NotePaper {
         if (root.high-contrast) { return { paper: root.hc-background, strip: root.hc-background }; }

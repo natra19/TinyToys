@@ -1,4 +1,4 @@
-import { Tokens, Tool, Button } from "@tt-ui/widgets.slint";
+import { Tokens, Tool, Icons, Button, IconButton, FocusTipLayer } from "@tt-ui/widgets.slint";
 
 component FormatRow inherits Rectangle {
     in property <string> name;
@@ -49,6 +49,7 @@ export component DetailsWindow inherits Window {
     in property <string> oklch;
     // 0 HEX, 1 RGB, 2 HSL, 3 OKLCH
     callback copy(int);
+    callback open-settings();
     callback dismiss();
     public function grab-focus() { first.focus-copy(); }
 
@@ -68,14 +69,28 @@ export component DetailsWindow inherits Window {
             padding: Tokens.space-3;
             padding-bottom: Tokens.space-2;
             alignment: start;
-            Rectangle {
-                height: Tokens.swatch-large;
-                border-radius: Tokens.radius-block;
-                border-width: Tokens.hairline;
-                border-color: Tokens.line;
-                background: root.swatch;
-                accessible-role: image;
-                accessible-label: "Picked color " + root.hex;
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: Tokens.swatch-large;
+                    border-radius: Tokens.radius-block;
+                    border-width: Tokens.hairline;
+                    border-color: Tokens.line;
+                    background: root.swatch;
+                    accessible-role: image;
+                    accessible-label: "Picked color " + root.hex;
+                }
+                VerticalLayout {
+                    alignment: start;
+                    IconButton {
+                        icon: Icons.settings;
+                        label: "Color Picker settings";
+                        tool: Tool.color;
+                        accessible-id: "details-app-settings";
+                        clicked => { root.open-settings(); }
+                    }
+                }
             }
             // space below the swatch; the rows are told apart by space, not by lines
             Rectangle { height: Tokens.space-1; }
@@ -105,4 +120,5 @@ export component DetailsWindow inherits Window {
             }
         }
     }
+    FocusTipLayer { }
 }

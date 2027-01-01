@@ -77,6 +77,8 @@ pub(crate) fn action(id: &str) -> Option<Action> {
         "delay-5" => Action::Delay(5),
         "delay-10" => Action::Delay(10),
         "last-region" => Action::LastRegion,
+        "app-settings" => Action::OpenSettings,
+        "library" => Action::Library,
         "close" => Action::Close,
         "copy" => Action::Copy,
         "save" => Action::Save,

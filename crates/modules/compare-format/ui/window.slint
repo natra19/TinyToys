@@ -1,5 +1,5 @@
 // The Compare & Format window: tabs, the window's keys and the two pages.
-import { Tokens, Tool, Icons, TabStrip, Toast, FocusTipLayer } from "@tt-ui/widgets.slint";
+import { Tokens, Tool, Icons, IconButton, TabStrip, Toast, FocusTipLayer } from "@tt-ui/widgets.slint";
 import { Command } from "commands.slint";
 import { FormatPage } from "format.slint";
 import { ComparePage } from "compare.slint";
@@ -14,6 +14,8 @@ export component CompareWindow inherits Window {
     callback tab-requested(int);
     callback command(Command) -> bool;
     callback toast-expired();
+    // the settings button at the right end of the tab strip
+    callback settings-requested();
 
     // Keys reach the window only while something in it has the keyboard: take it before the
     // focused element goes away.
@@ -85,7 +87,7 @@ export component CompareWindow inherits Window {
                 HorizontalLayout {
                     x: Tokens.space-3;
                     width: parent.width - 2 * Tokens.space-3;
-                    alignment: start;
+                    alignment: space-between;
                     VerticalLayout {
                         alignment: center;
                         tabs := TabStrip {
@@ -96,6 +98,16 @@ export component CompareWindow inherits Window {
                             tips: ["Format (Ctrl+Tab switches tabs)", "Compare (Ctrl+Tab switches tabs)"];
                             current: root.tab;
                             selection-requested(i) => { root.tab-requested(i); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: Icons.settings;
+                            label: "Compare & Format settings";
+                            tool: Tool.compare;
+                            accessible-id: "cf-app-settings";
+                            clicked => { root.settings-requested(); }
                         }
                     }
                 }

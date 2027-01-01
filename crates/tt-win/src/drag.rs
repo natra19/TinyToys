@@ -9,12 +9,14 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
-use windows::Win32::System::Com::{IBindCtx, IDataObject};
+use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx, IDataObject};
 use windows::Win32::System::Ole::{DROPEFFECT_COPY, OleInitialize, OleUninitialize};
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    BHID_DataObject, IShellItem, SHCreateItemFromParsingName, SHDoDragDrop,
+    BHID_DataObject, IShellItem, SHCreateItemFromParsingName, SHCreateShellItemArrayFromIDLists,
+    SHDoDragDrop, SHParseDisplayName,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, GetWindowThreadProcessId, MSG, PM_NOREMOVE, PeekMessageW, SM_SWAPBUTTON,
@@ -72,11 +74,20 @@ pub fn start(
     source: isize,
     done: impl FnOnce(Result<Dropped, DragError>) + Send + 'static,
 ) -> Result<(), DragError> {
+    start_many(vec![path], source, done)
+}
+
+/// As [`start`], for one file or several, which may lie in different folders.
+pub fn start_many(
+    paths: Vec<PathBuf>,
+    source: isize,
+    done: impl FnOnce(Result<Dropped, DragError>) + Send + 'static,
+) -> Result<(), DragError> {
     let running = Running::claim().ok_or(DragError::Running)?;
     thread::Builder::new()
         .name("capture-drag".to_owned())
         .spawn(move || {
-            let outcome = in_ole(|| drag(&path, source));
+            let outcome = in_ole(|| drag(&paths, source));
             drop(running);
             done(outcome);
         })
@@ -104,8 +115,41 @@ fn data_object(path: &Path) -> Result<IDataObject, OsError> {
     unsafe { item.BindToHandler(None::<&IBindCtx>, &BHID_DataObject) }
 }
 
-fn drag(path: &Path, source: isize) -> Result<Dropped, DragError> {
-    let data = data_object(path)?;
+/// The shell's data object for several files, given as their full item lists under the desktop.
+fn many_data_object(paths: &[PathBuf]) -> Result<IDataObject, OsError> {
+    let mut lists = Lists(Vec::with_capacity(paths.len()));
+    for path in paths {
+        let text = wide(&path.to_string_lossy());
+        let mut list = std::ptr::null_mut();
+        // SAFETY: the string is NUL-terminated; the list is freed by `Lists`.
+        unsafe {
+            SHParseDisplayName(PCWSTR(text.as_ptr()), None::<&IBindCtx>, &mut list, 0, None)
+        }?;
+        lists.0.push(list.cast_const());
+    }
+    // SAFETY: every list is valid until `lists` is dropped; the array keeps copies.
+    let items = unsafe { SHCreateShellItemArrayFromIDLists(&lists.0) }?;
+    // SAFETY: a documented handler id of shell item arrays.
+    unsafe { items.BindToHandler(None::<&IBindCtx>, &BHID_DataObject) }
+}
+
+/// Item lists from the shell, freed when dropped.
+struct Lists(Vec<*const ITEMIDLIST>);
+
+impl Drop for Lists {
+    fn drop(&mut self) {
+        for &list in &self.0 {
+            // SAFETY: allocated by `SHParseDisplayName` and not used again.
+            unsafe { CoTaskMemFree(Some(list.cast())) };
+        }
+    }
+}
+
+fn drag(paths: &[PathBuf], source: isize) -> Result<Dropped, DragError> {
+    let data = match paths {
+        [path] => data_object(path)?,
+        _ => many_data_object(paths)?,
+    };
     let _shared = SharedInput::with_thread_of(source);
     // With the button up, the drag would drop at once on whatever is under the pointer.
     if !primary_button_down() {

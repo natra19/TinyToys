@@ -165,6 +165,7 @@ impl Inner {
     fn show_copy(&self, clip: &Clip) {
         drop(self.card.take());
         self.clips.show(clip, &self.appearance.borrow());
+        self.files_changed();
     }
 
     fn trim_message(self: &Rc<Self>, id: u64, message: TrimMessage) {

@@ -80,6 +80,7 @@ impl<D: Desktop, I: Io> Engine<D, I> {
                 self.io.post(Job::Copy(body));
             }
             NoteEvent::AllNotes => self.all_notes(),
+            NoteEvent::Settings => self.desktop.open_settings(),
             NoteEvent::PasteWanted => self.io.post(Job::Clipboard(Purpose::Paste(serial))),
             NoteEvent::OpenLink(url) => {
                 if links::allowed(&url) {
@@ -161,6 +162,7 @@ impl<D: Desktop, I: Io> Engine<D, I> {
             ListEvent::Restore(id) => self.io.post(Job::Restore { id, open: false }),
             ListEvent::DeleteForever(id) => self.io.post(Job::DeleteForever { id }),
             ListEvent::New => self.new_note(),
+            ListEvent::Settings => self.desktop.open_settings(),
             ListEvent::Closed => self.list = None,
         }
     }

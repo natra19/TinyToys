@@ -452,6 +452,14 @@ impl Session {
         self.change(|state| state.card = Some(Card::TurnOffRecent));
     }
 
+    fn open_settings(&self) {
+        let Some(inner) = self.inner.upgrade() else {
+            return;
+        };
+        self.close(Close::Keep);
+        inner.host.open_settings();
+    }
+
     fn open_app_window(&self) {
         let Some(inner) = self.inner.upgrade() else {
             return;

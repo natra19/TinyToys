@@ -230,6 +230,18 @@ fn all_notes_dates_recovered_copies_so_that_purge_can_take_them() {
     assert!(disk.trash().is_empty());
 }
 
+#[test]
+fn either_window_asking_for_settings_reaches_the_app() {
+    let disk = Disk::new();
+    let mut bench = disk.start();
+    bench.note("a");
+    bench.event(NoteEvent::Settings);
+    bench.engine.all_notes();
+    bench.settle();
+    bench.engine.list_event(ListEvent::Settings);
+    assert_eq!(bench.settings_asks(), 2);
+}
+
 #[derive(Clone, Default)]
 struct Log(Arc<Mutex<Vec<u8>>>);
 

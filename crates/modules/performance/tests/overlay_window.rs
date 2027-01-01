@@ -48,12 +48,7 @@ fn content(layout: OverlayLayout, size: OverlaySize) -> performance::overlay::Co
         size,
         ..Overlay::default()
     };
-    let value = |label, text: &str| {
-        State::Value(Value {
-            label,
-            text: text.to_owned(),
-        })
-    };
+    let value = |label, text: &str| State::Value(Value::plain(label, text.to_owned()));
     compose(
         &settings,
         &[

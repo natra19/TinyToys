@@ -10,11 +10,12 @@ use tt_core::perf::{Demand, PerfSample};
 use tt_core::settings::Overlay;
 use tt_win::window_style::Point;
 
-use super::content::{Content, compose};
+use super::content::{Content, compose_with};
 use super::demand::{INTERVAL, demand_for};
 use super::fps::Runtime;
+use super::history::History;
 use super::metrics::{Access, Metric, State, chosen, fps_unavailable, read, read_fps};
-use super::place::{Screen, choose, position};
+use super::place::{MARGIN, Screen, choose, position};
 use super::visibility::{Event, Visibility};
 use super::window::{OverlayError, OverlayEvent, OverlayWindow};
 use crate::sampler::{Consumer, Hub, Order, Sink};
@@ -46,6 +47,14 @@ pub(crate) struct Controller {
     /// The last demand and when it was first sent: older samples were asked for otherwise.
     asked: Option<(Demand, Instant)>,
     last: Option<PerfSample>,
+    /// 1 Hz ring buffer retained only while shown; dropped on hide.
+    history: History,
+    /// When the history last got a second.
+    ticked: Option<Instant>,
+    /// Latched once FPS or 1% low reaches 4 digits; reset on hide.
+    four_digit_fps: bool,
+    /// Foreground PID last seen by FPS capture, to reset FPS traces on game switch.
+    last_pid: Option<u32>,
     /// What this PC was found not to give. Kept while the overlay is hidden.
     unavailable: BTreeMap<Metric, &'static str>,
     /// The frame capture; `None` where there is none.
@@ -75,6 +84,10 @@ impl Controller {
             sampling: false,
             asked: None,
             last: None,
+            history: History::default(),
+            ticked: None,
+            four_digit_fps: false,
+            last_pid: None,
             unavailable: BTreeMap::new(),
             fps: None,
             access: Access::default(),
@@ -121,6 +134,14 @@ impl Controller {
         if let Some(fps) = self.fps.as_mut() {
             fps.update();
         }
+        // the sampler sets the rhythm of the history; the capture's timer only without it
+        let due = self
+            .ticked
+            .is_none_or(|at| at.elapsed() >= INTERVAL * 9 / 10);
+        if self.visibility.shown() && !self.sampling && due {
+            let states = self.states();
+            self.record_tick(&states);
+        }
         self.apply()
     }
 
@@ -162,6 +183,12 @@ impl Controller {
                 // without a window in front the last monitor stays
                 if front.monitor.is_some() {
                     self.active.clone_from(&front.monitor);
+                }
+                if front.pid != 0 && self.last_pid.is_some_and(|prev| prev != front.pid) {
+                    self.history.clear_fps();
+                }
+                if front.pid != 0 {
+                    self.last_pid = Some(front.pid);
                 }
                 if let Some(fps) = self.fps.as_mut() {
                     fps.foreground(front.pid);
@@ -226,6 +253,8 @@ impl Controller {
         }
         self.note(&chosen(&self.settings), &sample);
         self.last = Some(sample);
+        let states = self.states();
+        self.record_tick(&states);
         self.apply()
     }
 
@@ -242,6 +271,21 @@ impl Controller {
                 State::Unavailable(reason) => self.unavailable.insert(metric, reason),
                 State::Value(_) | State::Missing(_) => self.unavailable.remove(&metric),
             };
+        }
+    }
+
+    fn record_tick(&mut self, states: &[(Metric, State)]) {
+        self.ticked = Some(Instant::now());
+        self.history.push(states);
+    }
+
+    fn latch(&mut self, states: &[(Metric, State)]) {
+        for (_, state) in states {
+            if let State::Value(value) = state
+                && value.four_digit
+            {
+                self.four_digit_fps = true;
+            }
         }
     }
 
@@ -274,7 +318,27 @@ impl Controller {
         if let Some(fps) = self.fps.as_mut() {
             fps.set_active(wanted);
         }
-        let content = compose(&self.settings, &self.states());
+        let target_screen = choose(
+            &self.screens,
+            &self.settings.monitor,
+            self.active.as_deref(),
+        )
+        .cloned();
+        let states = self.states();
+        // before the drawing, so that a fourth digit never lands in a slot of three
+        self.latch(&states);
+        let mut content = compose_with(
+            &self.settings,
+            &states,
+            Some(&self.history),
+            self.four_digit_fps,
+        );
+        if let Some(screen) = &target_screen {
+            let scale = (screen.dpi.max(48) as f32) / 96.0;
+            let usable_w = ((screen.bounds.width - 2 * MARGIN).max(120) as f32) / scale;
+            let usable_h = ((screen.bounds.height - 2 * MARGIN).max(80) as f32) / scale;
+            content.max_logical = Some((usable_w, usable_h));
+        }
         let Some(window) = self.window.as_mut() else {
             return Ok(());
         };
@@ -298,12 +362,15 @@ impl Controller {
             window.set_opacity(self.settings.opacity)?;
             drawn.opacity = Some(self.settings.opacity);
         }
-        if let Some(screen) = choose(
-            &self.screens,
-            &self.settings.monitor,
-            self.active.as_deref(),
-        ) {
-            let at = position(screen.bounds, drawn.size, self.settings.corner);
+        if let Some(screen) = target_screen {
+            let at = position(
+                screen.bounds,
+                drawn.size,
+                self.settings.corner,
+                self.settings.offset_x,
+                self.settings.offset_y,
+                screen.dpi,
+            );
             if drawn.at != Some(at) {
                 window.place(at)?;
                 drawn.at = Some(at);
@@ -337,6 +404,9 @@ impl Controller {
         if let Some(fps) = self.fps.as_mut() {
             fps.set_active(false);
         }
+        self.history.clear();
+        self.ticked = None;
+        self.four_digit_fps = false;
         if self.drawn.take().is_some()
             && let Some(window) = self.window.as_mut()
         {

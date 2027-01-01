@@ -12,7 +12,8 @@ use crate::hotkey::optional;
 mod overlay;
 
 pub use overlay::{
-    Overlay, OverlayCorner, OverlayLayout, OverlayMonitor, OverlayShow, OverlaySize,
+    Overlay, OverlayAccent, OverlayBackground, OverlayCorner, OverlayGraphStyle,
+    OverlayHistorySeconds, OverlayLabels, OverlayLayout, OverlayMonitor, OverlayShow, OverlaySize,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,0 +1,276 @@
+// One capture or recording of the Captures window. Rust places it; only tiles in view exist.
+import { Tokens, Tool, Icons, Icon, TextField, FocusRing } from "@tt-ui/widgets.slint";
+
+export struct LibraryTile {
+    index: int,
+    x: length,
+    y: length,
+    name: string,
+    meta: string,
+    // the length of a recording, or `GIF`
+    badge: string,
+    video: bool,
+    // no thumbnail could be made: the file icon
+    plain: bool,
+    picture: image,
+    selected: bool,
+    cursor: bool,
+    renaming: bool,
+}
+
+component Corner inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <string> id;
+    in property <bool> on;
+    callback clicked();
+
+    width: 28px;
+    height: 28px;
+    border-radius: Tokens.radius-control;
+    background: self.on ? Tokens.tool(Tool.capture).mid
+        : touch.has-hover ? Tokens.hover : Tokens.raised;
+    border-width: self.on ? 0px : Tokens.hairline;
+    border-color: Tokens.control-border;
+    accessible-role: button;
+    accessible-label: self.label;
+    accessible-id: self.id;
+    accessible-checkable: self.id == "lib-check";
+    accessible-checked: self.on;
+    accessible-action-default => { self.clicked(); }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        size: Tokens.icon-small;
+        source: root.icon;
+        tint: root.on ? Tokens.tool(Tool.capture).on-mid : Tokens.text;
+    }
+}
+
+export component Tile inherits Rectangle {
+    in property <LibraryTile> data;
+    in property <length> plate-height;
+    in property <bool> selecting;
+    in property <bool> focused;
+    in-out property <string> rename-text;
+    in property <string> rename-extension;
+    in property <string> rename-error;
+    // left button: clicked unless a drag began
+    callback open(bool, bool);
+    callback check(bool);
+    // at a point of the window
+    callback menu(length, length);
+    callback drag();
+    callback rename-accepted(string);
+    callback rename-cancelled();
+
+    property <bool> hovered: area.has-hover;
+    property <bool> control;
+    property <bool> shift;
+    property <bool> dragged;
+
+    accessible-role: list-item;
+    accessible-id: "lib-tile";
+    accessible-label: root.data.name;
+    accessible-description: root.data.meta + (root.data.badge == "" ? "" : " · " + root.data.badge);
+    accessible-item-index: root.data.index;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.data.selected;
+    accessible-action-default => { root.open(false, false); }
+
+    area := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.control = event.modifiers.control;
+                root.shift = event.modifiers.shift;
+                root.dragged = false;
+                if (event.button == PointerEventButton.right) {
+                    root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
+            }
+        }
+        moved => {
+            if (!root.dragged && !root.data.renaming && self.pressed
+                && (abs((self.mouse-x - self.pressed-x) / 1px) > 6 || abs((self.mouse-y - self.pressed-y) / 1px) > 6)) {
+                root.dragged = true;
+                root.drag();
+            }
+        }
+        clicked => {
+            if (!root.dragged) { root.open(root.control, root.shift); }
+        }
+
+        plate := Rectangle {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: root.plate-height;
+            border-radius: Tokens.radius-item;
+            background: root.data.selected ? Tokens.tool(Tool.capture).tint
+                : root.hovered ? Tokens.hover : Tokens.quiet;
+            border-width: root.data.selected ? Tokens.stroke : Tokens.high-contrast ? Tokens.hairline : 0px;
+            border-color: root.data.selected ? Tokens.tool(Tool.capture).mid : Tokens.text;
+
+            if !root.data.plain: Image {
+                x: Tokens.space-2;
+                y: Tokens.space-2;
+                width: parent.width - 2 * Tokens.space-2;
+                height: parent.height - 2 * Tokens.space-2;
+                source: root.data.picture;
+                image-fit: contain;
+                accessible-role: none;
+            }
+            if root.data.plain: Icon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                size: 32px;
+                source: root.data.video ? Icons.play : Icons.document;
+                tint: Tokens.text2;
+            }
+            if root.data.badge != "": Rectangle {
+                x: Tokens.space-2;
+                y: parent.height - self.height - Tokens.space-2;
+                width: badge.preferred-width;
+                height: 20px;
+                border-radius: Tokens.radius-small;
+                background: Tokens.text;
+                badge := HorizontalLayout {
+                    padding-left: Tokens.space-1 + Tokens.stroke;
+                    padding-right: Tokens.space-1 + Tokens.stroke;
+                    spacing: Tokens.space-1;
+                    if root.data.video: VerticalLayout {
+                        alignment: center;
+                        Icon { source: Icons.play; size: 12px; tint: Tokens.surface; }
+                    }
+                    Text {
+                        text: root.data.badge;
+                        vertical-alignment: center;
+                        color: Tokens.surface;
+                        font-size: Tokens.font-small;
+                        accessible-role: none;
+                    }
+                }
+            }
+            if root.hovered || root.data.selected || root.selecting: Corner {
+                x: Tokens.space-2;
+                y: Tokens.space-2;
+                icon: Icons.checkmark;
+                label: "Select " + root.data.name;
+                id: "lib-check";
+                on: root.data.selected;
+                clicked => { root.check(root.shift); }
+            }
+            if root.hovered: more := Corner {
+                x: parent.width - self.width - Tokens.space-2;
+                y: Tokens.space-2;
+                icon: Icons.more-horizontal;
+                label: "More for " + root.data.name;
+                id: "lib-more";
+                clicked => { root.menu(self.absolute-position.x, self.absolute-position.y + self.height); }
+            }
+        }
+        if root.focused && root.data.cursor: Rectangle {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: root.plate-height;
+            FocusRing { tool: Tool.capture; radius: Tokens.radius-item; }
+        }
+
+        lines := Rectangle {
+            x: 0;
+            y: root.plate-height + Tokens.space-1;
+            width: parent.width;
+            height: 40px;
+            if !root.data.renaming: Text {
+                // placed: a child without a position is centred
+                y: 0;
+                width: parent.width;
+                height: 20px;
+                text: root.data.name;
+                color: Tokens.text;
+                font-weight: root.data.selected ? Tokens.weight-strong : Tokens.weight-normal;
+                overflow: elide;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            // the name field is taller than the name and would cover its upper edge
+            if !root.data.renaming: Text {
+                y: 20px;
+                width: parent.width;
+                height: 20px;
+                text: root.data.meta;
+                color: Tokens.text2;
+                font-size: Tokens.font-small;
+                overflow: elide;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            if !root.data.renaming: Tooltip {
+                Rectangle {
+                    background: Tokens.text;
+                    border-radius: Tokens.radius-control;
+                    HorizontalLayout {
+                        padding: Tokens.space-2;
+                        Text { text: root.data.name; color: Tokens.surface; font-size: Tokens.font-small; }
+                    }
+                }
+            }
+        }
+        if root.data.renaming: Rectangle {
+            x: 0;
+            y: root.plate-height;
+            width: parent.width;
+            height: Tokens.control-height;
+            HorizontalLayout {
+                spacing: Tokens.space-1;
+                field := TextField {
+                    horizontal-stretch: 1;
+                    label: "New name";
+                    tool: Tool.capture;
+                    stored: true;
+                    accessible-id: "lib-rename";
+                    init => {
+                        self.text = root.rename-text;
+                        self.focus();
+                        self.select-all();
+                    }
+                    edited(text) => { root.rename-text = text; }
+                    accepted(text) => { root.rename-accepted(text); }
+                    key(event) => {
+                        if (event.text == Key.Escape) { root.rename-cancelled(); return accept; }
+                        reject
+                    }
+                }
+                Text {
+                    text: root.rename-extension;
+                    color: Tokens.text2;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        if root.data.renaming && root.rename-error != "": Rectangle {
+            x: 0;
+            y: root.plate-height - self.height - Tokens.space-1;
+            width: parent.width;
+            height: error.preferred-height;
+            background: Tokens.raised;
+            border-width: Tokens.hairline;
+            border-color: Tokens.danger;
+            border-radius: Tokens.radius-control;
+            error := VerticalLayout {
+                padding: Tokens.space-2;
+                Text {
+                    text: root.rename-error;
+                    color: Tokens.danger;
+                    font-size: Tokens.font-small;
+                    wrap: word-wrap;
+                    accessible-id: "lib-rename-error";
+                }
+            }
+        }
+    }
+}

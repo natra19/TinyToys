@@ -198,6 +198,8 @@ export component NotesWindowUi inherits Window {
     callback cancel();
     callback open-first();
     callback escape();
+    // the settings button at the right end of the search row
+    callback settings-requested();
 
     public function focus-search() { search.focus(); }
 
@@ -254,6 +256,14 @@ export component NotesWindowUi inherits Window {
                             icon: Icons.add;
                             accessible-id: "notes-new";
                             clicked => { root.new-note(); }
+                        }
+                        IconButton {
+                            icon: Icons.settings;
+                            label: "Desk Notes settings";
+                            tool: Tool.notes;
+                            accessible-id: "notes-app-settings";
+                            on-block: true;
+                            clicked => { root.settings-requested(); }
                         }
                     }
                 }

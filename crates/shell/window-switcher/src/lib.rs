@@ -42,4 +42,6 @@ pub trait Host {
     /// Closes the Quick Access popup when it is open and returns the window it would have
     /// given the focus back to.
     fn close_quick_access(&self) -> Option<isize>;
+    /// Opens the TinyToys settings window on the Quick Switch page.
+    fn open_settings(&self);
 }

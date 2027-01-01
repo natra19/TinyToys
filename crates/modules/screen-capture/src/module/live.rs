@@ -441,4 +441,27 @@ impl Env for Live {
         self.context
             .edit_settings(move |settings| choices.store(&mut settings.screen_capture));
     }
+
+    fn open_library(&mut self) {
+        let run = self.run;
+        // Queued, so that the overlay and chrome windows just closed leave the screen first.
+        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+            if !tt_win::compose::flush(OVERLAY_GONE) {
+                tracing::debug!("the compositor did not confirm in time");
+            }
+            super::deliver_library(run);
+        });
+    }
+
+    fn open_settings(&mut self) {
+        let context = self.context.clone();
+        // Queued, so that the overlay and chrome windows just closed leave the screen
+        // before the TinyToys window is brought to the front.
+        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+            if !tt_win::compose::flush(OVERLAY_GONE) {
+                tracing::debug!("the compositor did not confirm in time");
+            }
+            context.open_settings(tt_core::ModuleId::ScreenCapture);
+        });
+    }
 }

@@ -132,3 +132,10 @@ fn empty_states_and_escape() {
             .is_none()
     );
 }
+
+#[test]
+fn the_settings_button_asks_for_the_tool_page() {
+    let (list, seen) = open();
+    click(&list, "notes-app-settings");
+    assert_eq!(seen.take(), [ListEvent::Settings]);
+}

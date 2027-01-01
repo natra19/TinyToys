@@ -55,6 +55,8 @@ impl Inner {
         });
         let r = run.clone();
         ui.on_toast_expired(move || r.run(|w| w.clear_toast()));
+        let r = run.clone();
+        ui.on_settings_requested(move || r.run(|w| w.open_tool_settings()));
         let close = self.services.close.clone();
         ui.window().on_close_requested(move || {
             later(close.clone());

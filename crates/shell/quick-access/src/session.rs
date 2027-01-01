@@ -81,6 +81,7 @@ pub(crate) struct Session {
     message: RefCell<String>,
     message_timer: Timer,
     scroll_timer: Timer,
+    hover_ready_timer: Timer,
     /// Import from Start as soon as the layout is there.
     import_asked: Cell<bool>,
 }
@@ -148,6 +149,7 @@ impl Session {
             message: RefCell::default(),
             message_timer: Timer::default(),
             scroll_timer: Timer::default(),
+            hover_ready_timer: Timer::default(),
             import_asked: Cell::new(false),
         });
         session.wire();
@@ -166,6 +168,7 @@ impl Session {
         warm.ui.invoke_clear_chrome();
         let qa = warm.ui.global::<Qa>();
         qa.set_shown(false);
+        qa.set_hover_ready(false);
         qa.set_view(0);
         qa.set_searching(false);
         qa.set_tiled(true);
@@ -475,6 +478,18 @@ impl Session {
                 if !self.focused.replace(true) {
                     self.ui.invoke_focus_filter();
                     self.read_windows(handle);
+                    let this = self.this.clone();
+                    self.hover_ready_timer.start(
+                        slint::TimerMode::SingleShot,
+                        std::time::Duration::ZERO,
+                        move || {
+                            if let Some(session) = this.upgrade()
+                                && !session.closed.get()
+                            {
+                                session.ui.global::<Qa>().set_hover_ready(true);
+                            }
+                        },
+                    );
                     #[cfg(test)]
                     {
                         let now = Instant::now();
@@ -518,8 +533,11 @@ impl Session {
         self.stop_apps();
         self.message_timer.stop();
         self.scroll_timer.stop();
+        self.hover_ready_timer.stop();
         // Stop rail timer immediately so nothing ticks while closing or hidden.
-        self.ui.global::<Qa>().set_shown(false);
+        let qa = self.ui.global::<Qa>();
+        qa.set_shown(false);
+        qa.set_hover_ready(false);
         if let Some(close_dialog) = self.dialog.borrow_mut().take() {
             close_dialog();
         }
@@ -567,7 +585,10 @@ impl Session {
         self.stopped.store(true, Ordering::Relaxed);
         self.message_timer.stop();
         self.scroll_timer.stop();
-        self.ui.global::<Qa>().set_shown(false);
+        self.hover_ready_timer.stop();
+        let qa = self.ui.global::<Qa>();
+        qa.set_shown(false);
+        qa.set_hover_ready(false);
         if let Some(inner) = self.inner.upgrade() {
             inner.desktop.hide_window(&self.ui, self.handle.get());
             let owned = inner.forget(self.id);

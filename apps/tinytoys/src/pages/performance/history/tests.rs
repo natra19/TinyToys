@@ -96,7 +96,7 @@ fn the_choices_change_their_settings() {
     assert_eq!(*saved.borrow(), expected);
 }
 
-const HEIGHT: u32 = 2000;
+const HEIGHT: u32 = 3600;
 
 /// The group on its page, drawn tall so that it is whole.
 fn draw(name: &'static str, width: u32, dark: bool, failed: bool) {

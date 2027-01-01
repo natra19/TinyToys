@@ -6,8 +6,9 @@ use std::rc::{Rc, Weak};
 use tt_core::{AppHost as _, Appearance};
 use window_switcher::{Host, Open, Switcher};
 
-use super::{App, later_on};
+use super::{App, PageOpener, later_on};
 use crate::notice::Text;
+use crate::pages::Page;
 use crate::shell::{Press, ShellPress};
 use crate::ui::Tool;
 
@@ -32,11 +33,14 @@ impl PopupOrigin {
     }
 }
 
-struct SwitcherHost(Weak<App>);
+pub(super) struct SwitcherHost<P = Weak<App>> {
+    pub(super) app: Weak<App>,
+    pub(super) pages: P,
+}
 
-impl Host for SwitcherHost {
+impl<P: PageOpener> Host for SwitcherHost<P> {
     fn appearance(&self) -> Appearance {
-        let app = self.0.upgrade();
+        let app = self.app.upgrade();
         app.map_or_else(
             || crate::theme::current(Default::default()),
             |app| app.host.appearance(),
@@ -44,7 +48,7 @@ impl Host for SwitcherHost {
     }
 
     fn layout(&self) -> window_switcher::SwitcherLayout {
-        self.0
+        self.app
             .upgrade()
             .and_then(|app| {
                 app.controller
@@ -56,7 +60,7 @@ impl Host for SwitcherHost {
     }
 
     fn show_tabs(&self) -> bool {
-        self.0
+        self.app
             .upgrade()
             .and_then(|app| {
                 app.controller
@@ -68,7 +72,7 @@ impl Host for SwitcherHost {
     }
 
     fn notice(&self, text: &str) {
-        let Some(app) = self.0.upgrade() else {
+        let Some(app) = self.app.upgrade() else {
             return;
         };
         let text = Text {
@@ -86,12 +90,20 @@ impl Host for SwitcherHost {
     }
 
     fn close_quick_access(&self) -> Option<isize> {
-        self.0.upgrade()?.take_over_quick_access()
+        self.app.upgrade()?.take_over_quick_access()
+    }
+
+    fn open_settings(&self) {
+        self.pages.open_page(Page::QuickSwitch);
     }
 }
 
 pub(super) fn wire(app: &Rc<App>) {
-    let host = Rc::new(SwitcherHost(Rc::downgrade(app)));
+    let weak = Rc::downgrade(app);
+    let host = Rc::new(SwitcherHost {
+        app: weak.clone(),
+        pages: weak,
+    });
     // set only here
     let _ = app.switcher.set(Switcher::new(host));
 }

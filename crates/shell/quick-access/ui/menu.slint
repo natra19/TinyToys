@@ -1,6 +1,7 @@
 // The one menu of the popup, and the ghost, line and rim of a drag.
 import { Tokens, Icons } from "@tt-ui/widgets.slint";
 import { Qa, MenuLine, Hue } from "data.slint";
+import { QaMotion } from "look.slint";
 
 export component Menu inherits Rectangle {
     // a click beside the menu closes it
@@ -31,13 +32,20 @@ export component Menu inherits Rectangle {
             content-height: Qa.menu-lines.length * 36px;
             content-y: -max(0px, (Qa.menu.selected + 1) * 36px - self.height);
             for line[index] in Qa.menu-lines: Rectangle {
+                property <bool> selected: index == Qa.menu.selected;
+                property <bool> hovered: touch.has-hover && line.enabled && !Qa.drag.active;
+                property <color> wash: self.hovered ? Tokens.glass-control-hover : Tokens.glass-control-hover.with-alpha(0);
+                animate wash {
+                    duration: !QaMotion.hover-animated || touch.pressed ? 0ms
+                        : self.hovered ? QaMotion.control-in : QaMotion.control-out;
+                    easing: self.hovered ? cubic-bezier(0.2, 0, 0, 1) : ease-out;
+                }
                 x: 8px;
                 y: index * 36px;
                 width: 238px;
                 height: 36px;
                 border-radius: 6px;
-                background: index == Qa.menu.selected || (touch.has-hover && line.enabled)
-                    ? Tokens.glass-control-hover : transparent;
+                background: self.selected ? Tokens.glass-control-hover : self.wash;
                 border-width: index == Qa.menu.selected ? 2px : 0px;
                 border-color: Tokens.glass-accent;
                 opacity: line.enabled ? 1 : 0.45;

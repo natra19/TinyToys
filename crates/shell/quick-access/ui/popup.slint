@@ -1,7 +1,7 @@
 // The Quick Access popup. Rust owns the state.
 import { Tokens, Icons, ScrollArea, FocusTip, FocusTipLayer, TextField } from "@tt-ui/widgets.slint";
 import { GlassRim, GlassRule, GlassSearch, GlassGround } from "@tt-ui/widgets/glass.slint";
-import { GlassButton } from "look.slint";
+import { GlassButton, QaMotion } from "look.slint";
 import { Qa, Hue, Place, TileData, RowData, LetterData, MenuLine, MenuData, FolderData, DragData, NameData, RailData, CardData, WindowRow } from "data.slint";
 import { Board, FolderPanel } from "board.slint";
 import { AppList } from "list.slint";
@@ -17,9 +17,17 @@ component ViewTab inherits Rectangle {
     in property <string> id;
     in property <int> index;
     property <bool> current: Qa.view == self.index && !Qa.searching;
+    property <bool> drag-target: self.index == 0 && Qa.drag.on-pinned;
+    property <bool> hovered: touch.has-hover && !Qa.drag.active;
+    property <color> wash: self.hovered ? Tokens.glass-control-hover : Tokens.glass-control-hover.with-alpha(0);
+    animate wash {
+        duration: !QaMotion.hover-animated || touch.pressed ? 0ms
+            : self.hovered ? QaMotion.control-in : QaMotion.control-out;
+        easing: self.hovered ? cubic-bezier(0.2, 0, 0, 1) : ease-out;
+    }
     height: 34px;
     border-radius: 8px;
-    background: touch.has-hover || (root.index == 0 && Qa.drag.on-pinned) ? Tokens.glass-control-hover : transparent;
+    background: self.drag-target ? Tokens.glass-control-hover : self.wash;
     border-width: (root.index == 0 && Qa.drag.on-pinned) || focus.has-focus ? 2px : 0px;
     border-color: Tokens.glass-accent;
     accessible-role: tab;
@@ -160,7 +168,7 @@ export component QuickWindow inherits Window {
                 x: root.main - self.width - root.pad;
                 y: (root.head - self.height) / 2;
                 icon: Icons.settings;
-                label: "Open TinyToys";
+                label: "Quick Access settings";
                 id: "qa-open-settings";
                 clicked => { Qa.settings-clicked(); }
             }

@@ -534,6 +534,60 @@ fn empty_states() {
 }
 
 #[test]
+fn settings_button_top_bar() {
+    let looks = [
+        (Look::Light, 1.0),
+        (Look::Dark, 1.0),
+        (Look::Light, 1.25),
+        (Look::Dark, 1.25),
+    ];
+    each(&looks, |look, scale| {
+        // Smallest (few pins, no rail) and usual (23 pins, with rail).
+        for (name, pins, show_tools) in [
+            ("qa-settings-small", 4, false),
+            ("qa-settings-usual", 23, true),
+        ] {
+            std::thread::spawn(move || {
+                let screen = Screen::open(&layout(pins, &[]), look, scale, |setup| {
+                    setup.host.show_tools.set(show_tools);
+                });
+                let gear = screen.setup.element("qa-open-settings");
+                let add = screen.setup.element("qa-add");
+                let filter = screen.setup.element("qa-filter");
+                assert_eq!(
+                    gear.accessible_label().as_deref(),
+                    Some("Quick Access settings")
+                );
+                assert!(gear.size().width >= 32.0 && gear.size().height >= 32.0);
+                assert!(
+                    add.absolute_position().x + add.size().width < gear.absolute_position().x,
+                    "{name}: Add overlaps gear"
+                );
+                assert!(
+                    filter.absolute_position().x + filter.size().width < add.absolute_position().x,
+                    "{name}: Filter overlaps Add"
+                );
+                screen.draw(name);
+                // the hover plate of a tile, settled
+                let tile = screen.setup.element("qa-item-0-1");
+                let (at, size) = (tile.absolute_position(), tile.size());
+                screen.setup.ui().window().dispatch_event(
+                    slint::platform::WindowEvent::PointerMoved {
+                        position: slint::LogicalPosition::new(
+                            at.x + size.width / 2.0,
+                            at.y + size.height / 2.0,
+                        ),
+                    },
+                );
+                screen.draw(&name.replace("settings", "hover"));
+            })
+            .join()
+            .expect("settings bar drawn");
+        }
+    });
+}
+
+#[test]
 fn small_icons_of_folders_at_each_scale() {
     let folders = [
         ("One", "neutral", 1, 0),

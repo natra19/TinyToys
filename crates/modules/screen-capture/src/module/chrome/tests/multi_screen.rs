@@ -214,6 +214,7 @@ fn run_multi_screen(kind: ThemeKind, scale: f32) {
             monitor,
             avoid: None,
             has_last: true,
+            show_settings: true,
         };
         let strip_win = themed!(stage, StripWindow);
         set_strip(&strip_win, &strip);

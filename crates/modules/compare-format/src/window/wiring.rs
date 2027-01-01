@@ -66,6 +66,8 @@ impl Inner {
             r.run(|w| w.ui.set_toast("".into()));
         });
         let r = run.clone();
+        ui.on_settings_requested(move || r.run(|w| w.shell.open_tool_settings()));
+        let r = run.clone();
         ui.window().on_close_requested(move || {
             r.run(|w| w.close_later());
             // hidden when it is dropped, while it still has the keyboard to give back

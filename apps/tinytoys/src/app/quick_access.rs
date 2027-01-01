@@ -8,18 +8,25 @@ use quick_access::{Host, QuickAccess, ToolAction, ToolState};
 use tt_core::{AppHost as _, Appearance, ModuleId};
 use tt_win::focus::Target;
 
-use super::{App, later_on};
+use super::{App, PageOpener, later_on};
 use crate::notice::Text;
+use crate::pages::Page;
 use crate::registry::ModuleState;
 use crate::ui::Tool;
 
+#[cfg(test)]
+mod tests;
+
 /// The popup calls this from its own callbacks, so whatever opens a window of ours waits for
 /// a later turn of the event loop.
-struct PopupHost(Weak<App>);
+pub(super) struct PopupHost<P = Weak<App>> {
+    pub(super) app: Weak<App>,
+    pub(super) pages: P,
+}
 
-impl PopupHost {
+impl<P> PopupHost<P> {
     fn later(&self, run: impl FnOnce(&Rc<App>) + 'static) {
-        if let Some(app) = self.0.upgrade() {
+        if let Some(app) = self.app.upgrade() {
             later_on(&app, run);
         }
     }
@@ -41,9 +48,9 @@ impl App {
     }
 }
 
-impl Host for PopupHost {
+impl<P: PageOpener> Host for PopupHost<P> {
     fn tool_state(&self, module: ModuleId) -> ToolState {
-        let Some(app) = self.0.upgrade() else {
+        let Some(app) = self.app.upgrade() else {
             return ToolState::Off;
         };
         // busy only while a module runs its own message loop; its tools are on then
@@ -60,7 +67,7 @@ impl Host for PopupHost {
     }
 
     fn run_action(&self, action: ToolAction) {
-        if let Some(app) = self.0.upgrade() {
+        if let Some(app) = self.app.upgrade() {
             app.change(move |controller| {
                 controller.run_action(action.module(), action.module_action());
             });
@@ -68,15 +75,19 @@ impl Host for PopupHost {
     }
 
     fn open_tool_page(&self, module: ModuleId) {
-        self.later(move |app| app.open_settings(Some(module)));
+        self.pages.open_page(Page::Tool(module));
+    }
+
+    fn open_settings(&self) {
+        self.pages.open_page(Page::QuickAccess);
     }
 
     fn open_app_window(&self) {
-        self.later(App::open_overview);
+        self.pages.open_page(Page::Overview);
     }
 
     fn recent_enabled(&self) -> bool {
-        let app = self.0.upgrade();
+        let app = self.app.upgrade();
         // busy only while a module runs its own message loop
         app.is_none_or(|app| {
             let controller = app.controller.try_borrow();
@@ -89,7 +100,7 @@ impl Host for PopupHost {
     }
 
     fn show_tools(&self) -> bool {
-        let app = self.0.upgrade();
+        let app = self.app.upgrade();
         // busy only while a module runs its own message loop
         app.is_none_or(|app| {
             let controller = app.controller.try_borrow();
@@ -109,13 +120,13 @@ impl Host for PopupHost {
     }
 
     fn data_dir(&self) -> PathBuf {
-        let app = self.0.upgrade();
+        let app = self.app.upgrade();
         app.map(|app| app.data_folder().to_path_buf())
             .unwrap_or_default()
     }
 
     fn appearance(&self) -> Appearance {
-        let app = self.0.upgrade();
+        let app = self.app.upgrade();
         app.map_or_else(
             || crate::theme::current(Default::default()),
             |app| app.host.appearance(),
@@ -124,7 +135,11 @@ impl Host for PopupHost {
 }
 
 pub(super) fn wire(app: &Rc<App>) {
-    let host = Rc::new(PopupHost(Rc::downgrade(app)));
+    let weak = Rc::downgrade(app);
+    let host = Rc::new(PopupHost {
+        app: weak.clone(),
+        pages: weak,
+    });
     // set only here
     let _ = app.quick_access.set(QuickAccess::new(host));
     // the first layout is made now, so that the first opening is instant
@@ -207,13 +222,5 @@ impl App {
         if let Some(popup) = self.quick_access.get() {
             popup.display_changed();
         }
-    }
-
-    fn open_overview(self: &Rc<Self>) {
-        self.open_settings(None);
-        if let Some(open) = self.settings_window.borrow().as_ref() {
-            open.window.set_page(0);
-        }
-        self.redraw();
     }
 }

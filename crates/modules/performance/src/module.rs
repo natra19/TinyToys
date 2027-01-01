@@ -117,10 +117,17 @@ impl Running {
             engine: threads.clone(),
             context: self.context.clone(),
             close: Rc::new(move || deliver(run, Running::close)),
+            toggle_overlay: Rc::new(move || deliver(run, Running::toggle_overlay)),
         };
         let appearance = self.context.appearance();
         let stored = self.stored.borrow().clone();
         let window = OpenWindow::open(services, &stored, &appearance)?;
+        // the present state, and whether this build has an overlay at all
+        window.overlay_started(
+            self.make_overlay.is_some(),
+            self.overlay.borrow().on(),
+            stored.overlay.toggle_hotkey,
+        );
         window.attach_history(self.history_archive(run, serial));
         Ok(Open { window, threads })
     }

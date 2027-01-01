@@ -18,6 +18,8 @@ use crate::window::fake::Fake;
 pub(crate) struct Host {
     pub(crate) settings: RefCell<Settings>,
     pub(crate) notices: RefCell<Vec<String>>,
+    /// The settings pages asked of the app.
+    pub(crate) pages: RefCell<Vec<ModuleId>>,
     pub(crate) failures: Cell<u32>,
     pub(crate) dark: Cell<bool>,
 }
@@ -27,7 +29,9 @@ impl AppHost for Host {
         self.notices.borrow_mut().push(notice.text);
     }
     fn refresh_status(&self) {}
-    fn open_settings(&self, _: ModuleId) {}
+    fn open_settings(&self, page: ModuleId) {
+        self.pages.borrow_mut().push(page);
+    }
     fn edit_settings(&self, edit: SettingsEdit) {
         edit(&mut self.settings.borrow_mut());
     }

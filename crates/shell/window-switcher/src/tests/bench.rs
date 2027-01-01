@@ -543,6 +543,7 @@ fn measure_columns_zoom_on_desktop() {
         fn close_quick_access(&self) -> Option<isize> {
             None
         }
+        fn open_settings(&self) {}
     }
 
     struct TimedHandle {

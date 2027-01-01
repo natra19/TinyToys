@@ -1,16 +1,24 @@
-//! The metrics of this stage, in their fixed order, and what a sample says about each.
+//! The overlay's metrics, ordering, formatting, accent colours and sample extraction.
 
 use tt_core::perf::fps::{FpsAccess, FpsReading};
 use tt_core::perf::{
     CpuSample, CpuTemperature, DeviceData, GpuSample, PerfSample, Reading, Unavailable,
     busiest_adapter,
 };
-use tt_core::settings::Overlay;
+use tt_core::settings::{Overlay, OverlayAccent, OverlayLayout};
 
 use crate::format;
 use crate::fps::{FpsSnapshot, Problem};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+/// Threshold at which CPU/GPU load highlights under `OverlayAccent::Load`.
+pub const HIGH_LOAD_PERCENT: f32 = 90.0;
+/// Frame duration threshold (ms) marked with a slow-frame triangle in Traces.
+pub const SLOW_FRAME_MS: f32 = 33.3;
+
+const FALLBACK_RAM_BYTES: f32 = 32.0 * 1024.0 * 1024.0 * 1024.0;
+const FALLBACK_VRAM_BYTES: f32 = 16.0 * 1024.0 * 1024.0 * 1024.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Metric {
     Fps,
     FrameTime,
@@ -66,7 +74,31 @@ impl Metric {
         }
     }
 
-    /// The text before the value. The CPU temperature is `CPU` where a sensor reads it.
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|metric| metric.id() == id)
+    }
+
+    /// Index into `Metric::ALL`, also used for icon selection in Slint.
+    pub fn icon_kind(self) -> i32 {
+        match self {
+            Self::Fps => 0,
+            Self::FrameTime => 1,
+            Self::Low1 => 2,
+            Self::Cpu => 3,
+            Self::Gpu => 4,
+            Self::CpuTemp => 5,
+            Self::GpuTemp => 6,
+            Self::CpuPower => 7,
+            Self::GpuPower => 8,
+            Self::Ram => 9,
+            Self::Vram => 10,
+            Self::Net => 11,
+            Self::Fan => 12,
+            Self::Battery => 13,
+        }
+    }
+
+    /// The text before the value. CPU temperature is `Zone` where only a thermal zone gives it.
     pub fn label(self) -> &'static str {
         match self {
             Self::Fps => "FPS",
@@ -74,7 +106,7 @@ impl Metric {
             Self::Low1 => "1% low",
             Self::Cpu => "CPU",
             Self::Gpu => "GPU",
-            Self::CpuTemp => "Zone",
+            Self::CpuTemp => "CPU temp",
             Self::GpuTemp => "GPU temp",
             Self::CpuPower => "CPU power",
             Self::GpuPower => "GPU power",
@@ -86,36 +118,156 @@ impl Metric {
         }
     }
 
-    /// The widest value, for a field that keeps its width.
-    pub fn widest(self) -> &'static str {
+    /// The widest value, for a field that keeps its width. FPS and 1% low reserve three
+    /// digits until a fourth is needed (`four_digit_fps`).
+    pub fn widest(self, four_digit_fps: bool) -> &'static str {
         match self {
-            Self::Fps | Self::Low1 => "0000",
-            Self::FrameTime => "000.0 ms",
+            Self::Fps | Self::Low1 if four_digit_fps => "9999",
+            Self::Fps | Self::Low1 => "999",
+            Self::FrameTime => "999.9 ms",
             Self::Cpu | Self::Gpu | Self::Battery => "100%",
             Self::CpuTemp | Self::GpuTemp => "100°C",
-            Self::CpuPower | Self::GpuPower => "000 W",
-            Self::Ram | Self::Vram => "000.0 GB",
-            Self::Net => "↓ 0000 Mbps ↑ 0000 Mbps",
-            Self::Fan => "0000 rpm",
+            Self::CpuPower | Self::GpuPower => "999 W",
+            Self::Ram | Self::Vram => "999.9 GB",
+            Self::Net => "↓ 9999 Mbps ↑ 9999 Mbps",
+            Self::Fan => "9999 rpm",
         }
+    }
+
+    /// Stable graph ceiling when no device-specific capacity is reported.
+    pub fn default_ceiling(self) -> f32 {
+        match self {
+            Self::Fps | Self::Low1 => 240.0,
+            Self::FrameTime => 50.0,
+            Self::Cpu | Self::Gpu | Self::Battery => 100.0,
+            Self::CpuTemp | Self::GpuTemp => 120.0,
+            Self::CpuPower => 250.0,
+            Self::GpuPower => 600.0,
+            Self::Ram => FALLBACK_RAM_BYTES,
+            Self::Vram => FALLBACK_VRAM_BYTES,
+            Self::Net => 1000.0,
+            Self::Fan => 6000.0,
+        }
+    }
+
+    /// Range description for screen readers on Traces graphs.
+    pub fn range_label(self, ceiling: f32) -> String {
+        match self {
+            Self::Fps | Self::Low1 => "0 to 240 fps".to_owned(),
+            Self::FrameTime => "0 to 50 ms".to_owned(),
+            Self::Cpu | Self::Gpu | Self::Battery => "0 to 100%".to_owned(),
+            Self::CpuTemp | Self::GpuTemp => "0 to 120°C".to_owned(),
+            Self::CpuPower => "0 to 250 W".to_owned(),
+            Self::GpuPower => "0 to 600 W".to_owned(),
+            Self::Ram | Self::Vram => format!("0 to {}", format::bytes(ceiling.max(0.0) as u64)),
+            Self::Net => "0 to 1000 Mbps download and upload".to_owned(),
+            Self::Fan if ceiling <= 100.5 => "0 to 100%".to_owned(),
+            Self::Fan => "0 to 6000 rpm".to_owned(),
+        }
+    }
+
+    /// RGB colour for label, icon and plot according to `accent`.
+    pub fn accent_rgb(self, accent: OverlayAccent, load_high: bool) -> [u8; 3] {
+        match accent {
+            OverlayAccent::Single => [0x87, 0xEF, 0xCB],
+            OverlayAccent::Load => {
+                if load_high {
+                    [0xFF, 0xAD, 0x93]
+                } else {
+                    [0xD9, 0xE2, 0xEF]
+                }
+            }
+            OverlayAccent::Metric => match self {
+                Self::Fps | Self::Low1 => [0x87, 0xEF, 0xCB],
+                Self::FrameTime => [0xFF, 0xE5, 0x95],
+                Self::Cpu | Self::CpuTemp | Self::CpuPower => [0x8C, 0xBA, 0xFF],
+                Self::Gpu | Self::GpuTemp | Self::GpuPower => [0xFF, 0x9E, 0x93],
+                Self::Ram | Self::Vram => [0xDA, 0xB0, 0xFF],
+                Self::Net => [0x86, 0xE3, 0xF5],
+                Self::Fan => [0xFF, 0xD6, 0x99],
+                Self::Battery => [0xB4, 0xED, 0x91],
+            },
+        }
+    }
+
+    /// Comes from the frame capture.
+    pub(crate) fn is_fps(self) -> bool {
+        matches!(self, Self::Fps | Self::FrameTime | Self::Low1)
     }
 }
 
-/// The chosen metrics in the fixed order. Other ids in the file are ignored.
+/// All 14 known metrics in the order stored in `settings.order`. Unknown ids and duplicates
+/// are ignored visually, and any newly known metrics are appended once in [`Metric::ALL`] order.
+pub fn ordered(settings: &Overlay) -> Vec<Metric> {
+    let mut list = Vec::with_capacity(Metric::ALL.len());
+    for id in &settings.order {
+        if let Some(metric) = Metric::from_id(id)
+            && !list.contains(&metric)
+        {
+            list.push(metric);
+        }
+    }
+    for metric in Metric::ALL {
+        if !list.contains(&metric) {
+            list.push(metric);
+        }
+    }
+    list
+}
+
+/// The chosen metrics in display order. Other ids in the file are ignored.
 pub fn chosen(settings: &Overlay) -> Vec<Metric> {
-    Metric::ALL
+    ordered(settings)
         .into_iter()
         .filter(|metric| settings.metrics.iter().any(|id| id == metric.id()))
         .collect()
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Graphs belong to Traces only.
+pub fn is_graphed(settings: &Overlay, metric: Metric) -> bool {
+    settings.layout == OverlayLayout::Traces && settings.graphs.iter().any(|id| id == metric.id())
+}
+
+/// Numeric reading attached to a [`Value`] for Traces history plotting.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SampleValue {
+    Scalar {
+        value: f32,
+        ceiling: f32,
+        slow: bool,
+    },
+    Dual {
+        primary: f32,
+        secondary: f32,
+        ceiling: f32,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Value {
     pub label: &'static str,
     pub text: String,
+    pub plot: Option<SampleValue>,
+    /// True when CPU or GPU utilization reaches [`HIGH_LOAD_PERCENT`].
+    pub load_high: bool,
+    /// True when FPS or 1% low needs four digits.
+    pub four_digit: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+impl Value {
+    /// Simple constructor for tests and callers without plot data.
+    pub fn plain(label: &'static str, text: String) -> Self {
+        Self {
+            label,
+            text,
+            plot: None,
+            load_high: false,
+            four_digit: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub enum State {
     Value(Value),
     /// Missing for now: shown as `n/a`.
@@ -138,13 +290,32 @@ const NO_BATTERY: &str = "this PC has no battery";
 /// What `sample` says about `metric`. The sample must have been taken for it.
 pub fn read(metric: Metric, sample: &PerfSample) -> State {
     let state = match metric {
-        Metric::Cpu => cpu(sample).map(|c| value(metric, c.total, format_percent)),
+        Metric::Cpu => cpu(sample).map(|c| read_load(metric, c.total)),
         Metric::CpuTemp => cpu(sample).map(cpu_temperature),
         Metric::CpuPower => cpu(sample).map(|c| match c.power_watts {
             Err(Unavailable::NoPowerMeter) => State::Unavailable(NO_CPU_POWER),
-            watts => value(metric, watts, format_watts),
+            watts => read_scalar(metric, watts, format_watts, metric.default_ceiling()),
         }),
-        Metric::Ram => memory_used(sample).map(|used| value(metric, used, format::bytes)),
+        Metric::Ram => memory(sample).map(|(used, total)| {
+            let ceiling = total
+                .ok()
+                .filter(|&bytes| bytes > 0)
+                .map_or(FALLBACK_RAM_BYTES, |bytes| bytes as f32);
+            match used {
+                Ok(bytes) => State::Value(Value {
+                    label: metric.label(),
+                    text: format_memory_bytes(bytes),
+                    plot: Some(SampleValue::Scalar {
+                        value: bytes as f32,
+                        ceiling,
+                        slow: false,
+                    }),
+                    load_high: false,
+                    four_digit: false,
+                }),
+                Err(_) => State::Missing(metric.label()),
+            }
+        }),
         Metric::Gpu => Some(gpu_load(sample)),
         Metric::GpuTemp => Some(gpu_temperature(sample)),
         Metric::GpuPower => Some(gpu_power(sample)),
@@ -152,33 +323,61 @@ pub fn read(metric: Metric, sample: &PerfSample) -> State {
         Metric::Net => Some(network(sample)),
         Metric::Fan => Some(fan(sample)),
         Metric::Battery => Some(battery(sample)),
-        // from the frame capture, not from a sample: see `read_fps`
         Metric::Fps | Metric::FrameTime | Metric::Low1 => None,
     };
     state.unwrap_or(State::Missing(metric.label()))
 }
 
-impl Metric {
-    /// Comes from the frame capture.
-    pub(crate) fn is_fps(self) -> bool {
-        matches!(self, Self::Fps | Self::FrameTime | Self::Low1)
-    }
-}
-
 /// What the capture says about one of the FPS metrics.
 pub(crate) fn read_fps(metric: Metric, reading: FpsReading) -> State {
-    let text = match metric {
-        Metric::Fps => reading.fps.map(|fps| format!("{fps:.0}")),
-        Metric::FrameTime => reading.frame_ms.map(|ms| format!("{ms:.1} ms")),
-        Metric::Low1 => reading.low1.map(|fps| format!("{fps:.0}")),
-        _ => None,
-    };
-    text.map_or(State::Missing(metric.label()), |text| {
-        State::Value(Value {
-            label: metric.label(),
-            text,
-        })
-    })
+    match metric {
+        Metric::Fps => match reading.fps {
+            Some(fps) => State::Value(Value {
+                label: metric.label(),
+                text: format_fps(fps),
+                plot: Some(SampleValue::Scalar {
+                    value: fps as f32,
+                    ceiling: metric.default_ceiling(),
+                    slow: false,
+                }),
+                load_high: false,
+                four_digit: fps >= 999.5,
+            }),
+            None => State::Missing(metric.label()),
+        },
+        Metric::FrameTime => match reading.frame_ms {
+            Some(ms) => {
+                let plotted = reading.max_frame_ms.unwrap_or(ms) as f32;
+                State::Value(Value {
+                    label: metric.label(),
+                    text: format_frame_ms(ms),
+                    plot: Some(SampleValue::Scalar {
+                        value: plotted,
+                        ceiling: metric.default_ceiling(),
+                        slow: plotted > SLOW_FRAME_MS,
+                    }),
+                    load_high: false,
+                    four_digit: false,
+                })
+            }
+            None => State::Missing(metric.label()),
+        },
+        Metric::Low1 => match reading.low1 {
+            Some(fps) => State::Value(Value {
+                label: metric.label(),
+                text: format_fps(fps),
+                plot: Some(SampleValue::Scalar {
+                    value: fps as f32,
+                    ceiling: metric.default_ceiling(),
+                    slow: false,
+                }),
+                load_high: false,
+                four_digit: fps >= 999.5,
+            }),
+            None => State::Missing(metric.label()),
+        },
+        _ => State::Missing(metric.label()),
+    }
 }
 
 /// What the overlay needs to know about the FPS access.
@@ -226,26 +425,103 @@ pub(crate) fn fps_unavailable(access: Access) -> Option<&'static str> {
     }
 }
 
-fn value<T>(metric: Metric, read: Reading<T>, text: impl FnOnce(T) -> String) -> State {
+fn read_load(metric: Metric, read: Reading<f32>) -> State {
     match read {
-        Ok(read) => State::Value(Value {
+        Ok(percent) => State::Value(Value {
             label: metric.label(),
-            text: text(read),
+            text: format_percent(percent),
+            plot: Some(SampleValue::Scalar {
+                value: percent.clamp(0.0, 100.0),
+                ceiling: 100.0,
+                slow: false,
+            }),
+            load_high: percent >= HIGH_LOAD_PERCENT,
+            four_digit: false,
         }),
         Err(_) => State::Missing(metric.label()),
     }
 }
 
+fn read_scalar(
+    metric: Metric,
+    read: Reading<f32>,
+    text: impl FnOnce(f32) -> String,
+    ceiling: f32,
+) -> State {
+    match read {
+        Ok(value) => State::Value(Value {
+            label: metric.label(),
+            text: text(value),
+            plot: Some(SampleValue::Scalar {
+                value: value.max(0.0),
+                ceiling,
+                slow: false,
+            }),
+            load_high: false,
+            four_digit: false,
+        }),
+        Err(_) => State::Missing(metric.label()),
+    }
+}
+
+pub(crate) fn format_fps(fps: f64) -> String {
+    if fps >= 9999.5 {
+        ">9999".to_owned()
+    } else {
+        format!("{:.0}", fps.max(0.0))
+    }
+}
+
+pub(crate) fn format_frame_ms(ms: f64) -> String {
+    if ms >= 999.95 {
+        ">999.9 ms".to_owned()
+    } else {
+        format!("{:.1} ms", ms.max(0.0))
+    }
+}
+
 fn format_percent(percent: f32) -> String {
-    format!("{percent:.0}%")
+    format!("{:.0}%", percent.clamp(0.0, 100.0))
 }
 
 fn format_celsius(celsius: f32) -> String {
-    format!("{celsius:.0}°C")
+    if celsius >= 999.5 {
+        ">999°C".to_owned()
+    } else {
+        format!("{celsius:.0}°C")
+    }
 }
 
 fn format_watts(watts: f32) -> String {
-    format!("{watts:.0} W")
+    if watts >= 999.5 {
+        ">999 W".to_owned()
+    } else {
+        format!("{:.0} W", watts.max(0.0))
+    }
+}
+
+fn format_memory_bytes(bytes: u64) -> String {
+    const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
+    const TIB: f64 = GIB * 1024.0;
+    let gib = bytes as f64 / GIB;
+    if gib >= 999.95 {
+        let tib = bytes as f64 / TIB;
+        if tib >= 999.95 {
+            ">999.9 TB".to_owned()
+        } else {
+            format!("{tib:.1} TB")
+        }
+    } else {
+        format::bytes(bytes)
+    }
+}
+
+fn format_rpm(rpm: u32) -> String {
+    if rpm > 9999 {
+        ">9999 rpm".to_owned()
+    } else {
+        format::rpm(rpm)
+    }
 }
 
 fn cpu(sample: &PerfSample) -> Option<&CpuSample> {
@@ -255,18 +531,22 @@ fn cpu(sample: &PerfSample) -> Option<&CpuSample> {
     })
 }
 
-fn memory_used(sample: &PerfSample) -> Option<Reading<u64>> {
+fn memory(sample: &PerfSample) -> Option<(Reading<u64>, Reading<u64>)> {
     sample.devices.iter().find_map(|device| match &device.data {
-        DeviceData::Memory(memory) => Some(memory.used),
+        DeviceData::Memory(memory) => Some((memory.used, memory.total)),
         _ => None,
     })
 }
 
 fn cpu_temperature(cpu: &CpuSample) -> State {
     // only a PC with the ASUS driver has fans here, and its sensor is the processor's
-    let label = if cpu.fans.is_some() { "CPU" } else { "Zone" };
+    let label = if cpu.fans.is_some() {
+        "CPU temp"
+    } else {
+        "Zone"
+    };
     let read = match &cpu.temperature {
-        Ok(CpuTemperature::Asus(celsius)) => Some(("CPU", *celsius)),
+        Ok(CpuTemperature::Asus(celsius)) => Some(("CPU temp", *celsius)),
         Ok(CpuTemperature::ThermalZones(zones)) => zones
             .iter()
             .map(|zone| zone.celsius)
@@ -280,6 +560,13 @@ fn cpu_temperature(cpu: &CpuSample) -> State {
         State::Value(Value {
             label,
             text: format_celsius(celsius),
+            plot: Some(SampleValue::Scalar {
+                value: celsius.max(0.0),
+                ceiling: Metric::CpuTemp.default_ceiling(),
+                slow: false,
+            }),
+            load_high: false,
+            four_digit: false,
         })
     })
 }
@@ -305,7 +592,7 @@ fn busiest(sample: &PerfSample) -> Option<&GpuSample> {
 fn gpu_load(sample: &PerfSample) -> State {
     let none = gpus(sample).all(|gpu| gpu.utilization == Err(Unavailable::NotReported));
     match busiest(sample) {
-        Some(gpu) if !none => value(Metric::Gpu, gpu.utilization, format_percent),
+        Some(gpu) if !none => read_load(Metric::Gpu, gpu.utilization),
         _ => State::Unavailable(NO_GPU),
     }
 }
@@ -321,7 +608,12 @@ fn gpu_temperature(sample: &PerfSample) -> State {
         Some(gpu) if gpu.temperature == Err(Unavailable::NoGpuTemperature) => {
             State::Unavailable(NO_GPU_TEMP)
         }
-        Some(gpu) => value(Metric::GpuTemp, gpu.temperature, format_celsius),
+        Some(gpu) => read_scalar(
+            Metric::GpuTemp,
+            gpu.temperature,
+            format_celsius,
+            Metric::GpuTemp.default_ceiling(),
+        ),
     }
 }
 
@@ -331,7 +623,12 @@ fn gpu_power(sample: &PerfSample) -> State {
         Some(gpu) if gpu.power_watts == Err(Unavailable::NotReported) && driver_answered(gpu) => {
             State::Unavailable(NO_GPU_POWER)
         }
-        Some(gpu) => value(Metric::GpuPower, gpu.power_watts, format_watts),
+        Some(gpu) => read_scalar(
+            Metric::GpuPower,
+            gpu.power_watts,
+            format_watts,
+            Metric::GpuPower.default_ceiling(),
+        ),
     }
 }
 
@@ -341,7 +638,27 @@ fn vram(sample: &PerfSample) -> State {
         Some(gpu) if gpu.dedicated_used == Err(Unavailable::NotReported) => {
             State::Unavailable(NO_VRAM)
         }
-        Some(gpu) => value(Metric::Vram, gpu.dedicated_used, format::bytes),
+        Some(gpu) => {
+            let ceiling = gpu
+                .dedicated_total
+                .ok()
+                .filter(|&bytes| bytes > 0)
+                .map_or(FALLBACK_VRAM_BYTES, |bytes| bytes as f32);
+            match gpu.dedicated_used {
+                Ok(bytes) => State::Value(Value {
+                    label: Metric::Vram.label(),
+                    text: format_memory_bytes(bytes),
+                    plot: Some(SampleValue::Scalar {
+                        value: bytes as f32,
+                        ceiling,
+                        slow: false,
+                    }),
+                    load_high: false,
+                    four_digit: false,
+                }),
+                Err(_) => State::Missing(Metric::Vram.label()),
+            }
+        }
     }
 }
 
@@ -366,18 +683,33 @@ fn network(sample: &PerfSample) -> State {
     };
     let down = sum(adapters.iter().map(|a| a.receive_bits_per_s).collect());
     let up = sum(adapters.iter().map(|a| a.send_bits_per_s).collect());
-    let rates = down.zip(up).ok_or(Unavailable::NotMeasuredYet);
-    value(Metric::Net, rates, |(down, up)| {
-        format!("↓ {} ↑ {}", bit_rate(down), bit_rate(up))
-    })
+    match down.zip(up) {
+        Some((down, up)) => State::Value(Value {
+            label: Metric::Net.label(),
+            text: format!("↓ {} ↑ {}", bit_rate(down), bit_rate(up)),
+            plot: Some(SampleValue::Dual {
+                primary: (down / 1_000_000.0).max(0.0) as f32,
+                secondary: (up / 1_000_000.0).max(0.0) as f32,
+                ceiling: Metric::Net.default_ceiling(),
+            }),
+            load_high: false,
+            four_digit: false,
+        }),
+        None => State::Missing(Metric::Net.label()),
+    }
 }
 
-/// Whole numbers, so that the text changes less.
+/// Whole numbers with engineering units so the text never overflows its reserved slot.
 fn bit_rate(bits_per_second: f64) -> String {
-    if bits_per_second < 999_500.0 {
-        format!("{:.0} Kbps", bits_per_second / 1_000.0)
+    let bps = bits_per_second.max(0.0);
+    if bps < 999_500.0 {
+        format!("{:.0} Kbps", bps / 1_000.0)
+    } else if bps < 9_999_500_000.0 {
+        format!("{:.0} Mbps", bps / 1_000_000.0)
+    } else if bps < 9_999_500_000_000.0 {
+        format!("{:.0} Gbps", bps / 1_000_000_000.0)
     } else {
-        format!("{:.0} Mbps", bits_per_second / 1_000_000.0)
+        ">9999 Gbps".to_owned()
     }
 }
 
@@ -385,15 +717,27 @@ fn bit_rate(bits_per_second: f64) -> String {
 fn fan(sample: &PerfSample) -> State {
     if let Some(fans) = cpu(sample).and_then(|cpu| cpu.fans) {
         let fastest = fans.cpu_rpm.into_iter().chain(fans.gpu_rpm).max();
-        let fastest = fastest.ok_or(Unavailable::NotReported);
-        return value(Metric::Fan, fastest, format::rpm);
+        return match fastest {
+            Some(rpm) => State::Value(Value {
+                label: Metric::Fan.label(),
+                text: format_rpm(rpm),
+                plot: Some(SampleValue::Scalar {
+                    value: rpm as f32,
+                    ceiling: Metric::Fan.default_ceiling(),
+                    slow: false,
+                }),
+                load_high: false,
+                four_digit: false,
+            }),
+            None => State::Missing(Metric::Fan.label()),
+        };
     }
     match busiest(sample) {
         None => State::Unavailable(NO_FAN),
         Some(gpu) if gpu.fan_percent == Err(Unavailable::NotReported) && driver_answered(gpu) => {
             State::Unavailable(NO_FAN)
         }
-        Some(gpu) => value(Metric::Fan, gpu.fan_percent, format_percent),
+        Some(gpu) => read_scalar(Metric::Fan, gpu.fan_percent, format_percent, 100.0),
     }
 }
 
@@ -403,7 +747,7 @@ fn battery(sample: &PerfSample) -> State {
         _ => None,
     });
     charge.map_or(State::Unavailable(NO_BATTERY), |charge| {
-        value(Metric::Battery, charge, format_percent)
+        read_scalar(Metric::Battery, charge, format_percent, 100.0)
     })
 }
 

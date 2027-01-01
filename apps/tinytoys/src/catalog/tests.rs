@@ -92,6 +92,7 @@ fn quick_access_runs_actions_of_the_new_tools_that_exist() {
                 screen_capture::CAPTURE_ACTIVE_WINDOW,
             ),
             ("Capture last region", screen_capture::CAPTURE_LAST_REGION),
+            ("Captures", screen_capture::OPEN_LIBRARY),
             ("HTTP Client", http_client::OPEN),
         ]
     );

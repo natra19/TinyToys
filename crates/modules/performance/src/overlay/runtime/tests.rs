@@ -72,14 +72,14 @@ fn shown_it_samples_its_own_needs_and_places_itself() {
     rig.on();
     assert_eq!(
         rig.last_line(),
-        "FPS n/a, CPU n/a, GPU n/a, GPU temp n/a, RAM n/a"
+        "FPS n/a, CPU n/a, CPU temp n/a, GPU n/a, GPU temp n/a, RAM n/a"
     );
     let demand = rig.demands.recv_timeout(WAIT).unwrap();
     assert_eq!(demand, demand_for(&chosen(&Overlay::default()), false));
     rig.feed();
     assert_eq!(
         rig.last_line(),
-        "FPS n/a, CPU 34%, GPU 61%, GPU temp 67°C, RAM 8 GB"
+        "FPS n/a, CPU 34%, CPU temp 58°C, GPU 61%, GPU temp 67°C, RAM 8 GB"
     );
     let log = rig.log.borrow();
     assert_eq!(log.placed, [Point { x: 12, y: 12 }]);

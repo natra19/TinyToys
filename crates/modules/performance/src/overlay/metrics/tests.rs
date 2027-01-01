@@ -62,7 +62,10 @@ fn a_zone_is_the_hottest_and_an_asus_sensor_is_the_cpu() {
         cpu_rpm: Ok(2100),
         gpu_rpm: Ok(2400),
     });
-    assert_eq!(text(Metric::CpuTemp, vec![cpu(asus.clone())]), "CPU 58°C");
+    assert_eq!(
+        text(Metric::CpuTemp, vec![cpu(asus.clone())]),
+        "CPU temp 58°C"
+    );
     assert_eq!(text(Metric::Fan, vec![cpu(asus)]), "Fan 2400 rpm");
 }
 
@@ -126,12 +129,15 @@ fn what_this_pc_does_not_have_is_unavailable() {
 }
 
 #[test]
-fn chosen_metrics_keep_the_fixed_order_and_skip_unknown_ids() {
-    let settings = Overlay {
+fn chosen_metrics_follow_the_order_and_skip_unknown_ids() {
+    let mut settings = Overlay {
         metrics: ["ram", "fps", "later", "cpu"].map(str::to_owned).to_vec(),
         ..Overlay::default()
     };
     assert_eq!(chosen(&settings), [Metric::Fps, Metric::Cpu, Metric::Ram]);
+    settings.order = ["ram", "later", "cpu", "ram"].map(str::to_owned).to_vec();
+    assert_eq!(chosen(&settings), [Metric::Ram, Metric::Cpu, Metric::Fps]);
+    assert_eq!(ordered(&settings).len(), Metric::ALL.len());
 }
 
 #[test]
@@ -151,6 +157,7 @@ fn fps_values_have_their_texts_and_are_never_zero_when_missing() {
     let reading = FpsReading {
         fps: Some(143.6),
         frame_ms: Some(6.94),
+        max_frame_ms: Some(12.0),
         low1: None,
     };
     let texts = [Metric::Fps, Metric::FrameTime, Metric::Low1].map(|metric| {
@@ -201,4 +208,12 @@ fn a_temperature_that_is_switched_off_says_so() {
         read(Metric::CpuTemp, &sample(vec![cpu(off)])),
         State::Unavailable("firmware thermal zones are turned off")
     );
+}
+
+#[test]
+fn overflow_takes_the_next_unit_or_a_bound() {
+    assert_eq!(format_fps(12_000.0), ">9999");
+    assert_eq!(format_frame_ms(1500.0), ">999.9 ms");
+    assert_eq!(bit_rate(12e9), "12 Gbps");
+    assert_eq!(format_rpm(12_000), ">9999 rpm");
 }

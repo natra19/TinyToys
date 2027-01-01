@@ -13,11 +13,20 @@ use crate::ui::{AppState, MainWindow, ShellFeatureState, Tokens, Tool, ToolState
 
 mod settings_pages;
 
+/// The first component of the thread draws into the given window; later ones, such as the
+/// overlay's text probe, get windows of their own.
 pub(crate) struct Headless(pub(crate) Rc<MinimalSoftwareWindow>);
 
 impl Platform for Headless {
     fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
-        Ok(self.0.clone())
+        thread_local! {
+            static TAKEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        }
+        Ok(if TAKEN.replace(true) {
+            MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer)
+        } else {
+            self.0.clone()
+        })
     }
 }
 

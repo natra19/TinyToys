@@ -32,6 +32,7 @@ pub(crate) struct Strip {
     /// strip, so it does not count.
     pub avoid: Option<Point>,
     pub has_last: bool,
+    pub show_settings: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

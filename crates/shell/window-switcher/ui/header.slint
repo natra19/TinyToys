@@ -1,5 +1,6 @@
-// The search line, the hint and the failure message.
-import { Tokens } from "@tt-ui/widgets.slint";
+// The search line, the hint, the failure message and the settings button.
+import { Tokens, Icons, Focusable } from "@tt-ui/widgets.slint";
+import { TipBox } from "@tt-ui/widgets/base.slint";
 import { GlassSearch, GlassRule } from "@tt-ui/widgets/glass.slint";
 import { SwitcherData } from "data.slint";
 import { GlassText, Metrics } from "parts.slint";
@@ -11,14 +12,17 @@ export component Header inherits Rectangle {
 
     height: Metrics.header;
     property <length> inner: self.width - 2 * Metrics.header-side;
-    // the field gives way down to this, then the hint is cut
-    property <length> hint-width: min(max(hint.text-width, alert.text-width),
-        self.inner - Metrics.search-least - Metrics.header-gap);
+    property <length> gear-space: gear.width + Metrics.header-gap;
+    // the field gives way down to `search-least`, then the hint elides or hides
+    property <length> hint-room: max(0px, self.inner - self.gear-space - Metrics.search-least - Metrics.header-gap);
+    property <length> wanted-hint: max(hint.text-width, alert.text-width);
+    property <length> hint-width: self.hint-room <= 0px || (SwitcherData.message == "" && self.hint-room < 48px)
+        ? 0px : min(self.wanted-hint, self.hint-room);
 
     search := GlassSearch {
         x: Metrics.header-side;
         y: (parent.height - self.height) / 2;
-        width: parent.inner - parent.hint-width - Metrics.header-gap;
+        width: max(0px, parent.inner - parent.gear-space - (parent.hint-width > 0px ? parent.hint-width + Metrics.header-gap : 0px));
         placeholder: "Type to search";
         label: "Search windows";
         id: "sw-search";
@@ -39,7 +43,8 @@ export component Header inherits Rectangle {
     }
 
     hint := GlassText {
-        x: parent.width - Metrics.header-side - self.width;
+        visible: parent.hint-width > 0px;
+        x: gear.x - Metrics.header-gap - self.width;
         y: (parent.height - self.height - (alert.visible ? alert.height : 0px)) / 2;
         width: parent.hint-width;
         height: Metrics.line;
@@ -49,6 +54,7 @@ export component Header inherits Rectangle {
         to-right: true;
     }
     Rectangle {
+        visible: parent.hint-width > 0px;
         x: hint.x;
         y: hint.y;
         width: hint.width;
@@ -58,12 +64,12 @@ export component Header inherits Rectangle {
         accessible-id: "sw-hint";
     }
     alert := Rectangle {
-        x: parent.width - Metrics.header-side - self.width;
+        x: gear.x - Metrics.header-gap - self.width;
         y: hint.y + hint.height;
         width: parent.hint-width;
         height: Metrics.line;
-        visible: SwitcherData.message != "";
-        property <length> text-width: self.visible ? min(message.text-width, Metrics.message-width) : 0px;
+        visible: SwitcherData.message != "" && parent.hint-width > 0px;
+        property <length> text-width: SwitcherData.message != "" ? min(message.text-width, Metrics.message-width) : 0px;
         accessible-role: groupbox;
         accessible-label: SwitcherData.message;
         accessible-live-region: assertive;
@@ -75,6 +81,49 @@ export component Header inherits Rectangle {
             font-size: Metrics.font-hint;
             strong: true;
             to-right: true;
+        }
+    }
+
+    gear := Rectangle {
+        x: parent.width - Metrics.header-side - self.width;
+        y: (parent.height - self.height) / 2;
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        background: gear-touch.has-hover || gear-focus.has-focus
+            ? Tokens.glass-control-hover : Tokens.glass-control-hover.with-alpha(0);
+        border-width: gear-focus.has-focus ? 2px : Tokens.high-contrast && gear-touch.has-hover ? 1px : 0px;
+        border-color: gear-focus.has-focus ? Tokens.glass-accent : Tokens.glass-ink;
+
+        accessible-role: button;
+        accessible-label: "Quick Switch settings";
+        accessible-id: "sw-open-settings";
+        accessible-action-default => { SwitcherData.settings-clicked(); }
+
+        Image {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 18px;
+            height: 18px;
+            source: Icons.settings;
+            colorize: gear-touch.has-hover || gear-focus.has-focus ? Tokens.glass-ink : Tokens.glass-ink2;
+            accessible-role: none;
+        }
+        gear-focus := Focusable {
+            focus-tip: "Quick Switch settings";
+            key-pressed(event) => {
+                if (event.text == Key.Return || event.text == " ") {
+                    SwitcherData.settings-clicked();
+                    return accept;
+                }
+                reject
+            }
+        }
+        gear-touch := TouchArea {
+            clicked => { SwitcherData.settings-clicked(); }
+        }
+        Tooltip {
+            TipBox { text: "Quick Switch settings"; }
         }
     }
 

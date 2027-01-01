@@ -1,5 +1,5 @@
 // The Converter window: the tab strip, the three tabs and the toast.
-import { Tokens, Tool, Icons, TabStrip, Toast, FocusTipLayer } from "@tt-ui/widgets.slint";
+import { Tokens, Tool, Icons, IconButton, TabStrip, Toast, FocusTipLayer } from "@tt-ui/widgets.slint";
 import { Dim } from "parts.slint";
 import { UnitsPanel, UnitsData } from "units.slint";
 import { TimePanel, TimeData } from "time.slint";
@@ -20,6 +20,8 @@ export component ConverterWindow inherits Window {
     callback toast-expired();
     // the minute timer fired
     callback minute();
+    // the settings button at the right end of the tab strip
+    callback settings-requested();
 
     // Keys reach the window only while something in it has the keyboard: take it before the
     // focused element goes away; the new tab's input takes it over when it is made.
@@ -70,7 +72,8 @@ export component ConverterWindow inherits Window {
                 background: Tokens.bg;
                 HorizontalLayout {
                     padding-left: Tokens.space-3;
-                    alignment: start;
+                    padding-right: Tokens.space-3;
+                    alignment: space-between;
                     VerticalLayout {
                         alignment: center;
                         tabs := TabStrip {
@@ -85,6 +88,16 @@ export component ConverterWindow inherits Window {
                             tips: ["Ctrl+1", "Ctrl+2", "Ctrl+3"];
                             current: root.tab;
                             selection-requested(index) => { root.tab-requested(index, tabs.has-focus); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: Icons.settings;
+                            label: "Converter settings";
+                            tool: Tool.converter;
+                            accessible-id: "converter-app-settings";
+                            clicked => { root.settings-requested(); }
                         }
                     }
                 }

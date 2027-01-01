@@ -2,11 +2,51 @@
 
 use std::rc::Rc;
 
-use tt_core::Settings;
+use tt_core::{ModuleId, Settings};
 
 use crate::app::App;
 use crate::modules::Shared;
 use crate::ui::MainWindow;
+
+/// Every page of the TinyToys settings window, mapped in one place to `MainWindow.page`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Page {
+    Overview,
+    Tool(ModuleId),
+    QuickAccess,
+    QuickSwitch,
+    #[cfg(test)]
+    Shortcuts,
+    #[cfg(test)]
+    General,
+    #[cfg(test)]
+    About,
+}
+
+impl Page {
+    /// The `MainWindow.page` index: `0` Overview, `1..=TOOLS.len()` tools in
+    /// [`crate::catalog::TOOLS`] order, then Quick Access, Quick Switch, Shortcuts, General
+    /// and About.
+    pub(crate) fn index(self) -> i32 {
+        let tools = crate::catalog::TOOLS.len();
+        let position = match self {
+            Self::Overview => 0,
+            Self::Tool(module) => crate::catalog::TOOLS
+                .iter()
+                .position(|tool| *tool == module)
+                .map_or(0, |at| at + 1),
+            Self::QuickAccess => tools + 1,
+            Self::QuickSwitch => tools + 2,
+            #[cfg(test)]
+            Self::Shortcuts => tools + 3,
+            #[cfg(test)]
+            Self::General => tools + 4,
+            #[cfg(test)]
+            Self::About => tools + 5,
+        };
+        i32::try_from(position).unwrap_or_default()
+    }
+}
 
 mod advanced_copy;
 mod always_on_top;

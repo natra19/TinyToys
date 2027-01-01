@@ -36,6 +36,8 @@ fn shot(width: u32, height: u32) -> Shot {
     Shot::new(picture, stamp, place).expect("a picture")
 }
 
+mod library;
+
 struct Setup {
     after: After,
     folder: tempfile::TempDir,
@@ -46,6 +48,7 @@ fn setup(change: impl FnOnce(&mut Options)) -> Setup {
     let folder = tempfile::tempdir().expect("a folder");
     let mut options = Options {
         screenshots_folder: folder.path().join("shots").display().to_string(),
+        recordings_folder: folder.path().join("videos").display().to_string(),
         show_card: true,
         auto_save: false,
         temp: folder.path().join("temp"),
@@ -501,4 +504,64 @@ fn a_card_picture_made_without_a_job_shows_nothing_hidden() {
         middle.r < 40 && middle.g < 40 && middle.b < 40,
         "{middle:?}"
     );
+}
+
+#[test]
+fn clicking_settings_in_preview_opens_screen_capture_settings_and_keeps_unsaved_edits() {
+    use i_slint_backend_testing::{AccessibleRole, ElementQuery};
+    use tt_core::{AppHost, AppPaths, Environment, ModuleContext, ModuleId, Notice, SettingsEdit};
+
+    #[derive(Default)]
+    struct SettingsHost(RefCell<Vec<ModuleId>>);
+    impl AppHost for SettingsHost {
+        fn show_notice(&self, _: ModuleId, _: Notice) {}
+        fn refresh_status(&self) {}
+        fn open_settings(&self, page: ModuleId) {
+            self.0.borrow_mut().push(page);
+        }
+        fn edit_settings(&self, _: SettingsEdit) {}
+        fn report_failure(&self, _: ModuleId) {}
+        fn appearance(&self) -> Appearance {
+            appearance()
+        }
+        fn play_sounds(&self) -> bool {
+            false
+        }
+    }
+
+    let t = previewing();
+    let host = Rc::new(SettingsHost::default());
+    let paths = Rc::new(
+        AppPaths::resolve(&Environment {
+            data_dir: Some("unused".into()),
+            ..Environment::default()
+        })
+        .expect("paths"),
+    );
+    let ctx = ModuleContext::new(ModuleId::ScreenCapture, host.clone(), paths);
+    t.after
+        .on_open_settings(move || ctx.open_settings(ModuleId::ScreenCapture));
+
+    t.draw_box();
+    assert!(t.preview(Preview::is_unsaved));
+
+    let button = t.preview(|preview| {
+        ElementQuery::from_root(preview.window())
+            .match_predicate(|e| e.accessible_id().as_deref() == Some("cap-app-settings"))
+            .find_first()
+            .expect("settings button")
+    });
+    assert_eq!(button.accessible_role(), Some(AccessibleRole::Button));
+    assert_eq!(
+        button.accessible_label().as_deref(),
+        Some("Screen Capture settings")
+    );
+    button.invoke_accessible_default_action();
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+
+    assert_eq!(host.0.borrow().as_slice(), [ModuleId::ScreenCapture]);
+    assert!(t.after.0.preview.borrow().is_some(), "editor stays open");
+    assert!(t.preview(Preview::is_unsaved), "unsaved edits stay");
+    assert_eq!(t.preview(|p| p.document().annotations().len()), 1);
+    assert!(t.files().is_empty(), "nothing saved");
 }

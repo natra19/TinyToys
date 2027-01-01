@@ -61,6 +61,15 @@ fn state_of(editing: bool) -> NoteState {
     }
 }
 
+/// A note keeps its colour, so everything on it is drawn for light paper in the dark theme
+/// too. A contrast theme is the user's own choice of colours and stays.
+fn on_paper(appearance: &Appearance) -> Appearance {
+    Appearance {
+        dark: appearance.dark && appearance.high_contrast.is_some(),
+        ..*appearance
+    }
+}
+
 impl NoteWindow {
     pub fn open(
         view: NoteView,
@@ -74,8 +83,9 @@ impl NoteWindow {
             ToolWindow::Inactive
         };
         let ui = create_tool_window(kind, NoteWindowUi::new)?;
+        let appearance = on_paper(appearance);
         // before the first frame, so that it is never drawn in the wrong theme
-        apply_theme!(&ui, appearance);
+        apply_theme!(&ui, &appearance);
         let lines = Rc::new(rows::Lines::default());
         ui.set_lines(ModelRc::from(lines.clone()));
         let inner = Rc::new_cyclic(|this| Inner {
@@ -86,7 +96,7 @@ impl NoteWindow {
             rect: Cell::new(view.rect),
             seen: Cell::new(view.rect),
             popup: RefCell::new(None),
-            appearance: RefCell::new(*appearance),
+            appearance: RefCell::new(appearance),
             focused: Cell::new(false),
             composing: RefCell::default(),
             refused: Cell::new(false),
@@ -152,8 +162,9 @@ impl NoteWindow {
     }
 
     pub fn set_appearance(&self, appearance: &Appearance) {
-        *self.inner.appearance.borrow_mut() = *appearance;
-        apply_theme!(&self.inner.ui, appearance);
+        let appearance = on_paper(appearance);
+        *self.inner.appearance.borrow_mut() = appearance;
+        apply_theme!(&self.inner.ui, &appearance);
         self.inner.close_popup();
         self.inner.dress_later();
     }

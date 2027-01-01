@@ -17,11 +17,11 @@ use tt_win::focus::Target;
 use tt_win::package;
 use tt_win::system_window::{SystemEvent, SystemWindow};
 
-use crate::catalog::TOOLS;
 use crate::controller::{Controller, Pressed};
 use crate::host::{HostQueue, Request};
 use crate::hotkeys::HotkeyManager;
 use crate::notice::{Notices, Text};
+use crate::pages::Page;
 use crate::prefs::Prefs;
 use crate::registry::Registry;
 use crate::system::{NoStartup, RunKey, StartupRegistration, StartupTaskEntry, SystemRegistrar};
@@ -55,6 +55,20 @@ pub(crate) struct App {
     data_folder: std::path::PathBuf,
     notes_folder: std::path::PathBuf,
     pub(crate) shared: crate::modules::Shared,
+}
+
+/// Lets the shell popups ask for a specific settings page without coupling their hosts to
+/// `App` in tests.
+pub(super) trait PageOpener {
+    fn open_page(&self, page: Page);
+}
+
+impl PageOpener for Weak<App> {
+    fn open_page(&self, page: Page) {
+        if let Some(app) = self.upgrade() {
+            later_on(&app, move |app| app.open_settings(Some(page)));
+        }
+    }
 }
 
 /// Lets callbacks made before the app exists reach it later.
@@ -261,9 +275,8 @@ impl App {
     }
 
     /// `page` of `None` keeps the current page, or opens the Overview.
-    pub(crate) fn open_settings(self: &Rc<Self>, page: Option<ModuleId>) {
+    pub(crate) fn open_settings(self: &Rc<Self>, page: Option<Page>) {
         let previous = Target::foreground();
-        let page = page.and_then(|module| TOOLS.iter().position(|tool| *tool == module));
         if self.settings_window.borrow().is_none() {
             match window::create(self) {
                 Ok(open) => *self.settings_window.borrow_mut() = Some(open),
@@ -274,10 +287,9 @@ impl App {
             }
         }
         if let Some(open) = self.settings_window.borrow().as_ref()
-            && let Some(position) = page
+            && let Some(page) = page
         {
-            open.window
-                .set_page(i32::try_from(position + 1).unwrap_or_default());
+            open.window.set_page(page.index());
         }
         // the user may have changed it in Task Manager or Windows Settings
         self.change(|controller| {
@@ -392,7 +404,7 @@ impl App {
             match request {
                 Request::Notice(from, notice) => self.show_notice(from, notice),
                 Request::Refresh => self.redraw(),
-                Request::OpenSettings(page) => self.open_settings(Some(page)),
+                Request::OpenSettings(page) => self.open_settings(Some(Page::Tool(page))),
                 Request::EditSettings(edit) => self.change(move |c| c.edit(edit)),
                 Request::Failed(module) => self.change(move |c| c.module_failed(module)),
             }

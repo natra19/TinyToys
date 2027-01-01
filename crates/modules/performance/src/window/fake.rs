@@ -168,6 +168,8 @@ pub(crate) struct Rig {
     pub(crate) engine: Rc<FakeEngine>,
     pub(crate) host: Rc<Host>,
     pub(crate) closed: Rc<Cell<u32>>,
+    /// How often the Overlay toggle was clicked.
+    pub(crate) toggled: Rc<Cell<u32>>,
     pub(crate) start: Instant,
     ticks: Cell<u64>,
 }
@@ -205,10 +207,13 @@ impl Rig {
         engine.1.borrow_mut().core_classes = options.core_classes.clone();
         let closed = Rc::new(Cell::new(0));
         let counter = closed.clone();
+        let toggled = Rc::new(Cell::new(0));
+        let overlay = toggled.clone();
         let services = Services {
             engine: engine.clone(),
             context: ModuleContext::new(ModuleId::Performance, host.clone(), Rc::new(paths)),
             close: Rc::new(move || counter.set(counter.get() + 1)),
+            toggle_overlay: Rc::new(move || overlay.set(overlay.get() + 1)),
         };
         let mut stored = host.settings.borrow().performance.clone();
         stored.last_tab = options.tab;
@@ -216,11 +221,14 @@ impl Rig {
         (stored.window_width, stored.window_height) = options.size;
         let window =
             OpenWindow::open(services, &stored, &options.appearance).expect("the window opens");
+        // what `Running::make_window` would tell a real window about the overlay
+        window.overlay_started(true, false, stored.overlay.toggle_hotkey);
         Self {
             window,
             engine,
             host,
             closed,
+            toggled,
             start: Instant::now(),
             ticks: Cell::new(0),
         }

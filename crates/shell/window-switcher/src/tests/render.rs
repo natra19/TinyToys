@@ -1963,3 +1963,110 @@ fn render_switch_zoom_shots() {
         });
     }
 }
+
+#[test]
+fn settings_button_header_all_layouts() {
+    use i_slint_backend_testing::ElementQuery;
+    use tt_core::settings::SwitcherLayout;
+
+    let layouts = [
+        ("list", SwitcherLayout::List),
+        ("compact", SwitcherLayout::Compact),
+        ("thumbnails", SwitcherLayout::Thumbnails),
+        ("columns", SwitcherLayout::Columns),
+    ];
+
+    for (lname, layout) in layouts {
+        for (size_tag, work_w, make) in [
+            (
+                "small",
+                520,
+                (|| desktop([0, 1, 0, 0, 0, 0, 0, 0])) as fn() -> Snapshot,
+            ),
+            ("usual", 1920, twelve as fn() -> Snapshot),
+        ] {
+            for (look, scale) in [
+                (Look::Light, 1.0_f32),
+                (Look::Dark, 1.0),
+                (Look::Light, 1.25),
+                (Look::Dark, 1.25),
+            ] {
+                on_a_thread(move || {
+                    let screen = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+                    slint::platform::set_platform(Box::new(Headless(
+                        screen.clone(),
+                        Cell::default(),
+                    )))
+                    .expect("a new thread");
+                    let h = Harness::on_this_platform(make());
+                    h.host.layout.set(layout);
+                    h.host.dark.set(look == Look::Dark);
+                    h.fake.motion.set(false);
+                    h.fake.screen.set(Screen {
+                        work: Rect {
+                            x: 0,
+                            y: 0,
+                            width: (work_w as f32 * scale) as i32,
+                            height: (900.0 * scale) as i32,
+                        },
+                        scale,
+                    });
+                    screen.dispatch_event(WindowEvent::ScaleFactorChanged {
+                        scale_factor: scale,
+                    });
+                    h.press(Open::Pinned);
+                    h.ready();
+                    h.opening().ui.global::<Tokens<'_>>().set_glass(true);
+                    let shot = Shot {
+                        screen,
+                        h,
+                        look,
+                        scale,
+                    };
+                    shot.load_icons();
+                    let percent = (scale * 100.0) as u32;
+                    shot.draw(&format!("sw-settings-{lname}-{size_tag}-{percent}"));
+
+                    let ui = shot.h.opening().ui.clone_strong();
+                    let width = ui.global::<SwitcherData<'_>>().get_width();
+                    let find = |id: &str| {
+                        let wanted = id.to_owned();
+                        ElementQuery::from_root(&ui)
+                            .match_predicate(move |e| e.accessible_id().as_deref() == Some(&wanted))
+                            .find_first()
+                    };
+                    let gear = find("sw-open-settings").expect("settings button");
+                    let search = find("sw-search").expect("search field");
+                    assert_eq!(
+                        gear.accessible_label().as_deref(),
+                        Some("Quick Switch settings")
+                    );
+                    assert!(gear.size().width >= 32.0 && gear.size().height >= 32.0);
+                    assert!(
+                        gear.absolute_position().x + gear.size().width <= width,
+                        "{lname}-{size_tag}: gear clipped past right edge"
+                    );
+                    assert!(
+                        search.absolute_position().x + search.size().width
+                            < gear.absolute_position().x,
+                        "{lname}-{size_tag}: search overlaps gear"
+                    );
+                    if let Some(hint) = find("sw-hint")
+                        && hint.size().width > 0.0
+                    {
+                        assert!(
+                            search.absolute_position().x + search.size().width
+                                <= hint.absolute_position().x,
+                            "{lname}-{size_tag}: search overlaps hint"
+                        );
+                        assert!(
+                            hint.absolute_position().x + hint.size().width
+                                <= gear.absolute_position().x,
+                            "{lname}-{size_tag}: hint overlaps gear"
+                        );
+                    }
+                });
+            }
+        }
+    }
+}

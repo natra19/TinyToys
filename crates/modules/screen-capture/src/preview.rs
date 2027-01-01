@@ -44,6 +44,8 @@ pub(crate) enum PreviewEvent {
     Pin,
     /// Read text or a QR code in the picture as it is now.
     Read,
+    /// Open the Screen Capture settings page while keeping the editor open.
+    OpenSettings,
     /// Close the window; nothing would be lost.
     Close,
     /// Close the window and give up the drawings no output has.

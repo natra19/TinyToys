@@ -50,6 +50,10 @@ impl Host for FakeHost {
         self.log.borrow_mut().push(format!("page {}", module.id()));
     }
 
+    fn open_settings(&self) {
+        self.log.borrow_mut().push("quick access settings".into());
+    }
+
     fn open_app_window(&self) {
         self.log.borrow_mut().push("app window".into());
     }

@@ -1,6 +1,6 @@
 // The window switcher: a header, a grouped list and one preview. The only file `build.rs`
 // compiles.
-import { Tokens } from "@tt-ui/widgets.slint";
+import { Tokens, FocusTipLayer } from "@tt-ui/widgets.slint";
 import { GlassGround, GlassRim, GlassSelection } from "@tt-ui/widgets/glass.slint";
 import { SwitcherData } from "data.slint";
 import { Header } from "header.slint";
@@ -358,5 +358,6 @@ export component SwitcherWindow inherits Window {
             }
         }
     }
+    FocusTipLayer { }
     GlassRim {}
 }

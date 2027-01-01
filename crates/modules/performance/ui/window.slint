@@ -15,20 +15,29 @@ import { SysData } from "system-data.slint";
 
 /// The buttons of the Performance tab at the right of the strip.
 component SamplingControls inherits HorizontalLayout {
-    in property <bool> narrower;
+    /// The strip holds no words below 1000 px: the caption and the Pause button lose theirs.
+    in property <bool> tight;
+    /// The Frozen and Paused badges together crowd the strip at any width.
+    in property <bool> crowded;
+    /// The badges show their icons only where the strip is narrow.
+    in property <bool> icon-badges;
     // the History view samples nothing: no interval and no Pause
     in property <bool> history;
     spacing: Tokens.space-2;
     if PerfData.frozen: VerticalLayout {
         alignment: center;
-        StateBadge { text: "Frozen"; icon: Icons.weather-snowflake; accessible-id: "perf-frozen"; }
+        StateBadge {
+            text: root.icon-badges ? "" : "Frozen";
+            label: "Frozen";
+            icon: Icons.weather-snowflake;
+            accessible-id: "perf-frozen";
+        }
     }
     if PerfData.paused: VerticalLayout {
         alignment: center;
-        StateBadge { text: "Paused"; icon: Icons.pause; }
+        StateBadge { text: root.icon-badges ? "" : "Paused"; label: "Paused"; icon: Icons.pause; }
     }
-    // no room for the words when narrow or with both badges
-    if !root.history && !root.narrower && !(PerfData.frozen && PerfData.paused): Text {
+    if !root.history && !root.tight && !root.crowded: Text {
         text: "Update every";
         color: Signal.ink2;
         font-size: Tokens.font-small;
@@ -50,7 +59,7 @@ component SamplingControls inherits HorizontalLayout {
             selection-requested(i) => { PerfData.interval-chosen(i); }
         }
     }
-    if !root.history && root.narrower: VerticalLayout {
+    if !root.history && (root.tight || root.crowded): VerticalLayout {
         alignment: center;
         IconButton {
             label: PerfData.paused ? "Resume" : "Pause";
@@ -60,7 +69,7 @@ component SamplingControls inherits HorizontalLayout {
             clicked => { PerfData.pause-clicked(); }
         }
     }
-    if !root.history && !root.narrower: VerticalLayout {
+    if !root.history && !root.tight && !root.crowded: VerticalLayout {
         alignment: center;
         Button {
             text: PerfData.paused ? "Resume" : "Pause";
@@ -72,14 +81,62 @@ component SamplingControls inherits HorizontalLayout {
     }
 }
 
+/// The corner overlay's toggle at the right of the strip: the words where they fit, the icon
+/// alone where they do not.
+component OverlayToggle inherits VerticalLayout {
+    /// Whether the word `Overlay` stands beside the icon.
+    in property <bool> words;
+    in property <bool> shown;
+    /// What a click does, with the shortcut in brackets when one is set.
+    in property <string> hint;
+    callback toggled();
+    alignment: center;
+    if root.words: Button {
+        text: "Overlay";
+        icon: Icons.gauge;
+        tool: Tool.performance;
+        checkable: true;
+        checked: root.shown;
+        hint: root.hint;
+        accessible-id: "perf-overlay";
+        clicked => { root.toggled(); }
+    }
+    if !root.words: IconButton {
+        label: "Overlay";
+        icon: Icons.gauge;
+        tool: Tool.performance;
+        checkable: true;
+        checked: root.shown;
+        hint: root.hint;
+        accessible-id: "perf-overlay";
+        clicked => { root.toggled(); }
+    }
+}
+
 export component PerfWindow inherits Window {
     // 0 Processes, 1 Performance, 2 System info, 3 Connections
     in property <int> tab;
     in property <string> toast;
     in property <int> toast-serial;
+    /// This build can show the corner overlay: the strip's Overlay toggle exists.
+    in property <bool> has-overlay;
+    /// The overlay is on; the toggle says so, whoever changed it.
+    in property <bool> overlay-shown;
+    /// The toggle's tooltip: what a click does, with the shortcut in brackets when one is set.
+    in property <string> overlay-hint;
+    /// The Frozen and Paused badges together crowd the strip on the sampling tabs.
+    property <bool> crowded: (root.tab == 1 || root.tab == 3) && PerfData.frozen && PerfData.paused;
+    /// Both badges showing: below 1000 px the strip takes its narrow look, without tab icons.
+    property <bool> narrow-badges: root.crowded && !Size.strip-words;
+    /// The toggle keeps its words only where the whole strip holds them: Processes and the
+    /// History view have the right end to themselves, the other tabs need the measured room.
+    property <bool> overlay-words: !Size.narrower && !root.crowded
+        && (root.tab == 0 || (root.tab == 1 && HistData.shown) || Size.strip-words);
     callback tab-requested(int);
     callback command(Command) -> bool;
     callback toast-expired();
+    callback overlay-clicked();
+    callback settings-clicked();
 
     // The colours Rust draws the graphs with.
     /// Under the smaller graphs, the sparklines and the History card.
@@ -193,19 +250,38 @@ export component PerfWindow inherits Window {
                             ];
                             icons: [Icons.apps-list, Icons.pulse, Icons.desktop, Icons.plug-connected];
                             item-padding: !Size.narrower ? Tokens.space-3 : Tokens.space-2;
-                            show-icons: !Size.narrower;
+                            show-icons: !Size.narrower && !root.narrow-badges;
                             current: root.tab;
                             selection-requested(i) => { root.tab-requested(i); }
                         }
                     }
-                    // the last child keeps the right edge, empty on Processes
+                    // the tab's own controls, then on every tab the Overlay toggle and
+                    // Performance settings, which keep the right edge
                     HorizontalLayout {
                         spacing: Tokens.space-2;
                         if root.tab == 1 || root.tab == 3: SamplingControls {
-                            narrower: Size.narrower;
+                            tight: !Size.strip-words;
+                            crowded: root.crowded;
+                            icon-badges: root.narrow-badges;
                             history: root.tab == 1 && HistData.shown;
                         }
-                        if root.tab == 2: SystemActions { }
+                        if root.tab == 2: SystemActions { tight: !Size.strip-words; }
+                        if root.has-overlay: OverlayToggle {
+                            words: root.overlay-words;
+                            shown: root.overlay-shown;
+                            hint: root.overlay-hint;
+                            toggled => { root.overlay-clicked(); }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            IconButton {
+                                label: "Performance settings";
+                                icon: Icons.settings;
+                                tool: Tool.performance;
+                                accessible-id: "perf-app-settings";
+                                clicked => { root.settings-clicked(); }
+                            }
+                        }
                     }
                 }
             }

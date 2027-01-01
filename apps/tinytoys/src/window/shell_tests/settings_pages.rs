@@ -11,6 +11,7 @@ use tt_core::settings::Theme;
 use super::Headless;
 use crate::controller::tests::{Setup, setup_with};
 use crate::modules::Shared;
+use crate::pages::Page;
 use crate::registry::tests::Fault;
 use crate::ui::{
     AdvancedCopyState, AlwaysOnTopState, AppState, AwakeState, ColorPickerState, HttpClientState,
@@ -19,17 +20,9 @@ use crate::ui::{
 };
 use crate::view::View;
 
-const ADVANCED_COPY: i32 = 3;
-const ALWAYS_ON_TOP: i32 = 5;
-const COLOR_PICKER: i32 = 2;
-const AWAKE: i32 = 6;
-const PERFORMANCE: i32 = 7;
-const SCREEN_CAPTURE: i32 = 1;
-const HTTP_CLIENT: i32 = 10;
-const QUICK_SWITCH: i32 = 12;
-const SHORTCUTS: i32 = 13;
-const GENERAL: i32 = 14;
-const ABOUT: i32 = 15;
+fn page(which: Page) -> i32 {
+    which.index()
+}
 
 fn element(window: &MainWindow, id: &str) -> ElementHandle {
     let wanted = id.to_owned();
@@ -91,7 +84,8 @@ fn shared(setup: &Setup) -> Shared {
 type Prepare = fn(&MainWindow, &View, &mut Setup);
 
 /// One scene in both themes, each on its own thread: a platform can be set once per thread.
-fn scene(name: &str, page: i32, size: (u32, u32), prepare: Prepare) {
+fn scene(name: &str, which: Page, size: (u32, u32), prepare: Prepare) {
+    let page = page(which);
     for (theme, suffix) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
         let name = format!("{name}-{suffix}");
         std::thread::spawn(move || {
@@ -180,24 +174,39 @@ fn attention(window: &MainWindow, view: &View, setup: &mut Setup) {
 
 #[test]
 fn overview_and_app_pages_draw() {
-    scene("overview", 0, (960, 720), nothing);
-    scene("overview-attention", 0, (960, 720), attention);
-    scene("overview-compact", 0, (720, 480), attention);
-    scene("quick-switch", QUICK_SWITCH, (960, 720), nothing);
-    scene("quick-switch-narrow", QUICK_SWITCH, (720, 480), nothing);
-    scene("shortcuts", SHORTCUTS, (960, 720), nothing);
-    scene("general", GENERAL, (960, 640), nothing);
-    scene("general-confirm", GENERAL, (960, 640), |window, _, _| {
-        element(window, "reset-settings").invoke_accessible_default_action();
-    });
-    scene("general-warning", GENERAL, (960, 640), |window, _, _| {
-        let state = window.global::<AppState>();
-        state.set_startup_error("Windows did not accept the change.".into());
-        state.set_save_error("Settings could not be saved.".into());
-    });
-    scene("about", ABOUT, (960, 640), nothing);
-    scene("about-full", ABOUT, (960, 760), nothing);
-    scene("about-credits", ABOUT, (960, 760), |window, _, _| {
+    scene("overview", Page::Overview, (960, 720), nothing);
+    scene("overview-attention", Page::Overview, (960, 720), attention);
+    scene("overview-compact", Page::Overview, (720, 480), attention);
+    scene("quick-switch", Page::QuickSwitch, (960, 720), nothing);
+    scene(
+        "quick-switch-narrow",
+        Page::QuickSwitch,
+        (720, 480),
+        nothing,
+    );
+    scene("shortcuts", Page::Shortcuts, (960, 720), nothing);
+    scene("general", Page::General, (960, 640), nothing);
+    scene(
+        "general-confirm",
+        Page::General,
+        (960, 640),
+        |window, _, _| {
+            element(window, "reset-settings").invoke_accessible_default_action();
+        },
+    );
+    scene(
+        "general-warning",
+        Page::General,
+        (960, 640),
+        |window, _, _| {
+            let state = window.global::<AppState>();
+            state.set_startup_error("Windows did not accept the change.".into());
+            state.set_save_error("Settings could not be saved.".into());
+        },
+    );
+    scene("about", Page::About, (960, 640), nothing);
+    scene("about-full", Page::About, (960, 760), nothing);
+    scene("about-credits", Page::About, (960, 760), |window, _, _| {
         let row = i_slint_backend_testing::ElementQuery::from_root(window)
             .match_predicate(|e| e.accessible_id().is_some_and(|id| id == "licences"))
             .find_first()
@@ -209,31 +218,51 @@ fn overview_and_app_pages_draw() {
 #[test]
 fn tool_pages_draw() {
     let pages = [
-        ("advanced-copy", ADVANCED_COPY, 1100),
-        ("always-on-top", ALWAYS_ON_TOP, 1080),
-        ("color-picker", COLOR_PICKER, 1320),
-        ("awake", AWAKE, 960),
-        ("desk-notes", 4, 1000),
-        ("converter", 9, 700),
-        ("compare-format", 8, 700),
-        ("performance", PERFORMANCE, 1500),
-        ("screen-capture", SCREEN_CAPTURE, 1200),
-        ("http-client", HTTP_CLIENT, 1300),
+        ("advanced-copy", Page::Tool(ModuleId::AdvancedCopy), 1100),
+        ("always-on-top", Page::Tool(ModuleId::AlwaysOnTop), 1080),
+        ("color-picker", Page::Tool(ModuleId::ColorPicker), 1320),
+        ("awake", Page::Tool(ModuleId::Awake), 960),
+        ("desk-notes", Page::Tool(ModuleId::DeskNotes), 1000),
+        ("converter", Page::Tool(ModuleId::Converter), 700),
+        ("compare-format", Page::Tool(ModuleId::CompareFormat), 700),
+        ("performance", Page::Tool(ModuleId::Performance), 1500),
+        ("screen-capture", Page::Tool(ModuleId::ScreenCapture), 1200),
+        ("http-client", Page::Tool(ModuleId::HttpClient), 1300),
     ];
     for (name, page, full) in pages {
         scene(name, page, (960, 640), nothing);
         scene(&format!("{name}-full"), page, (960, full), nothing);
     }
-    scene("awake-narrow", AWAKE, (720, 480), nothing);
-    scene("screen-capture-narrow", SCREEN_CAPTURE, (720, 480), nothing);
+    scene(
+        "awake-narrow",
+        Page::Tool(ModuleId::Awake),
+        (720, 480),
+        nothing,
+    );
+    scene(
+        "screen-capture-narrow",
+        Page::Tool(ModuleId::ScreenCapture),
+        (720, 480),
+        nothing,
+    );
     scene(
         "screen-capture-narrow-full",
-        SCREEN_CAPTURE,
+        Page::Tool(ModuleId::ScreenCapture),
         (720, 1400),
         nothing,
     );
-    scene("http-client-narrow", HTTP_CLIENT, (720, 480), nothing);
-    scene("http-client-narrow-full", HTTP_CLIENT, (720, 1500), nothing);
+    scene(
+        "http-client-narrow",
+        Page::Tool(ModuleId::HttpClient),
+        (720, 480),
+        nothing,
+    );
+    scene(
+        "http-client-narrow-full",
+        Page::Tool(ModuleId::HttpClient),
+        (720, 1500),
+        nothing,
+    );
     for (name, button) in [
         ("secrets", "set-http-forget-secrets"),
         ("allowed", "set-http-forget-allowed"),
@@ -249,7 +278,7 @@ fn tool_pages_draw() {
     }
     scene(
         "http-client-proxy",
-        HTTP_CLIENT,
+        Page::Tool(ModuleId::HttpClient),
         (960, 1000),
         |window, _, _| {
             let state = window.global::<HttpClientState>();
@@ -260,15 +289,25 @@ fn tool_pages_draw() {
     );
     scene(
         "tool-off-screen-capture",
-        SCREEN_CAPTURE,
+        Page::Tool(ModuleId::ScreenCapture),
         (960, 960),
         |window, view, setup| {
             setup.controller.set_enabled(ModuleId::ScreenCapture, false);
             view.refresh(window, &mut setup.controller);
         },
     );
-    scene("converter-narrow", 9, (720, 480), nothing);
-    scene("performance-narrow-full", PERFORMANCE, (720, 1600), nothing);
+    scene(
+        "converter-narrow",
+        Page::Tool(ModuleId::Converter),
+        (720, 480),
+        nothing,
+    );
+    scene(
+        "performance-narrow-full",
+        Page::Tool(ModuleId::Performance),
+        (720, 1600),
+        nothing,
+    );
 }
 
 fn forget_dialog(name: &str, button: &'static str, size: (u32, u32)) {
@@ -283,18 +322,23 @@ fn forget_dialog(name: &str, button: &'static str, size: (u32, u32)) {
             element(window, "set-http-forget-certificates").invoke_accessible_default_action();
         },
     };
-    scene(name, HTTP_CLIENT, size, prepare);
+    scene(name, Page::Tool(ModuleId::HttpClient), size, prepare);
 }
 
 #[test]
 fn drawn_states_draw() {
-    scene("tool-off", AWAKE, (960, 900), |window, view, setup| {
-        setup.controller.set_enabled(ModuleId::Awake, false);
-        view.refresh(window, &mut setup.controller);
-    });
+    scene(
+        "tool-off",
+        Page::Tool(ModuleId::Awake),
+        (960, 900),
+        |window, view, setup| {
+            setup.controller.set_enabled(ModuleId::Awake, false);
+            view.refresh(window, &mut setup.controller);
+        },
+    );
     scene(
         "tool-off-performance",
-        PERFORMANCE,
+        Page::Tool(ModuleId::Performance),
         (960, 1500),
         |window, view, setup| {
             setup.controller.set_enabled(ModuleId::Performance, false);
@@ -303,7 +347,7 @@ fn drawn_states_draw() {
     );
     scene(
         "tool-off-color-picker",
-        COLOR_PICKER,
+        Page::Tool(ModuleId::ColorPicker),
         (960, 1320),
         |window, view, setup| {
             setup.controller.set_enabled(ModuleId::ColorPicker, false);
@@ -312,7 +356,7 @@ fn drawn_states_draw() {
     );
     scene(
         "performance-reason",
-        PERFORMANCE,
+        Page::Tool(ModuleId::Performance),
         (960, 1500),
         |window, _, _| {
             let state = window.global::<PerformanceOverlayState>();
@@ -320,22 +364,26 @@ fn drawn_states_draw() {
             let mut row = metrics.row_data(5).expect("a metric");
             row.reason = "no sensor on this PC".into();
             metrics.set_row_data(5, row);
-            state.set_any_reason(true);
         },
     );
-    scene("tool-error", ALWAYS_ON_TOP, (960, 1100), |window, _, _| {
-        let tools = window.global::<AppState>().get_tools();
-        let mut tool = tools.row_data(4).expect("a tool");
-        tool.failed = true;
-        tool.status = "Stopped after an error".into();
-        tools.set_row_data(4, tool);
-        window
-            .global::<AlwaysOnTopState>()
-            .set_pinned(ModelRc::default());
-    });
+    scene(
+        "tool-error",
+        Page::Tool(ModuleId::AlwaysOnTop),
+        (960, 1100),
+        |window, _, _| {
+            let tools = window.global::<AppState>().get_tools();
+            let mut tool = tools.row_data(4).expect("a tool");
+            tool.failed = true;
+            tool.status = "Stopped after an error".into();
+            tools.set_row_data(4, tool);
+            window
+                .global::<AlwaysOnTopState>()
+                .set_pinned(ModelRc::default());
+        },
+    );
     scene(
         "always-on-top-custom",
-        ALWAYS_ON_TOP,
+        Page::Tool(ModuleId::AlwaysOnTop),
         (960, 1200),
         |window, _, _| {
             let state = window.global::<AlwaysOnTopState>();
@@ -347,7 +395,7 @@ fn drawn_states_draw() {
     );
     scene(
         "advanced-copy-open",
-        ADVANCED_COPY,
+        Page::Tool(ModuleId::AdvancedCopy),
         (960, 1500),
         |window, _, _| {
             let state = window.global::<AdvancedCopyState>();
@@ -357,25 +405,35 @@ fn drawn_states_draw() {
             element(window, "more-shortcuts").invoke_accessible_default_action();
         },
     );
-    scene("awake-running", AWAKE, (960, 1100), |window, _, _| {
-        let state = window.global::<AwakeState>();
-        state.set_mode(2);
-        state.set_preset(3);
-        state.set_status("Keeping awake, 19 min left".into());
-        state.set_custom_error("Enter a number from 1 to 1440.".into());
-        state.set_time_error("Enter a time as HH:MM.".into());
-    });
+    scene(
+        "awake-running",
+        Page::Tool(ModuleId::Awake),
+        (960, 1100),
+        |window, _, _| {
+            let state = window.global::<AwakeState>();
+            state.set_mode(2);
+            state.set_preset(3);
+            state.set_status("Keeping awake, 19 min left".into());
+            state.set_custom_error("Enter a number from 1 to 1440.".into());
+            state.set_time_error("Enter a time as HH:MM.".into());
+        },
+    );
     for (name, size) in [
         ("fps-dialog", (960, 640)),
         ("fps-dialog-narrow", (720, 480)),
     ] {
-        scene(name, PERFORMANCE, size, |window, _, _| {
-            element(window, "set-perf-fps-turn-on").invoke_accessible_default_action();
-        });
+        scene(
+            name,
+            Page::Tool(ModuleId::Performance),
+            size,
+            |window, _, _| {
+                element(window, "set-perf-fps-turn-on").invoke_accessible_default_action();
+            },
+        );
     }
     scene(
         "fps-dialog-remove",
-        PERFORMANCE,
+        Page::Tool(ModuleId::Performance),
         (960, 640),
         |window, _, _| {
             let state = window.global::<PerformanceState>();

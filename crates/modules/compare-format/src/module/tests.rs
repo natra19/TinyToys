@@ -19,6 +19,8 @@ use crate::window::{Clip, OpenWindow, TimerKind};
 pub(crate) struct Host {
     pub(crate) settings: RefCell<Settings>,
     pub(crate) notices: RefCell<Vec<String>>,
+    /// The settings pages asked of the app.
+    pub(crate) pages: RefCell<Vec<ModuleId>>,
     pub(crate) failures: Cell<u32>,
     pub(crate) dark: Cell<bool>,
 }
@@ -30,7 +32,9 @@ impl AppHost for Host {
 
     fn refresh_status(&self) {}
 
-    fn open_settings(&self, _: ModuleId) {}
+    fn open_settings(&self, page: ModuleId) {
+        self.pages.borrow_mut().push(page);
+    }
 
     fn edit_settings(&self, edit: SettingsEdit) {
         edit(&mut self.settings.borrow_mut());
@@ -258,6 +262,14 @@ fn second_open_brings_the_same_window_forward() {
     assert!(setup.desktop.log.borrow().iter().any(|l| l == "activate"));
     assert_eq!(setup.input(), "[1]");
     assert_eq!(setup.running().opened.get(), 1);
+}
+
+#[test]
+fn the_settings_button_opens_the_tool_page_and_leaves_the_window_open() {
+    let setup = Setup::opened();
+    setup.click("cf-app-settings");
+    assert_eq!(setup.host.pages.borrow()[..], [ModuleId::CompareFormat]);
+    assert!(setup.is_open());
 }
 
 #[test]

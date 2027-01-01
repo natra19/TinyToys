@@ -1,6 +1,7 @@
 //! What the user does: the window's keys, the toolbar, the list, the menu and the details.
 
 use slint::{ComponentHandle, SharedString};
+use tt_core::ModuleId;
 use tt_core::settings::{PerformanceTab, UpdateSeconds};
 
 use super::flow::{self, Overlay};
@@ -83,6 +84,17 @@ impl Inner {
     pub(super) fn close_later(&self) {
         let close = self.services.close.clone();
         slint::Timer::single_shot(std::time::Duration::ZERO, move || close());
+    }
+
+    /// The strip's Overlay toggle: the module owns the state and tells every window back,
+    /// so no borrow of the window's state may live across this call.
+    pub(super) fn overlay_clicked(&self) {
+        (self.services.toggle_overlay)();
+    }
+
+    /// The strip's settings button: this tool's page, the window staying open.
+    pub(super) fn settings_clicked(&self) {
+        self.services.context.open_settings(ModuleId::Performance);
     }
 
     fn escape(&self) -> bool {

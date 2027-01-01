@@ -18,6 +18,8 @@ use crate::window::fake::Fake;
 pub(crate) struct Host {
     pub(crate) settings: RefCell<Settings>,
     pub(crate) notices: RefCell<Vec<String>>,
+    /// The settings pages asked of the app.
+    pub(crate) pages: RefCell<Vec<ModuleId>>,
     pub(crate) failures: Cell<u32>,
     pub(crate) dark: Cell<bool>,
     pub(crate) contrast: Cell<bool>,
@@ -30,7 +32,9 @@ impl AppHost for Host {
 
     fn refresh_status(&self) {}
 
-    fn open_settings(&self, _: ModuleId) {}
+    fn open_settings(&self, page: ModuleId) {
+        self.pages.borrow_mut().push(page);
+    }
 
     fn edit_settings(&self, edit: SettingsEdit) {
         edit(&mut self.settings.borrow_mut());
@@ -238,6 +242,14 @@ fn an_open_list_takes_the_first_esc() {
     assert!(setup.is_open());
     setup.press(Key::Escape);
     assert!(!setup.is_open());
+}
+
+#[test]
+fn the_settings_button_opens_the_tool_page_and_leaves_the_window_open() {
+    let setup = Setup::opened(|_, _| {});
+    setup.click("converter-app-settings");
+    assert_eq!(setup.host.pages.borrow()[..], [ModuleId::Converter]);
+    assert!(setup.is_open());
 }
 
 #[test]

@@ -3,6 +3,7 @@
 // the board. Everything is placed from the right edge, so no icon moves.
 import { Tokens, Icons } from "@tt-ui/widgets.slint";
 import { Qa, RailData } from "data.slint";
+import { QaMotion } from "look.slint";
 
 global RailLook {
     out property <length> rest: 58px;
@@ -24,10 +25,18 @@ component RailRow inherits Rectangle {
     in property <string> id;
     callback clicked();
 
+    property <bool> lit-instant: self.enabled && (self.current || self.marked);
+    property <bool> hovered: self.enabled && touch.has-hover && !Qa.drag.active;
+    property <color> wash: self.hovered ? Tokens.glass-control-hover : Tokens.glass-control-hover.with-alpha(0);
+    animate wash {
+        duration: !QaMotion.hover-animated || touch.pressed ? 0ms
+            : self.hovered ? QaMotion.control-in : QaMotion.control-out;
+        easing: self.hovered ? cubic-bezier(0.2, 0, 0, 1) : ease-out;
+    }
+
     height: RailLook.row;
     border-radius: 8px;
-    background: self.enabled && (self.current || self.marked || touch.has-hover)
-        ? Tokens.glass-control-hover : transparent;
+    background: self.lit-instant ? Tokens.glass-control-hover : self.wash;
     border-width: self.current ? 2px : Tokens.high-contrast && (touch.has-hover || self.marked) ? 1px : 0px;
     border-color: Tokens.glass-accent;
     clip: true;
@@ -160,7 +169,7 @@ export component Rail inherits Rectangle {
             id: "qa-rail-open";
             enabled: root.enabled;
             named: root.open;
-            clicked => { Qa.settings-clicked(); }
+            clicked => { Qa.open-app-clicked(); }
         }
     }
     Rectangle {

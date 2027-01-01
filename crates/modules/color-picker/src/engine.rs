@@ -8,7 +8,7 @@ use slint::Timer;
 use tt_core::color::format;
 use tt_core::color::loupe::{DEFAULT_ZOOM, zoom};
 use tt_core::settings::{AfterPick, ColorPicker};
-use tt_core::{ModuleContext, Rgb};
+use tt_core::{ModuleContext, ModuleId, Rgb};
 use tt_win::screen_pick::{Cancel, Fail, PickEvent};
 use tt_win::window_style::Point;
 
@@ -235,6 +235,7 @@ impl Engine {
     pub(crate) fn command(&mut self, command: Command) {
         match command {
             Command::Copy(code) => self.copy(code),
+            Command::OpenSettings => self.context.open_settings(ModuleId::ColorPicker),
             Command::Close => self.details = None,
         }
     }

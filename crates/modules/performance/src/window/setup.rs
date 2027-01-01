@@ -1,9 +1,11 @@
-//! What runs once when the window opens, and what only tests call.
+//! What runs once when the window opens, what the module later tells the window, and what
+//! only tests call.
 
 #[cfg(test)]
 use std::path::PathBuf;
 
 use slint::ComponentHandle;
+use tt_core::Hotkey;
 use tt_core::settings::{Performance as Stored, PerformanceTab, UpdateSeconds};
 
 #[cfg(test)]
@@ -12,6 +14,40 @@ use super::{Inner, tab_index};
 #[cfg(test)]
 use crate::ui::PerfWindow;
 use crate::ui::{ConnData, FileData, PerfData, ProcData, SysData};
+
+impl Inner {
+    /// A new window learns whether this build has the overlay, whether it is on, and its
+    /// toggle's shortcut for the button in the strip.
+    pub(super) fn overlay_started(&self, present: bool, on: bool, hotkey: Option<Hotkey>) {
+        self.state.borrow_mut().overlay_hotkey = hotkey;
+        self.ui.set_has_overlay(present);
+        self.ui.set_overlay_shown(on);
+        self.ui.set_overlay_hint(overlay_tooltip(on, hotkey).into());
+    }
+
+    /// The overlay was turned on or off, by the button, the hotkey, the tray, the settings
+    /// page or a failure: the toggle follows.
+    pub(super) fn overlay_shown(&self, on: bool) {
+        self.ui.set_overlay_shown(on);
+        self.overlay_hint();
+    }
+
+    /// Writes the toggle's tooltip again: its verb follows the state, its shortcut the settings.
+    pub(super) fn overlay_hint(&self) {
+        let hotkey = self.state.borrow().overlay_hotkey;
+        let text = overlay_tooltip(self.ui.get_overlay_shown(), hotkey);
+        self.ui.set_overlay_hint(text.into());
+    }
+}
+
+/// What the toggle does, with the shortcut in brackets when one is set.
+fn overlay_tooltip(on: bool, hotkey: Option<Hotkey>) -> String {
+    let verb = if on { "Hide" } else { "Show" };
+    match hotkey {
+        Some(hotkey) => format!("{verb} the overlay ({hotkey})"),
+        None => format!("{verb} the overlay"),
+    }
+}
 
 impl Inner {
     pub(super) fn connect_models(&self) {

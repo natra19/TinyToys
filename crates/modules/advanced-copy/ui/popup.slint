@@ -1,5 +1,5 @@
 // The paste popup: Current and History, whose items expand in place. Rust owns the state.
-import { Tokens, Tool, Icon, Icons, Button, ScrollArea } from "@tt-ui/widgets.slint";
+import { Tokens, Tool, Icon, Icons, Button, ScrollArea, FocusTipLayer } from "@tt-ui/widgets.slint";
 import { OptionRow, PopupRow, KeyHint, Hints, RowIcon } from "rows.slint";
 import { Header, Divider, PopupView } from "header.slint";
 
@@ -36,6 +36,7 @@ export component PasteWindow inherits Window {
     callback tab-clicked(PopupView);
     callback clear-clicked();
     callback settings-clicked();
+    callback app-settings-clicked();
 
     public function grab-focus() {
         if (root.view == PopupView.history && root.has-filter) { field.focus-input(); } else { scope.focus(); }
@@ -92,6 +93,7 @@ export component PasteWindow inherits Window {
             Header {
                 view: root.view;
                 tab-clicked(view) => { root.tab-clicked(view); }
+                app-settings-clicked => { root.app-settings-clicked(); }
             }
             // context line; History has it only while collecting
             if root.view != PopupView.history || root.collected != "": HorizontalLayout {
@@ -318,4 +320,5 @@ export component PasteWindow inherits Window {
         border-width: Tokens.hairline;
         border-color: Tokens.line;
     }
+    FocusTipLayer { }
 }

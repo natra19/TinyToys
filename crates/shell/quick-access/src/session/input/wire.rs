@@ -69,7 +69,8 @@ impl Session {
         on!(on_recent_clear_clicked, |s| s.recent_clear_asked());
         on!(on_recent_turn_off, |s| s.recent_off_asked());
         on!(on_empty_clicked, |s| s.empty_clicked());
-        on!(on_settings_clicked, |s| s.open_app_window());
+        on!(on_settings_clicked, |s| s.open_settings());
+        on!(on_open_app_clicked, |s| s.open_app_window());
         on!(on_invite_clicked, |s| s.invite_clicked());
         on!(on_import_clicked, |s| s.import());
         on!(on_rail_clicked, |s, row| s.rail_clicked(row));

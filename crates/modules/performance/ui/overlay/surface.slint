@@ -1,0 +1,189 @@
+// The overlay's drawing, shared by its window and the settings page. Rust computes every
+// position (`overlay/arrange.rs`), so the four layouts differ only in the numbers.
+
+export struct OverlayItem {
+    id: string,
+    spoken: string,
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    // empty where an icon stands for it
+    label: string,
+    label-x: length,
+    label-width: length,
+    label-size: length,
+    // `Metric::ALL` index, -1 for none
+    icon: int,
+    value: string,
+    value-x: length,
+    value-width: length,
+    value-size: length,
+    value-right: bool,
+    color: color,
+    graph: bool,
+    plot: image,
+    plot-x: length,
+    plot-y: length,
+    plot-width: length,
+    plot-height: length,
+    plot-spoken: string,
+}
+
+export struct OverlaySurfaceData {
+    width: length,
+    height: length,
+    panel: color,
+    radius: length,
+    text: color,
+    // no solid ground: a dark contour keeps the ink readable
+    outlined: bool,
+    spoken: string,
+}
+
+global Contour {
+    out property <color> ink: #080c13;
+}
+
+component Ink inherits Rectangle {
+    in property <string> text;
+    in property <length> size;
+    in property <color> paint;
+    in property <bool> outlined;
+    in property <float> k;
+    in property <bool> at-end;
+
+    if root.outlined: Text {
+        y: 1.4px * root.k;
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: Contour.ink.with-alpha(0.8);
+        font-size: root.size;
+        font-weight: 600;
+        wrap: no-wrap;
+        vertical-alignment: center;
+        horizontal-alignment: root.at-end ? right : left;
+        accessible-role: none;
+    }
+    Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: root.paint;
+        stroke: root.outlined ? Contour.ink : transparent;
+        stroke-width: root.outlined ? 1.6px * root.k : 0px;
+        stroke-style: outside;
+        font-size: root.size;
+        font-weight: 600;
+        wrap: no-wrap;
+        vertical-alignment: center;
+        horizontal-alignment: root.at-end ? right : left;
+        accessible-role: none;
+    }
+}
+
+component Glyph inherits Rectangle {
+    in property <int> kind;
+    in property <color> paint;
+    in property <bool> outlined;
+    in property <float> k;
+
+    property <image> source:
+        kind == 0 ? @image-url("@tt-ui/icons/top-speed.svg")
+        : kind == 1 ? @image-url("@tt-ui/icons/pulse.svg")
+        : kind == 2 ? @image-url("@tt-ui/icons/arrow-down.svg")
+        : kind == 3 ? @image-url("@tt-ui/icons/developer-board.svg")
+        : kind == 4 ? @image-url("@tt-ui/icons/desktop.svg")
+        : kind == 5 || kind == 6 ? @image-url("@tt-ui/icons/temperature.svg")
+        : kind == 7 || kind == 8 ? @image-url("@tt-ui/icons/flash.svg")
+        : kind == 9 ? @image-url("@tt-ui/icons/ram.svg")
+        : kind == 10 ? @image-url("@tt-ui/icons/board.svg")
+        : kind == 11 ? @image-url("@tt-ui/icons/arrow-swap.svg")
+        : kind == 12 ? @image-url("@tt-ui/icons/weather-snowflake.svg")
+        : @image-url("@tt-ui/icons/battery-8.svg");
+
+    width: 16px * k;
+    height: 16px * k;
+
+    for offset in root.outlined ? [{ x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1.4 }] : []: Image {
+        x: offset.x * 1.2px * root.k;
+        y: offset.y * 1.2px * root.k;
+        width: parent.width;
+        height: parent.height;
+        source: root.source;
+        colorize: Contour.ink;
+        accessible-role: none;
+    }
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.source;
+        colorize: root.paint;
+        accessible-role: none;
+    }
+}
+
+export component OverlaySurface inherits Rectangle {
+    in property <OverlaySurfaceData> data;
+    in property <[OverlayItem]> items;
+    // shrinks the whole drawing
+    in property <float> k: 1;
+
+    width: data.width * k;
+    height: data.height * k;
+    background: data.panel;
+    border-radius: data.radius * k;
+
+    for item in root.items: Rectangle {
+        x: item.x * root.k;
+        y: item.y * root.k;
+        width: item.width * root.k;
+        height: item.height * root.k;
+
+        accessible-role: text;
+        accessible-id: "overlay-metric-" + item.id;
+        accessible-label: item.spoken;
+
+        if item.icon >= 0: Glyph {
+            x: item.label-x * root.k;
+            y: (parent.height - self.height) / 2;
+            kind: item.icon;
+            paint: item.color;
+            outlined: root.data.outlined;
+            k: root.k;
+        }
+        if item.label != "": Ink {
+            // after the icon, where there is one
+            x: (item.label-x + (item.icon >= 0 ? 18px : 0px)) * root.k;
+            width: item.label-width * root.k;
+            height: parent.height;
+            text: item.label;
+            size: item.label-size * root.k;
+            paint: item.color;
+            outlined: root.data.outlined;
+            k: root.k;
+        }
+        Ink {
+            x: item.value-x * root.k;
+            width: item.value-width * root.k;
+            height: parent.height;
+            text: item.value;
+            size: item.value-size * root.k;
+            paint: root.data.text;
+            at-end: item.value-right;
+            outlined: root.data.outlined;
+            k: root.k;
+        }
+        if item.graph: Image {
+            x: item.plot-x * root.k;
+            y: item.plot-y * root.k;
+            width: item.plot-width * root.k;
+            height: item.plot-height * root.k;
+            source: item.plot;
+            image-fit: fill;
+            accessible-role: image;
+            accessible-label: item.plot-spoken;
+        }
+    }
+}

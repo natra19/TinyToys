@@ -45,6 +45,8 @@ pub(crate) trait Output {
     /// The error is for the user.
     fn remove_text_engine(&mut self) -> Result<(), &'static str>;
     fn show_text_licences(&mut self);
+    /// The captures window.
+    fn open_library(&mut self);
 }
 
 /// The windows of the chrome.
@@ -98,6 +100,10 @@ pub(crate) trait Env {
     fn recordings_folder(&self, setting: &str) -> Option<PathBuf>;
     /// Keeps the setup bar's choices in the settings.
     fn remember(&mut self, choices: Choices);
+    /// Opens the Screen Capture settings page after the overlay has left the screen.
+    fn open_settings(&mut self);
+    /// Opens the captures window after the overlay has left the screen.
+    fn open_library(&mut self);
 }
 
 /// A capture with its frozen screen. Fields drop in order: the overlay goes first, so that the
@@ -270,6 +276,16 @@ impl<E: Env> Engine<E> {
         }
     }
 
+    /// The module action: a capture that is up ends first.
+    pub(crate) fn library(&mut self) {
+        if self.busy() {
+            self.end();
+            self.env.open_library();
+        } else {
+            self.output.open_library();
+        }
+    }
+
     pub(crate) fn output(&mut self) -> &mut dyn Output {
         self.output.as_mut()
     }
@@ -322,13 +338,18 @@ impl<E: Env> Engine<E> {
     }
 
     /// Sends the flow's state to the overlay and the chrome.
-    fn present(&mut self) {
+    pub(super) fn present(&mut self) {
+        let show_settings = self.recording.is_none();
         if let Some(session) = &mut self.session {
             for (at, picture) in session.flow.take_patches() {
                 session.overlay.patch(at, picture);
             }
             session.overlay.set_view(session.flow.view());
-            session.windows.show(&session.flow.chrome());
+            let mut chrome = session.flow.chrome();
+            if let Some(strip) = &mut chrome.strip {
+                strip.show_settings = show_settings;
+            }
+            session.windows.show(&chrome);
             session.overlay.set_companions(session.windows.handles());
         }
     }
@@ -420,6 +441,18 @@ impl<E: Env> Engine<E> {
                 }
             }
             Step::Close => self.end(),
+            Step::OpenSettings => {
+                if self.recording.is_none() {
+                    self.end();
+                    self.env.open_settings();
+                }
+            }
+            Step::OpenLibrary => {
+                if self.recording.is_none() {
+                    self.end();
+                    self.env.open_library();
+                }
+            }
             Step::Finish(finish) => self.finish(finish),
             Step::Delay(seconds) => self.delay(seconds),
             Step::Scroll(region) => self.leave_for_scrolling(region),

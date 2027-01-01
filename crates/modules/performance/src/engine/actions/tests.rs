@@ -282,3 +282,23 @@ fn a_process_named_in_the_dialog_is_ended_though_its_parent_exited() {
     assert_eq!(ended(actions.act(Command::Confirm(1))), (1, 0));
     wait_gone(&members[1..]);
 }
+
+#[test]
+fn the_icon_cache_drops_the_oldest_at_its_bound() {
+    let key = |number: usize| (PathBuf::from(format!("app-{number}.exe")), 16);
+    let mut icons = Icons::default();
+    for number in 0..MAX_ICONS + 3 {
+        icons.get(key(number), |_| None);
+    }
+    assert_eq!(icons.known.len(), MAX_ICONS);
+    let mut read_again = |number| {
+        let mut read = false;
+        icons.get(key(number), |_| {
+            read = true;
+            None
+        });
+        read
+    };
+    assert!(!read_again(MAX_ICONS + 2));
+    assert!(read_again(0));
+}

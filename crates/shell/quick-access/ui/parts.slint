@@ -1,5 +1,5 @@
 // The card layer and the error bar at the bottom.
-import { GlassButton } from "look.slint";
+import { GlassButton, QaMotion } from "look.slint";
 import { Tokens, Button, ButtonKind, Icon, IconButton, Icons, Badge, Pressable, FocusRing } from "@tt-ui/widgets.slint";
 import { Qa, WindowRow } from "data.slint";
 
@@ -18,8 +18,15 @@ component WindowChoice inherits Pressable {
     changed current => { if (self.current) { self.focus(); } }
     init => { if (self.current) { self.focus(); } }
     Rectangle {
+        property <bool> hover-only: root.hovered && !Qa.drag.active;
+        property <color> wash: self.hover-only ? Tokens.hover : Tokens.hover.with-alpha(0);
+        animate wash {
+            duration: !QaMotion.hover-animated || root.down ? 0ms
+                : self.hover-only ? QaMotion.control-in : QaMotion.control-out;
+            easing: self.hover-only ? cubic-bezier(0.2, 0, 0, 1) : ease-out;
+        }
         border-radius: Tokens.radius-item;
-        background: root.has-focus ? Qa.colors(lilac).tint : root.hovered ? Tokens.hover : transparent;
+        background: root.has-focus ? Qa.colors(lilac).tint : self.wash;
         HorizontalLayout {
             padding-left: Tokens.space-2;
             padding-right: Tokens.space-2;

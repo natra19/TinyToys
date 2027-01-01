@@ -62,6 +62,9 @@ pub(crate) enum Action {
     Clicks,
     Countdown,
     RecordStart,
+    OpenSettings,
+    /// The captures window.
+    Library,
     Close,
     Copy,
     Save,
@@ -122,6 +125,10 @@ pub(crate) enum Step {
     Stay,
     /// The capture ends without a picture.
     Close,
+    /// Close the capture and open the Screen Capture settings page.
+    OpenSettings,
+    /// Close the capture and open the captures window.
+    OpenLibrary,
     /// Hand [`super::Flow::shot`] to the output.
     Finish(Finish),
     /// Close, wait so many seconds, freeze again.

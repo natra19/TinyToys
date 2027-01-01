@@ -19,7 +19,8 @@ pub use compare_format::{CompareFormat, CompareTab, DiffView, Indent, OutputView
 pub use converter::{Converter, ConverterTab, Place, TimeMode};
 pub use http_client::{HttpClient, ProxyMode};
 pub use performance::{
-    HistoryDays, Overlay, OverlayCorner, OverlayLayout, OverlayMonitor, OverlayShow, OverlaySize,
+    HistoryDays, Overlay, OverlayAccent, OverlayBackground, OverlayCorner, OverlayGraphStyle,
+    OverlayHistorySeconds, OverlayLabels, OverlayLayout, OverlayMonitor, OverlayShow, OverlaySize,
     Performance, PerformanceTab, UpdateSeconds,
 };
 pub use shell::{QuickAccess, SwitcherLayout, WindowSwitcher};

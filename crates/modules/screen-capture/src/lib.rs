@@ -7,6 +7,7 @@ mod annotate;
 mod card;
 mod countdown;
 mod flow;
+mod library;
 mod module;
 mod native;
 mod ocr;
@@ -37,7 +38,7 @@ pub const SCROLLING_CAPTURE: bool = false;
 
 pub use module::{
     CAPTURE, CAPTURE_ACTIVE_WINDOW, CAPTURE_LAST_REGION, CAPTURE_WINDOW, DOWNLOAD_TEXT_ENGINE,
-    OPEN_CARD, OPEN_LANGUAGE_SETTINGS, RECORD, REMOVE_TEXT_ENGINE, SHOW_TEXT_LICENCES,
-    STOP_RECORDING, ScreenCaptureModule,
+    OPEN_CARD, OPEN_LANGUAGE_SETTINGS, OPEN_LIBRARY, RECORD, REMOVE_TEXT_ENGINE,
+    SHOW_TEXT_LICENCES, STOP_RECORDING, ScreenCaptureModule,
 };
 pub use text_state::{TextRecognition, Vietnamese, text_engine_changes, text_recognition};

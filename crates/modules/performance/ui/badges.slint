@@ -4,6 +4,8 @@ import { Tokens, Icon, Icons } from "@tt-ui/widgets.slint";
 
 export component StateBadge inherits Rectangle {
     in property <string> text;
+    /// The spoken name, kept when the word is dropped for room.
+    in property <string> label: self.text;
     in property <image> icon;
     width: line.preferred-width;
     height: 20px;
@@ -15,7 +17,7 @@ export component StateBadge inherits Rectangle {
     background: Signal.surface;
 
     accessible-role: AccessibleRole.text;
-    accessible-label: self.text;
+    accessible-label: self.label;
 
     line := HorizontalLayout {
         padding-left: Tokens.space-1;

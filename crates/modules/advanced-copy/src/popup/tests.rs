@@ -136,6 +136,28 @@ fn escape_reports_closed_once() {
 }
 
 #[test]
+fn app_settings_button_closes_the_popup_without_pasting() {
+    let (popup, events) = in_current(current());
+    let button = find(&popup, "popup-app-settings").expect("settings button");
+    assert_eq!(
+        button.accessible_role(),
+        Some(i_slint_backend_testing::AccessibleRole::Button)
+    );
+    assert_eq!(
+        button.accessible_label().as_deref(),
+        Some("Advanced Copy settings")
+    );
+    button.invoke_accessible_default_action();
+    settle();
+    assert!(popup.shared.is_closed());
+    assert_eq!(take(&events), [PopupEvent::OpenAppSettings]);
+    // closed once: no paste or duplicate close afterwards
+    press(&popup, Key::Return);
+    press(&popup, Key::Escape);
+    assert_eq!(take(&events), []);
+}
+
+#[test]
 fn a_dropped_popup_reports_nothing() {
     let (popup, events) = open(current());
     take(&events);

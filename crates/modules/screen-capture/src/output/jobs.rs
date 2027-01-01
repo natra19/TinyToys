@@ -17,6 +17,7 @@ use tt_win::png_file::{self, Bands};
 use tt_win::text_raster::GdiText;
 
 use super::resample::thumbnail;
+use crate::library::edited_name;
 use crate::render::{RenderError, TextCache, export, export_bands};
 use crate::shot::Shot;
 
@@ -33,6 +34,8 @@ pub(crate) enum SaveTo {
     Folder {
         setting: String,
     },
+    /// Beside the file that was opened, under a name of its own; later saves replace that.
+    Beside(PathBuf),
     /// What the save dialog gave.
     Chosen(SaveTarget),
 }
@@ -134,6 +137,16 @@ fn save(shot: &Shot, to: SaveTo) -> Option<Result<PathBuf, Failure>> {
     let replace = |path: &PathBuf, bytes: &[u8]| atomic_file::write(path, bytes, Existing::Replace);
     let saved = match to {
         SaveTo::Nowhere => return None,
+        SaveTo::Beside(original) => match &shot.saved {
+            Some(path) => png_file::encode(width, height, feed(shot))
+                .and_then(|bytes| replace(path, &bytes))
+                .map(|()| path.clone()),
+            None => {
+                let name = original.file_name().unwrap_or_default().to_string_lossy();
+                let folder = original.parent().unwrap_or(&original);
+                png_file::save_new(folder, &edited_name(&name), width, height, feed(shot))
+            }
+        },
         SaveTo::Chosen(target) => png_file::encode(width, height, feed(shot))
             .and_then(|bytes| target.write(&bytes))
             .map(|()| target.path().to_path_buf()),

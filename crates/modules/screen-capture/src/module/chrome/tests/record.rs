@@ -92,6 +92,7 @@ fn setup_and_countdown(stage: &mut Stage) {
         monitor,
         avoid: None,
         has_last: true,
+        show_settings: true,
     };
     let window = themed!(stage, StripWindow);
     set_strip(&window, &strip);

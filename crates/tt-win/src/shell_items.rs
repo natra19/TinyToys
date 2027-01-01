@@ -23,6 +23,7 @@ mod launch;
 mod links;
 mod location;
 mod start;
+mod thumbnail;
 
 pub use apps::{App, installed_apps};
 pub use desktop::animations_enabled;
@@ -32,6 +33,7 @@ pub use icons::{Generic, Icon, IconImage, load_icon};
 pub use launch::{LaunchFailure, launch};
 pub use links::pinned_exe;
 pub use start::{StartError, display_name, export_start_layout};
+pub use thumbnail::{load_thumbnail, media_duration};
 
 /// Something the shell can show and open.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

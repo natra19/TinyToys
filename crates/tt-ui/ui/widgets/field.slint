@@ -161,7 +161,7 @@ export component NumberField inherits Rectangle {
             tool: root.tool;
             monospace: true;
             stored: true;
-            input-type: InputType.number;
+            input-type: root.minimum < 0 ? InputType.text : InputType.number;
             // the spinbox around it carries the accessible node
             accessible-role: none;
             accepted => { root.commit(); }

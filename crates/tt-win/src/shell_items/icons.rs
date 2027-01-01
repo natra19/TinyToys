@@ -22,7 +22,7 @@ const PENDING_WAIT: Duration = Duration::from_millis(50);
 const SIZES: std::ops::RangeInclusive<u32> = 16..=256;
 static LANE: Lane = Lane::new("qa-icons");
 
-mod pixels;
+pub(super) mod pixels;
 #[cfg(test)]
 mod tests;
 pub(crate) mod unframe;
@@ -93,7 +93,7 @@ fn read_icon(target: &ShellTarget, size: u32) -> Option<IconImage> {
 
 /// The shell answers `E_PENDING` while it is still reading an icon. Asks again for as long as
 /// `wait` says there is time.
-fn retry_pending<T>(
+pub(super) fn retry_pending<T>(
     mut ask: impl FnMut() -> windows::core::Result<T>,
     mut wait: impl FnMut() -> bool,
 ) -> windows::core::Result<T> {

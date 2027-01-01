@@ -62,6 +62,7 @@ tool_actions!(
     CaptureScreen = "capture-screen", "Capture screen", ScreenCapture, "capture-screen";
     CaptureActiveWindow = "capture-active-window", "Capture active window", ScreenCapture, "capture-active-window";
     CaptureLastRegion = "capture-last-region", "Capture last region", ScreenCapture, "capture-last-region";
+    OpenLibrary = "open-library", "Captures", ScreenCapture, "open-library";
     OpenHttpClient = "open-http-client", "HTTP Client", HttpClient, "open-http-client";
 );
 

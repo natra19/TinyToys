@@ -14,6 +14,7 @@ It reads these on your PC, for the tools you use. All tools are on after install
 - **Windows and apps:** window titles, icons, program names and paths, installed apps, window previews and resource use. Quick Access reads the apps pinned in the Windows Start menu to build its first layout.
 - **Tab titles (Quick Switch):** to show and switch tabs, Quick Switch reads the titles of tabs in Chrome, Edge, Brave, Firefox and Windows Terminal windows, and on Windows 11 in Notepad and File Explorer, through Windows accessibility (UI Automation). This happens on your PC while the switcher is open. Tab titles are not saved, logged or sent. You can turn this off.
 - **Screen:** for screenshots, recordings, text and QR code reading, and the Color Picker.
+- **Saved captures:** the Captures window lists the pictures and recordings in your screenshots and recordings folders and shows their thumbnails. Other files there are not shown.
 - **Sound:** during an MP4 recording, the sound your PC plays (on by default) and your microphone (off by default). Audio devices are used only while recording. TinyToys does not use the webcam.
 - **Processes, network connections and hardware:** for Performance. System info does not read serial numbers, product keys or your Wi-Fi network name. It shows the device name and network addresses but leaves them out of "Copy".
 

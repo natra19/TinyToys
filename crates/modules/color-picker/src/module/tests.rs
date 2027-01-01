@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use i_slint_backend_testing::{ElementHandle, mock_elapsed_time};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery, mock_elapsed_time};
 use slint::ComponentHandle;
 use tt_core::color::loupe::{Pixels, SIDE};
 use tt_core::paths::Environment;
@@ -20,6 +20,7 @@ const GREEN: Rgb = Rgb(31, 138, 76);
 #[derive(Default)]
 struct Host {
     notices: RefCell<Vec<String>>,
+    opened_settings: RefCell<Vec<ModuleId>>,
     /// The next notice panics, as a fault of the app would.
     broken: Cell<bool>,
     failures: Cell<u32>,
@@ -37,7 +38,9 @@ impl AppHost for Host {
         self.notices.borrow_mut().push(notice.text);
     }
     fn refresh_status(&self) {}
-    fn open_settings(&self, _: ModuleId) {}
+    fn open_settings(&self, page: ModuleId) {
+        self.opened_settings.borrow_mut().push(page);
+    }
     fn edit_settings(&self, _: SettingsEdit) {}
     fn report_failure(&self, _: ModuleId) {
         self.failures.set(self.failures.get() + 1);
@@ -421,6 +424,40 @@ fn a_new_pick_closes_the_details() {
     picked(serial, BLUE);
     setup.pick();
     assert!(!has_details());
+}
+
+#[test]
+fn clicking_settings_in_details_opens_color_picker_settings_and_keeps_window_open() {
+    let mut setup = Setup::started();
+    setup.change(|settings| settings.color_picker.after_pick = AfterPick::Details);
+    let serial = setup.pick();
+    picked(serial, BLUE);
+    take();
+
+    let mut window = None;
+    deliver(RUNS.get(), |engine| {
+        window = engine.details().map(|d| d.window().clone_strong());
+    });
+    let window = window.expect("details are open");
+    let button = ElementQuery::from_root(&window)
+        .match_predicate(|e| e.accessible_id().as_deref() == Some("details-app-settings"))
+        .find_first()
+        .expect("settings button");
+    assert_eq!(button.accessible_role(), Some(AccessibleRole::Button));
+    assert_eq!(
+        button.accessible_label().as_deref(),
+        Some("Color Picker settings")
+    );
+    button.invoke_accessible_default_action();
+    mock_elapsed_time(Duration::from_millis(1));
+
+    assert_eq!(
+        setup.host.opened_settings.borrow().as_slice(),
+        [ModuleId::ColorPicker]
+    );
+    assert!(has_details(), "details window stays open");
+    assert_eq!(window.get_hex(), "#2F6FEB", "keeps its content");
+    assert!(take().is_empty(), "nothing copied");
 }
 
 #[test]

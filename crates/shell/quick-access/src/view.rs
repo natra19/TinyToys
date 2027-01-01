@@ -431,6 +431,7 @@ fn action_icon(glyphs: &Icons<'_>, action: ToolAction) -> Image {
         ToolAction::CaptureScreen => glyphs.get_camera(),
         ToolAction::CaptureActiveWindow => glyphs.get_window(),
         ToolAction::CaptureLastRegion => glyphs.get_arrow_counterclockwise(),
+        ToolAction::OpenLibrary => glyphs.get_image_multiple(),
         ToolAction::OpenHttpClient => glyphs.get_globe(),
     }
 }

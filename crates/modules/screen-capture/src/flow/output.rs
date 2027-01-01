@@ -276,6 +276,7 @@ impl Flow {
             monitor: self.monitor(self.pointer),
             avoid: self.by_keys.then_some(self.pointer),
             has_last: self.last_region.is_some(),
+            show_settings: true,
         }
     }
 

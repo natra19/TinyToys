@@ -42,6 +42,8 @@ pub struct World {
     pub trash_rows: Vec<Row>,
     pub notices: Vec<String>,
     pub undo_offered: u32,
+    /// How many times the tool's own settings page was asked of the app.
+    pub settings_asks: u32,
     /// A note with this text gets no window, as when drawing it panics.
     pub broken: Option<String>,
     pub returned: Vec<Option<isize>>,
@@ -59,6 +61,7 @@ impl Default for World {
             trash_rows: Vec::new(),
             notices: Vec::new(),
             undo_offered: 0,
+            settings_asks: 0,
             broken: None,
             returned: Vec::new(),
         }
@@ -199,6 +202,9 @@ impl Desktop for FakeDesktop {
         let mut world = self.0.borrow_mut();
         world.notices.push(text.to_owned());
         world.undo_offered += 1;
+    }
+    fn open_settings(&self) {
+        self.0.borrow_mut().settings_asks += 1;
     }
     fn status_changed(&self) {}
 }

@@ -28,6 +28,7 @@ pub(super) enum Item {
     TextSize,
     CopyAll,
     AllNotes,
+    Settings,
     Delete,
     Format(usize),
 }
@@ -54,6 +55,7 @@ fn icon(ui: &MenuWindowUi, item: Item) -> Image {
         Item::TextSize => icons.get_text_font_size(),
         Item::CopyAll => icons.get_copy(),
         Item::AllNotes => icons.get_apps_list(),
+        Item::Settings => icons.get_settings(),
         Item::Delete => icons.get_delete(),
         Item::Format(0) => icons.get_text_bold(),
         Item::Format(1) => icons.get_text_italic(),
@@ -198,21 +200,23 @@ impl Inner {
     }
 
     fn menu_row(&self, ui: &MenuWindowUi, item: Item) -> MenuRow {
+        // (the row's complete id, label, shortcut)
         let (id, label, keys) = match item {
-            Item::New => ("new".into(), "New note", "Ctrl+N"),
-            Item::NewChecklist => ("new-checklist".into(), "New checklist", ""),
-            Item::TextSize => ("text-size".into(), "Text size", ""),
-            Item::CopyAll => ("copy-all".into(), "Copy all", ""),
-            Item::AllNotes => ("all-notes".into(), "All notes", "Ctrl+F"),
-            Item::Delete => ("delete".into(), "Delete", "Ctrl+D"),
+            Item::New => ("note-menu-new".into(), "New note", "Ctrl+N"),
+            Item::NewChecklist => ("note-menu-new-checklist".into(), "New checklist", ""),
+            Item::TextSize => ("note-menu-text-size".into(), "Text size", ""),
+            Item::CopyAll => ("note-menu-copy-all".into(), "Copy all", ""),
+            Item::AllNotes => ("note-menu-all-notes".into(), "All notes", "Ctrl+F"),
+            Item::Settings => ("note-app-settings".into(), "Desk Notes settings", ""),
+            Item::Delete => ("note-menu-delete".into(), "Delete", "Ctrl+D"),
             Item::Format(at) => {
                 let (_, name, label, keys) = FORMATS[at.min(FORMATS.len() - 1)];
-                (format!("format-{name}"), label, keys)
+                (format!("note-menu-format-{name}"), label, keys)
             }
         };
         let size = self.ui.get_text_size();
         MenuRow {
-            id: format!("note-menu-{id}").into(),
+            id: id.into(),
             label: label.into(),
             keys: keys.into(),
             icon: icon(ui, item),
@@ -263,6 +267,7 @@ impl Inner {
             Item::TextSize,
             Item::CopyAll,
             Item::AllNotes,
+            Item::Settings,
             Item::Delete,
         ];
         self.open_menu(items, x, false);
@@ -293,6 +298,7 @@ impl Inner {
             Item::TextSize => return,
             Item::CopyAll => self.outbox.send(NoteEvent::CopyAll),
             Item::AllNotes => self.outbox.send(NoteEvent::AllNotes),
+            Item::Settings => self.outbox.send(NoteEvent::Settings),
             Item::Delete => self.outbox.send(NoteEvent::Delete),
             Item::Format(at) => self.click_format(FORMATS[at.min(FORMATS.len() - 1)].0),
         }

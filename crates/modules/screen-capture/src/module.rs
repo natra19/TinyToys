@@ -40,6 +40,8 @@ pub const RECORD: &str = "record-screen";
 pub const CAPTURE_WINDOW: &str = "capture-window";
 /// The same from the tray or Quick Access: the window that was in front before them.
 pub const CAPTURE_ACTIVE_WINDOW: &str = "capture-active-window";
+/// The `Captures` window.
+pub const OPEN_LIBRARY: &str = "open-library";
 /// In the tray while a recording runs; the app shows its red icon while this is there.
 pub const STOP_RECORDING: &str = "stop-recording";
 const PAUSE_RECORDING: &str = "pause-recording";
@@ -97,6 +99,10 @@ impl Output for After {
     fn show_text_licences(&mut self) {
         After::show_licences(self);
     }
+
+    fn open_library(&mut self) {
+        After::open_library(self);
+    }
 }
 
 struct Running {
@@ -134,6 +140,33 @@ fn deliver(run: u64, capture: u64, event: Event) {
     {
         running.run(|engine| engine.event(capture, event));
     }
+}
+
+/// The captures window, once the windows of the capture are gone.
+fn deliver_library(run: u64) {
+    if let Some(running) = ACTIVE.with_borrow(Weak::upgrade)
+        && running.run == run
+    {
+        running.run(|engine| engine.output().open_library());
+    }
+}
+
+/// `Capture now` of the captures window: once that window has left the screen.
+fn capture_later(run: u64) {
+    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+        if !tt_win::compose::flush(std::time::Duration::from_millis(250)) {
+            tracing::debug!("the compositor did not confirm in time");
+        }
+        if let Some(running) = ACTIVE.with_borrow(Weak::upgrade)
+            && running.run == run
+        {
+            running.run(|engine| {
+                if !engine.busy() {
+                    engine.capture();
+                }
+            });
+        }
+    });
 }
 
 /// As [`deliver`], for a recording.
@@ -216,6 +249,7 @@ fn hooks(context: &ModuleContext) -> Hooks {
 fn options(stored: &Stored, paths: &AppPaths) -> Options {
     Options {
         screenshots_folder: stored.screenshots_folder.clone(),
+        recordings_folder: stored.recordings_folder.clone(),
         show_card: stored.show_card,
         auto_save: stored.auto_save,
         temp: paths.capture_temp_dir(),
@@ -282,6 +316,9 @@ impl Module for ScreenCaptureModule {
         let options = options(&settings.screen_capture, context.paths());
         let output = After::new(options, context.appearance());
         output.set_hooks(hooks(&context));
+        let open = context.clone();
+        output.on_open_settings(move || open.open_settings(ModuleId::ScreenCapture));
+        output.on_capture_now(move || capture_later(run));
         let list = context.paths().capture_temp_dir();
         let ledger = Ledger::new(list.with_file_name("recordings-unfinished.txt"));
         let scraps = record::scraps(&list);
@@ -331,6 +368,7 @@ impl Module for ScreenCaptureModule {
             CAPTURE_WINDOW => running.run(|engine| engine.capture_window(false)),
             CAPTURE_ACTIVE_WINDOW => running.run(|engine| engine.capture_window(true)),
             OPEN_CARD => running.run(Engine::open_card),
+            OPEN_LIBRARY => running.run(Engine::library),
             DOWNLOAD_TEXT_ENGINE => running.run(|engine| engine.output().download_text_engine()),
             REMOVE_TEXT_ENGINE => {
                 let mut failed = None;

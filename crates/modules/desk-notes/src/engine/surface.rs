@@ -56,6 +56,8 @@ pub(crate) trait Desktop {
     fn notice(&self, text: &str);
     /// A notice with an Undo button.
     fn notice_undo(&self, text: &str);
+    /// Opens the tool's own page in the TinyToys window.
+    fn open_settings(&self);
     fn status_changed(&self);
 }
 

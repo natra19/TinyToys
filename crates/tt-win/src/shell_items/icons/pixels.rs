@@ -26,7 +26,7 @@ impl Drop for OwnedBitmap {
 }
 
 /// Reads and deletes `bitmap`.
-pub(super) fn take(bitmap: HBITMAP) -> windows::core::Result<IconImage> {
+pub(in crate::shell_items) fn take(bitmap: HBITMAP) -> windows::core::Result<IconImage> {
     let (width, height, mut bgra) = take_bgra(bitmap)?;
     to_straight_rgba(&mut bgra);
     Ok(IconImage {

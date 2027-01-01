@@ -229,6 +229,7 @@ fn overlay_chrome(dark: bool, scale: f32) {
             monitor,
             avoid: None,
             has_last,
+            show_settings: true,
         };
         let window = themed!(stage, StripWindow);
         set_strip(&window, &strip);
@@ -280,6 +281,11 @@ fn overlay_chrome_dark() {
 #[test]
 fn overlay_chrome_at_150_percent() {
     overlay_chrome(false, 1.5);
+}
+
+#[test]
+fn overlay_chrome_dark_at_150_percent() {
+    overlay_chrome(true, 1.5);
 }
 
 /// The toolbar beside a selection near each edge of the screen.
@@ -422,6 +428,7 @@ fn every_control_id_is_a_command() {
         "delay-5",
         "delay-10",
         "last-region",
+        "app-settings",
         "close",
         "copy",
         "save",
@@ -496,6 +503,7 @@ fn scrolling_buttons_follow_the_switch() {
                 monitor: stage.monitor(),
                 avoid: None,
                 has_last: true,
+                show_settings: true,
             },
         );
         assert_eq!(
@@ -513,6 +521,117 @@ fn scrolling_buttons_follow_the_switch() {
         );
         assert!(has(ElementQuery::from_root(&bar), "cap-annotate"));
         assert!(has(ElementQuery::from_root(&bar), "cap-pin"));
+    })
+    .join()
+    .expect("checked");
+}
+
+#[test]
+fn the_capture_bar_has_the_captures_button_and_fits_a_small_screen() {
+    use i_slint_backend_testing::{AccessibleRole, ElementQuery};
+    std::thread::spawn(|| {
+        let stage = Stage::new(false, 1.0);
+        let strip = themed!(stage, StripWindow);
+        let seen = Rc::new(RefCell::new(Vec::<String>::new()));
+        let sink = Rc::clone(&seen);
+        strip.on_act(move |id| sink.borrow_mut().push(id.to_string()));
+        let mut shown = Strip {
+            mode: Mode::Region,
+            monitor: stage.monitor(),
+            avoid: None,
+            has_last: true,
+            show_settings: true,
+        };
+        let button = |strip: &StripWindow| {
+            ElementQuery::from_root(strip)
+                .match_predicate(|e| e.accessible_id().as_deref() == Some("cap-library"))
+                .find_first()
+        };
+        set_strip(&strip, &shown);
+        let found = button(&strip).expect("the button");
+        assert_eq!(found.accessible_role(), Some(AccessibleRole::Button));
+        found.invoke_accessible_default_action();
+        assert_eq!(seen.borrow().as_slice(), ["library"]);
+        shown.show_settings = false;
+        set_strip(&strip, &shown);
+        assert!(button(&strip).is_none());
+    })
+    .join()
+    .expect("checked");
+
+    for dark in [false, true] {
+        std::thread::spawn(move || {
+            let mut stage = Stage::new(dark, 1.25);
+            let strip = Strip {
+                mode: Mode::Region,
+                monitor: stage.monitor(),
+                avoid: None,
+                has_last: true,
+                show_settings: true,
+            };
+            let window = themed!(stage, StripWindow);
+            set_strip(&window, &strip);
+            let size = natural!(stage, window);
+            assert!(size.0 <= 1366, "wider than the screen: {}", size.0);
+            let mut at = place_strip(&strip, size);
+            at.origin.y = 14;
+            stage.lay(&window, at);
+            stage.save("library-bar-125");
+        })
+        .join()
+        .expect("drawn");
+    }
+}
+
+#[test]
+fn strip_settings_button_follows_show_settings_and_emits_app_settings() {
+    use i_slint_backend_testing::{AccessibleRole, ElementQuery};
+    std::thread::spawn(|| {
+        let stage = Stage::new(false, 1.0);
+        let strip = themed!(stage, StripWindow);
+        let seen = Rc::new(RefCell::new(Vec::<String>::new()));
+        let sink = Rc::clone(&seen);
+        strip.on_act(move |id| sink.borrow_mut().push(id.to_string()));
+        set_strip(
+            &strip,
+            &Strip {
+                mode: Mode::Region,
+                monitor: stage.monitor(),
+                avoid: None,
+                has_last: true,
+                show_settings: true,
+            },
+        );
+        let button = ElementQuery::from_root(&strip)
+            .match_predicate(|e| e.accessible_id().as_deref() == Some("cap-app-settings"))
+            .find_first()
+            .expect("settings button");
+        assert_eq!(button.accessible_role(), Some(AccessibleRole::Button));
+        assert_eq!(
+            button.accessible_label().as_deref(),
+            Some("Screen Capture settings")
+        );
+        assert_eq!(
+            button.accessible_description().as_deref(),
+            Some("Screen Capture settings")
+        );
+        button.invoke_accessible_default_action();
+        assert_eq!(seen.borrow().as_slice(), ["app-settings"]);
+
+        set_strip(
+            &strip,
+            &Strip {
+                mode: Mode::Region,
+                monitor: stage.monitor(),
+                avoid: None,
+                has_last: true,
+                show_settings: false,
+            },
+        );
+        let hidden = ElementQuery::from_root(&strip)
+            .match_predicate(|e| e.accessible_id().as_deref() == Some("cap-app-settings"))
+            .find_first();
+        assert!(hidden.is_none(), "hidden while recording or counting down");
     })
     .join()
     .expect("checked");

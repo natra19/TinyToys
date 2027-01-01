@@ -3,6 +3,7 @@
 use tt_http::curl::parse::looks_like_curl;
 
 use slint::ComponentHandle;
+use tt_core::ModuleId;
 
 use super::Inner;
 use super::asking::{Ask, Question};
@@ -133,6 +134,10 @@ impl Inner {
                 true
             }
             "sidebar" => self.toggle_sidebar(),
+            "app-settings" => {
+                self.services.context.open_settings(ModuleId::HttpClient);
+                true
+            }
             "pane" => {
                 self.state.borrow_mut().pane = at.min(1);
                 true

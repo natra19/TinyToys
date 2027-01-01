@@ -137,6 +137,8 @@ impl Preview {
         let w = wiring.clone();
         window.on_read_text(move || w.command(|c, _| c.output(Asked::Read)));
         let w = wiring.clone();
+        window.on_open_settings(move || w.send(PreviewEvent::OpenSettings));
+        let w = wiring.clone();
         window.on_discard(move || w.send(PreviewEvent::Discard));
         let w = wiring.clone();
         window.on_keep(move || {

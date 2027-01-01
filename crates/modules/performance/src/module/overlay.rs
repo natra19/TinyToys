@@ -86,7 +86,7 @@ impl Running {
         &self,
         work: impl FnOnce(&mut Controller) -> Result<Option<&'static str>, OverlayError>,
     ) {
-        let (outcome, changed) = {
+        let (outcome, before, after) = {
             let Ok(mut overlay) = self.overlay.try_borrow_mut() else {
                 tracing::warn!("the overlay window reported from inside a call");
                 return;
@@ -96,7 +96,7 @@ impl Running {
             if outcome.is_err() {
                 overlay.turn_off();
             }
-            (outcome, before != (overlay.on(), overlay.settings_text()))
+            (outcome, before, (overlay.on(), overlay.settings_text()))
         };
         match outcome {
             Ok(Some(notice)) => self.context.show_notice(notice),
@@ -107,8 +107,12 @@ impl Running {
             }
         }
         // the tray check item and the settings page
-        if changed {
+        if before != after {
             self.context.refresh_status();
+        }
+        // the strip's Overlay toggle, told after the overlay's borrow has ended
+        if before.0 != after.0 {
+            self.with_window(|window| window.overlay_shown(after.0));
         }
         self.report_capture();
     }

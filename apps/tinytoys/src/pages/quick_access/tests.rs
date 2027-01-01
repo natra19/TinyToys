@@ -14,15 +14,21 @@ use tt_core::settings::Theme;
 
 use super::*;
 use crate::controller::tests::{Setup, setup_with};
+use crate::pages::Page;
 use crate::registry::tests::Fault;
 use crate::ui::AppState;
 use crate::view::View;
 use crate::window::shell_tests::Headless;
 
-/// After the Overview and the ten tools.
-const PAGE: i32 = crate::catalog::TOOLS.len() as i32 + 1;
-const QUICK_SWITCH: i32 = crate::catalog::TOOLS.len() as i32 + 2;
-const SHORTCUTS: i32 = crate::catalog::TOOLS.len() as i32 + 3;
+fn page_quick_access() -> i32 {
+    Page::QuickAccess.index()
+}
+fn page_quick_switch() -> i32 {
+    Page::QuickSwitch.index()
+}
+fn page_shortcuts() -> i32 {
+    Page::Shortcuts.index()
+}
 
 fn at(seconds: u64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(seconds)
@@ -75,7 +81,7 @@ fn open(setup: &mut Setup, page: i32) -> (MainWindow, View) {
 #[test]
 fn quick_access_and_quick_switch_have_their_own_pages_and_shortcuts() {
     let mut setup = setup_with(Fault::None, &[]);
-    let (window, _view) = open(&mut setup, PAGE);
+    let (window, _view) = open(&mut setup, page_quick_access());
     let rows = window.global::<AppState>().get_shell_rows();
     let shown: Vec<(String, String)> = rows
         .iter()
@@ -110,7 +116,7 @@ fn quick_access_and_quick_switch_have_their_own_pages_and_shortcuts() {
     let below = get(&window, "nav-shortcuts").absolute_position().y;
     assert!(nav_qs.absolute_position().y < below);
 
-    window.set_page(QUICK_SWITCH);
+    window.set_page(page_quick_switch());
     assert_eq!(nav_qs.accessible_item_selected(), Some(true));
     assert_eq!(
         get(&window, "switcher-enabled").accessible_checked(),
@@ -128,7 +134,7 @@ fn quick_access_and_quick_switch_have_their_own_pages_and_shortcuts() {
 #[test]
 fn switched_off_only_the_own_shortcut_is_disabled() {
     let mut setup = setup_with(Fault::None, &[]);
-    let (window, view) = open(&mut setup, QUICK_SWITCH);
+    let (window, view) = open(&mut setup, page_quick_switch());
     setup
         .controller
         .set_shell_enabled(ShellAction::WindowSwitcher, false);
@@ -143,7 +149,7 @@ fn switched_off_only_the_own_shortcut_is_disabled() {
     assert_eq!(enabled("shortcut-open-window-switcher-keys"), Some(false));
     assert_eq!(enabled("open-quick-switch-page"), Some(false));
 
-    window.set_page(PAGE);
+    window.set_page(page_quick_access());
     assert_eq!(enabled("shortcut-open-quick-access-keys"), Some(true));
     assert_eq!(enabled("quick-access-restore"), Some(true));
 }
@@ -151,7 +157,7 @@ fn switched_off_only_the_own_shortcut_is_disabled() {
 #[test]
 fn the_switches_and_restore_ask_rust() {
     let mut setup = setup_with(Fault::None, &[]);
-    let (window, _view) = open(&mut setup, PAGE);
+    let (window, _view) = open(&mut setup, page_quick_access());
     let state = window.global::<QuickAccessState>();
     let switch_state = window.global::<crate::ui::QuickSwitchState>();
     let log = Rc::new(RefCell::new(Vec::new()));
@@ -173,7 +179,7 @@ fn the_switches_and_restore_ask_rust() {
     press("quick-access-restore-confirm");
     assert!(find(&window, "quick-access-restore-confirm").is_none());
 
-    window.set_page(QUICK_SWITCH);
+    window.set_page(page_quick_switch());
     press("switcher-enabled");
     press("open-quick-switch-page");
     assert_eq!(
@@ -185,7 +191,7 @@ fn the_switches_and_restore_ask_rust() {
 #[test]
 fn the_shortcuts_page_lists_quick_access_and_quick_switch_in_separate_groups() {
     let mut setup = setup_with(Fault::None, &["Alt+Space"]);
-    let (window, view) = open(&mut setup, SHORTCUTS);
+    let (window, view) = open(&mut setup, page_shortcuts());
     let top = |id| get(&window, id).absolute_position().y;
     assert!(top("shortcut-open-quick-access-keys") < top("shortcut-open-window-switcher-keys"));
     assert!(top("shortcut-open-window-switcher-keys") < top("shortcut-paste-popup-keys"));
@@ -209,7 +215,7 @@ fn the_overview_fix_of_a_shell_hotkey_opens_the_page() {
     let mut setup = setup_with(Fault::None, &["Alt+Space"]);
     let (window, _view) = open(&mut setup, 0);
     get(&window, "fix-shortcut").invoke_accessible_default_action();
-    assert_eq!(window.get_page(), PAGE);
+    assert_eq!(window.get_page(), page_quick_access());
 }
 
 #[test]
@@ -217,7 +223,7 @@ fn the_overview_fix_of_quick_switch_opens_its_page() {
     let mut setup = setup_with(Fault::None, &["Alt+`"]);
     let (window, _view) = open(&mut setup, 0);
     get(&window, "fix-shortcut").invoke_accessible_default_action();
-    assert_eq!(window.get_page(), QUICK_SWITCH);
+    assert_eq!(window.get_page(), page_quick_switch());
 }
 
 #[derive(Clone, Copy)]
@@ -299,7 +305,7 @@ fn the_pages_draw() {
         let theme = if dark { "dark" } else { "light" };
         for size in [(960, 640), (720, 480)] {
             let shot = Shot {
-                page: PAGE,
+                page: page_quick_access(),
                 size,
                 dark,
                 on: true,
@@ -317,7 +323,7 @@ fn the_pages_draw() {
                 },
             );
             let shortcuts = Shot {
-                page: SHORTCUTS,
+                page: page_shortcuts(),
                 on: false,
                 ..shot
             };
@@ -325,7 +331,7 @@ fn the_pages_draw() {
         }
         // the whole page, past the bottom of the smallest window
         let tall = Shot {
-            page: PAGE,
+            page: page_quick_access(),
             size: (720, 900),
             dark,
             on: true,
@@ -372,7 +378,7 @@ fn draw_shortcuts(size: (u32, u32), dark: bool, recording: bool, theme: &str) {
     let _view = View::new(&window, &mut setup.controller);
     let scheme = if dark { Theme::Dark } else { Theme::Light };
     crate::window::apply(&window, scheme);
-    window.set_page(SHORTCUTS);
+    window.set_page(page_shortcuts());
     window.show().expect("show");
     screen.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 1.0 });
     screen.set_size(PhysicalSize::new(size.0, size.1));

@@ -1,4 +1,4 @@
-use slint::platform::Key;
+use slint::platform::{Key, PointerEventButton};
 use slint::{ComponentHandle, Model};
 use tt_core::notes::NoteColor;
 
@@ -235,6 +235,22 @@ fn the_more_menu_works_from_the_keyboard() {
     press(ui.window(), Key::UpArrow.into());
     press(ui.window(), Key::Return.into());
     assert!(note.events() == [NoteEvent::NewChecklist]);
+    assert!(note.window.inner.popup.borrow().is_none());
+}
+
+#[test]
+fn the_more_menu_offers_the_tool_settings_page_and_closes() {
+    let note = open(view("a"));
+    note.click("note-more");
+    let ui = menu(&note);
+    let settings = find(&ui, "note-app-settings").expect("the settings entry");
+    assert_eq!(
+        settings.accessible_label().as_deref(),
+        Some("Desk Notes settings")
+    );
+    settings.mock_single_click(PointerEventButton::Left);
+    settle();
+    assert!(note.events() == [NoteEvent::Settings]);
     assert!(note.window.inner.popup.borrow().is_none());
 }
 

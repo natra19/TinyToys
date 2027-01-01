@@ -1,6 +1,17 @@
 // The launcher's own parts on the glass; the shared ones are in "@tt-ui/widgets/glass.slint".
-import { Tokens, FocusRing, Focusable } from "@tt-ui/widgets.slint";
+import { Tokens, Focusable } from "@tt-ui/widgets.slint";
+import { TipBox } from "@tt-ui/widgets/base.slint";
 import { Qa } from "data.slint";
+
+/// Hover animation timings and gating shared across Quick Access controls.
+export global QaMotion {
+    out property <duration> tile-in: 130ms;
+    out property <duration> tile-out: 180ms;
+    out property <duration> control-in: 110ms;
+    out property <duration> control-out: 160ms;
+    /// Hover fades run only after the popup has opened, with animations on, outside drag and high contrast.
+    out property <bool> hover-animated: Qa.shown && Qa.hover-ready && Qa.motion && !Tokens.high-contrast && !Qa.drag.active;
+}
 
 /// A button without a box: a wash under the pointer.
 export component GlassButton inherits Rectangle {
@@ -15,11 +26,21 @@ export component GlassButton inherits Rectangle {
     in property <bool> on-selection;
     callback clicked();
 
+    property <bool> hovered: self.enabled && touch.has-hover && !Qa.drag.active;
+    property <bool> instant: !QaMotion.hover-animated || self.primary || focus.has-focus || touch.pressed;
+
     height: 36px;
     width: max(36px, content.preferred-width);
     border-radius: 8px;
+    // only the hover wash is animated, so that the keyboard's focus comes and goes at once
+    property <color> wash: self.hovered ? Tokens.glass-control-hover : Tokens.glass-control-hover.with-alpha(0);
+    animate wash {
+        duration: !QaMotion.hover-animated || touch.pressed ? 0ms
+            : root.hovered ? QaMotion.control-in : QaMotion.control-out;
+        easing: root.hovered ? cubic-bezier(0.2, 0, 0, 1) : ease-out;
+    }
     background: self.primary ? Tokens.glass-selected
-        : self.enabled && (touch.has-hover || focus.has-focus) ? Tokens.glass-control-hover : transparent;
+        : self.enabled && focus.has-focus ? Tokens.glass-control-hover : self.wash;
     border-width: self.primary ? 1px
         : focus.has-focus ? 2px : Tokens.high-contrast && touch.has-hover ? 1px : 0px;
     border-color: focus.has-focus ? Tokens.glass-accent
@@ -44,19 +65,29 @@ export component GlassButton inherits Rectangle {
                 height: 18px;
                 source: root.icon;
                 colorize: root.on-selection ? Tokens.glass-selected-ink
-                    : root.enabled && (touch.has-hover || root.primary) ? Tokens.glass-ink : Tokens.glass-ink2;
+                    : root.enabled && (root.hovered || root.primary) ? Tokens.glass-ink : Tokens.glass-ink2;
+                animate colorize {
+                    duration: root.instant || root.on-selection ? 0ms
+                        : root.hovered ? QaMotion.control-in : QaMotion.control-out;
+                    easing: root.hovered ? cubic-bezier(0.2, 0, 0, 1) : ease-out;
+                }
                 accessible-role: none;
             }
         }
         if root.text != "": Text {
             text: root.text;
-            color: root.enabled && (touch.has-hover || root.primary) ? Tokens.glass-ink : Tokens.glass-ink2;
+            color: root.enabled && (root.hovered || root.primary) ? Tokens.glass-ink : Tokens.glass-ink2;
+            animate color {
+                duration: root.instant ? 0ms : root.hovered ? QaMotion.control-in : QaMotion.control-out;
+                easing: root.hovered ? cubic-bezier(0.2, 0, 0, 1) : ease-out;
+            }
             vertical-alignment: center;
             accessible-role: none;
         }
     }
-    focus := FocusScope {
+    focus := Focusable {
         enabled: root.enabled;
+        focus-tip: root.text == "" ? root.label : "";
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") { root.clicked(); return accept; }
             reject
@@ -65,5 +96,8 @@ export component GlassButton inherits Rectangle {
     touch := TouchArea {
         enabled: root.enabled;
         clicked => { root.clicked(); }
+    }
+    if root.text == "" && root.label != "": Tooltip {
+        TipBox { text: root.label; }
     }
 }

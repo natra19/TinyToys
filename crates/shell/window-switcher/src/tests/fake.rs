@@ -314,6 +314,8 @@ pub(super) struct FakeHost {
     pub(super) contrast: Cell<bool>,
     /// The contrast theme on white instead of black.
     pub(super) light_contrast: Cell<bool>,
+    pub(super) settings_opened: Cell<usize>,
+    pub(super) on_open_settings: RefCell<Option<Box<dyn Fn()>>>,
 }
 
 impl Default for FakeHost {
@@ -327,6 +329,8 @@ impl Default for FakeHost {
             dark: Cell::new(false),
             contrast: Cell::new(false),
             light_contrast: Cell::new(false),
+            settings_opened: Cell::new(0),
+            on_open_settings: RefCell::new(None),
         }
     }
 }
@@ -380,6 +384,13 @@ impl Host for FakeHost {
 
     fn close_quick_access(&self) -> Option<isize> {
         self.popup_origin.take()
+    }
+
+    fn open_settings(&self) {
+        self.settings_opened.set(self.settings_opened.get() + 1);
+        if let Some(callback) = self.on_open_settings.borrow().as_ref() {
+            callback();
+        }
     }
 }
 

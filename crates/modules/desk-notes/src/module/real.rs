@@ -7,7 +7,7 @@ use std::time::{Instant, SystemTime};
 use tt_core::convert::LocalTime;
 use tt_core::notes::place::{Monitor, Rect};
 use tt_core::notes::{NoteColor, TooLarge};
-use tt_core::{Appearance, ModuleContext, NoticeAction};
+use tt_core::{Appearance, ModuleContext, ModuleId, NoticeAction};
 use tt_win::focus::{self, Target};
 use tt_win::window_style::cursor_position;
 
@@ -181,6 +181,10 @@ impl Desktop for RealDesktop {
             id: UNDO_DELETE,
         };
         self.context.show_notice_with_action(text, undo);
+    }
+
+    fn open_settings(&self) {
+        self.context.open_settings(ModuleId::DeskNotes);
     }
 
     fn status_changed(&self) {

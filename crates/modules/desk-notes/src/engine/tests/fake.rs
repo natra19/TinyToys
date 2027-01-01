@@ -261,4 +261,9 @@ impl Bench<'_> {
     pub fn notices(&self) -> Vec<String> {
         self.disk.world.borrow().notices.clone()
     }
+
+    /// How many times the tool's own settings page was asked of the app.
+    pub fn settings_asks(&self) -> u32 {
+        self.disk.world.borrow().settings_asks
+    }
 }

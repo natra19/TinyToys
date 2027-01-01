@@ -54,6 +54,14 @@ impl Inner {
             slint::CloseRequestResponse::KeepWindowShown
         });
         let me = self.me.clone();
+        self.ui.on_overlay_clicked(move || {
+            Self::guarded(&me, |i| i.overlay_clicked());
+        });
+        let me = self.me.clone();
+        self.ui.on_settings_clicked(move || {
+            Self::guarded(&me, |i| i.settings_clicked());
+        });
+        let me = self.me.clone();
         native::watch(self.ui.window(), move |signal| {
             Self::guarded(&me, |i| i.signal(signal));
         });

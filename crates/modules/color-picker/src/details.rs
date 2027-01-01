@@ -29,6 +29,7 @@ pub(crate) const FORMATS: [ColorFormat; 4] = [
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) enum Command {
     Copy(String),
+    OpenSettings,
     Close,
 }
 
@@ -37,6 +38,7 @@ impl fmt::Debug for Command {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::Copy(_) => "Copy",
+            Self::OpenSettings => "OpenSettings",
             Self::Close => "Close",
         })
     }
@@ -181,6 +183,8 @@ fn wire(window: &DetailsWindow, color: Rgb, command: Rc<dyn Fn(Command)>) {
             run(Command::Copy(format(color, kind)));
         }
     });
+    let run = later.clone();
+    window.on_open_settings(move || run(Command::OpenSettings));
     let run = later.clone();
     window.on_dismiss(move || run(Command::Close));
     window.window().on_close_requested(move || {

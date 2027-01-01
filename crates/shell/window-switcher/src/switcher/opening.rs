@@ -307,6 +307,9 @@ impl Inner {
     }
 
     pub(super) fn clicked(self: &Rc<Self>, opening: &Rc<Opening>, index: i32) {
+        if !self.is_current(opening) {
+            return;
+        }
         let window = opening.view.borrow().id(index);
         if let Some(window) = window {
             self.feed(opening, Event::Clicked(window));
@@ -314,6 +317,9 @@ impl Inner {
     }
 
     pub(super) fn app_clicked(self: &Rc<Self>, opening: &Rc<Opening>, index: i32) {
+        if !self.is_current(opening) {
+            return;
+        }
         let window = opening.view.borrow().app_window(index);
         if let Some(window) = window {
             self.feed(opening, Event::Clicked(window));
@@ -321,6 +327,9 @@ impl Inner {
     }
 
     pub(super) fn column_clicked(self: &Rc<Self>, opening: &Rc<Opening>, app: i32) {
+        if !self.is_current(opening) {
+            return;
+        }
         let window = opening.view.borrow().column_window(app);
         if let Some(window) = window {
             self.feed(opening, Event::Clicked(window));
@@ -328,11 +337,24 @@ impl Inner {
     }
 
     pub(super) fn tab_clicked(self: &Rc<Self>, opening: &Rc<Opening>, index: i32) {
+        if !self.is_current(opening) {
+            return;
+        }
         // read before the switch: closing writes to the view
         let hit = opening.view.borrow().tab_at(index);
         if let Some((window, tab)) = hit {
             self.feed(opening, Event::ClickedTab { window, tab });
         }
+    }
+
+    /// Closes Quick Switch without switching or restoring the previous window, then opens
+    /// the Quick Switch settings page.
+    pub(super) fn open_settings(self: &Rc<Self>, opening: &Rc<Opening>) {
+        if !self.is_current(opening) {
+            return;
+        }
+        self.close(opening);
+        self.host.open_settings();
     }
 }
 

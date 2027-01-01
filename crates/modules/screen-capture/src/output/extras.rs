@@ -87,7 +87,10 @@ impl Inner {
             let text = if shown { PINNED } else { NOT_PINNED };
             preview.set_status(text, !shown);
         }
-        if !shown {
+        if !shown && held.borrow().original.is_some() {
+            // no card is up for an opened file
+            self.library_toast(NOT_PINNED);
+        } else if !shown {
             held.borrow_mut().notice = Some(NOT_PINNED);
             self.show_card(held);
         } else if from == Asked::Card {
@@ -236,7 +239,7 @@ impl super::After {
 }
 
 /// The monitor under the pointer.
-fn here() -> Screen {
+pub(super) fn here() -> Screen {
     let monitor =
         tt_win::window_style::cursor_position().and_then(tt_win::window_style::monitor_at);
     match monitor {

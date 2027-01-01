@@ -82,10 +82,16 @@ fn read_performance(
     };
     let mut performance: Performance = read_table(&outer, PERFORMANCE, warnings)?;
     if let Some(value) = inner {
+        let missing_order = value
+            .as_table()
+            .is_some_and(|table| !table.contains_key("order"));
         let mut inner = Table::new();
         inner.insert(OVERLAY.to_owned(), value);
         let mut found = Vec::new();
         performance.overlay = read_table(&inner, OVERLAY, &mut found)?;
+        if missing_order {
+            performance.overlay.order = super::Overlay::legacy_order();
+        }
         warnings.extend(found.into_iter().map(|warning| match warning {
             SettingsWarning::InvalidValue { key } => SettingsWarning::InvalidValue {
                 key: format!("{PERFORMANCE}.{key}"),

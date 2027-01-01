@@ -148,6 +148,13 @@ impl Inner {
         self.current.borrow().clone()
     }
 
+    pub(crate) fn is_current(&self, opening: &Rc<Opening>) -> bool {
+        self.current
+            .borrow()
+            .as_ref()
+            .is_some_and(|current| Rc::ptr_eq(current, opening))
+    }
+
     /// Every way in from outside: a panic closes the switcher and leaves the app running.
     pub(crate) fn guard(self: &Rc<Self>, run: impl FnOnce(&Rc<Self>)) {
         // kept here: a panic while closing comes after `current` was emptied
@@ -181,6 +188,9 @@ impl Inner {
 
     /// Gives the session an event and carries out what it asks for, one event at a time.
     pub(crate) fn feed(self: &Rc<Self>, opening: &Rc<Opening>, event: Event) {
+        if !self.is_current(opening) {
+            return;
+        }
         opening.queue.borrow_mut().push_back(event);
         self.drain(opening);
     }
@@ -190,6 +200,10 @@ impl Inner {
             return;
         }
         loop {
+            if !self.is_current(opening) {
+                opening.queue.borrow_mut().clear();
+                break;
+            }
             let Some(event) = opening.queue.borrow_mut().pop_front() else {
                 break;
             };

@@ -111,6 +111,7 @@ export component PreviewWindow inherits Window {
     callback discard();
     callback keep();
     callback dismiss();
+    callback open-settings();
     callback pin();
     callback read-text();
     callback apply-crop();
@@ -445,6 +446,16 @@ export component PreviewWindow inherits Window {
                     width: 216px;
                     padding: Tokens.space-3;
                     spacing: Tokens.space-2;
+                    HorizontalLayout {
+                        alignment: end;
+                        IconButton {
+                            icon: Icons.settings;
+                            label: "Screen Capture settings";
+                            tool: Tool.capture;
+                            accessible-id: "cap-app-settings";
+                            clicked => { root.open-settings(); }
+                        }
+                    }
                     // scrolls in a low window, so that the footer stays
                     ScrollArea {
                         vertical-stretch: 1;

@@ -166,6 +166,8 @@ fn every_control_has_its_id_and_a_label() {
         "perf-tab-processes",
         "perf-tab-performance",
         "perf-tab-connections",
+        "perf-overlay",
+        "perf-app-settings",
         "proc-file-users",
         "proc-find-window",
         "proc-search",
@@ -207,4 +209,39 @@ fn every_control_has_its_id_and_a_label() {
     ] {
         assert!(!rig.label(id).is_empty(), "{id}");
     }
+}
+
+#[test]
+fn the_overlay_toggle_clicks_through_and_its_hint_follows_the_shortcut() {
+    let rig = Rig::testing();
+    rig.click("perf-overlay");
+    assert_eq!(rig.toggled.get(), 1, "the click reaches the module");
+    assert_eq!(
+        rig.element("perf-overlay").accessible_checkable(),
+        Some(true)
+    );
+    assert_eq!(
+        rig.element("perf-overlay")
+            .accessible_description()
+            .as_deref(),
+        Some("Show the overlay (Alt+Shift+O)")
+    );
+    // the shortcut the settings now give
+    let mut stored = rig.host.settings.borrow().performance.clone();
+    stored.overlay.toggle_hotkey = None;
+    rig.window.settings_changed(&stored);
+    assert_eq!(
+        rig.element("perf-overlay")
+            .accessible_description()
+            .as_deref(),
+        Some("Show the overlay")
+    );
+    rig.window.overlay_shown(true);
+    assert_eq!(rig.element("perf-overlay").accessible_checked(), Some(true));
+    assert_eq!(
+        rig.element("perf-overlay")
+            .accessible_description()
+            .as_deref(),
+        Some("Hide the overlay")
+    );
 }

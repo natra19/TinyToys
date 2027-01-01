@@ -162,7 +162,7 @@ fn note_states(dark: bool) {
     popup(
         "note-menu",
         dark,
-        (236, 212),
+        (236, 246),
         start(NoteColor::Sage, false),
         |note| note.inner.ui.invoke_more_menu(150.0),
     );
@@ -222,6 +222,7 @@ fn list(name: &str, dark: bool, empty: bool, change: fn(&AllNotesWindow)) {
         list.set_trash(trash, 30);
         change(&list);
         screens.save(0, (720, 520), &format!("{name}-{}", word(theme)));
+        screens.save(0, (420, 320), &format!("{name}-min-{}", word(theme)));
     });
 }
 
@@ -250,4 +251,26 @@ fn every_note_state_draws() {
 fn every_list_state_draws() {
     list_states(false);
     list_states(true);
+}
+
+/// A note has colours of its own: the theme changes neither the paper nor what is on it,
+/// at opening or later.
+#[test]
+fn a_note_looks_the_same_in_both_themes() {
+    run(false, |screens, _| {
+        let size = (280, 320);
+        for color in NoteColor::ALL {
+            let at = screens.made.borrow().len();
+            let _light = open(start(color, false), false);
+            let dark = open(start(color, false), true);
+            let expected = screens.draw(at, size);
+            assert!(screens.draw(at + 1, size) == expected, "{color:?}: opened");
+            dark.set_appearance(&appearance(false));
+            dark.set_appearance(&appearance(true));
+            assert!(
+                screens.draw(at + 1, size) == expected,
+                "{color:?}: switched"
+            );
+        }
+    });
 }

@@ -8,6 +8,7 @@
 //! | id | element |
 //! |---|---|
 //! | `popup-tab-current`, `popup-tab-history` | tabs (selected state says which view) |
+//! | `popup-app-settings` | icon button that opens the Advanced Copy settings page |
 //! | `popup-context`, `popup-collected`, `popup-clear` | context line (in History only while collecting) |
 //! | `popup-filter` | filter field (text input) of History |
 //! | `popup-format-plain-text`, `-markdown`, `-json`, `-no-line-breaks`, `-txt-file`, `-html-file`, `-png-file` | format rows, in Current or below an expanded item |
@@ -120,6 +121,8 @@ pub(crate) enum PopupEvent {
     ItemOpened(String),
     ClearCollection,
     OpenClipboardSettings,
+    /// Open the TinyToys Advanced Copy settings page; the window is hidden by then.
+    OpenAppSettings,
     /// Sent once; the window is hidden by then.
     Closed(CloseReason),
 }
@@ -193,6 +196,11 @@ impl Popup {
     #[allow(dead_code)] // the contract offers it; only tests ask so far
     pub(crate) fn window_id(&self) -> Option<isize> {
         window::native_handle(self.shared.window())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn component(&self) -> &ui::PasteWindow {
+        self.shared.component()
     }
 }
 

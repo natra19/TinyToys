@@ -8,8 +8,8 @@ use std::rc::Rc;
 use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::winit_030::{EventResult, WinitWindowAccessor};
-use slint::{ComponentHandle, LogicalSize, ModelRc, PhysicalPosition, VecModel};
-use tt_core::settings::{OverlayLayout, OverlaySize};
+use slint::{ComponentHandle, LogicalSize, Model, ModelRc, PhysicalPosition, VecModel};
+use tt_core::settings::OverlayBackground;
 use tt_ui::{ToolWindow, create_tool_window};
 use tt_win::overlay_window::{
     ForegroundFacts, OverlayStyle, WatchEvent, Watcher, foreground_facts,
@@ -18,10 +18,11 @@ use tt_win::window_style::{Point, window_rect};
 
 use super::content::Content;
 use super::place::Screen;
+use super::scene::{Surroundings, compose_scene, measure_text};
 use super::visibility::Foreground;
 use super::window::{OverlayError, OverlayEvent, OverlayReport, OverlayWindow};
 use crate::module::MakeOverlay;
-use crate::ui::{OverlayField, OverlayPanel};
+use crate::ui::{OverlayItem, OverlayPanel, OverlaySurfaceData};
 
 thread_local! {
     /// The overlays of this thread, for what the watcher's thread sends over.
@@ -40,6 +41,9 @@ struct Shown {
     /// Declared first: the styles go before the window.
     style: Option<(OverlayStyle, isize)>,
     ui: OverlayPanel,
+    /// Read when the window is made and when the background choice changes.
+    surroundings: Surroundings,
+    content: Content,
 }
 
 impl Drop for Shown {
@@ -132,42 +136,88 @@ fn size_of_window(window: isize) -> Option<(i32, i32)> {
     Some((rect.width, rect.height))
 }
 
-/// Puts `content` into the panel and gives the window the size it needs. Returns that size in
-/// logical pixels.
-pub(super) fn draw(ui: &OverlayPanel, content: &Content) -> (f32, f32) {
-    let fields: Vec<OverlayField> = content
-        .fields
-        .iter()
-        .map(|field| OverlayField {
-            id: field.id.into(),
-            label: field.label.into(),
-            value: field.value.as_str().into(),
-            widest: field.widest.into(),
-            spoken: field.spoken.as_str().into(),
-        })
-        .collect();
-    ui.set_fields(ModelRc::new(VecModel::from(fields)));
-    // `No data` alone needs no columns
-    let columns = content.layout == OverlayLayout::Expanded;
-    ui.set_expanded(columns && content.fields.iter().any(|field| !field.label.is_empty()));
-    ui.set_size(match content.size {
-        OverlaySize::Small => 12.0,
-        OverlaySize::Medium => 14.0,
-        OverlaySize::Large => 18.0,
+/// What Windows asks of the drawing now.
+fn surroundings() -> Surroundings {
+    let contrast = tt_win::system_colors::high_contrast().unwrap_or_else(|error| {
+        tracing::debug!(%error, "high contrast not read");
+        false
     });
-    ui.set_spoken(content.accessible.as_str().into());
-    fit(ui)
+    let contrast = contrast.then(|| {
+        let colors = tt_win::system_colors::contrast_colors();
+        let [window, text] = [colors.window, colors.text].map(|c| [c.r, c.g, c.b]);
+        (window, text)
+    });
+    Surroundings {
+        contrast,
+        solid: !tt_win::backdrop::transparency_effects(),
+    }
 }
 
-/// Sizes the window to what the content needs now. Slint brings repeated and conditional
-/// items up to date only when it draws, so this runs again from `content-changed`.
-fn fit(ui: &OverlayPanel) -> (f32, f32) {
+/// Changes only the rows that differ, so that only those are painted again.
+fn set_items(ui: &OverlayPanel, items: Vec<OverlayItem>) {
+    let model = ui.get_items();
+    if model.row_count() != items.len() {
+        ui.set_items(ModelRc::new(VecModel::from(items)));
+        return;
+    }
+    for (at, item) in items.into_iter().enumerate() {
+        if model.row_data(at).as_ref() != Some(&item) {
+            model.set_row_data(at, item);
+        }
+    }
+}
+
+/// Puts `content` into the panel and gives the window the size it needs. Returns that size in
+/// logical pixels.
+pub(super) fn draw(ui: &OverlayPanel, content: &Content, surroundings: Surroundings) -> (f32, f32) {
+    let scale = ui.window().scale_factor();
+    let scene = compose_scene(content, surroundings, scale, &measure_text);
+    let (data, items) = crate::overlay_surface!(&scene);
+    ui.set_data(data);
+    ui.set_k(scene.scale);
+    ui.set_per_pixel(scene.outlined);
+    set_items(ui, items);
     let size = (
-        ui.get_content_width().ceil(),
-        ui.get_content_height().ceil(),
+        (scene.width * scene.scale).ceil(),
+        (scene.height * scene.scale).ceil(),
     );
     ui.window().set_size(LogicalSize::new(size.0, size.1));
     size
+}
+
+/// The background wants a clear window.
+fn wants_clear(content: &Content, surroundings: Surroundings) -> bool {
+    surroundings.background(content.background) != OverlayBackground::Panel
+}
+
+/// The window's own alpha: high contrast and no transparency effects mean opaque.
+fn window_percent(percent: u8, surroundings: Surroundings) -> u8 {
+    if surroundings.contrast.is_some() || surroundings.solid {
+        100
+    } else {
+        percent
+    }
+}
+
+impl Shown {
+    /// Brings the window's composition in line with what is drawn. A refusal falls back to
+    /// the opaque panel.
+    fn compose_window(&mut self, percent: u8) {
+        let want = wants_clear(&self.content, self.surroundings);
+        let percent = window_percent(percent, self.surroundings);
+        let Some((style, _)) = self.style.as_mut() else {
+            return;
+        };
+        match style.set_surface(want, percent) {
+            Ok(clear) if clear == want => return,
+            Ok(_) => tracing::warn!("per-pixel transparency refused, showing the panel"),
+            Err(error) => tracing::warn!(%error, "overlay surface not set"),
+        }
+        if want {
+            self.surroundings.solid = true;
+            draw(&self.ui, &self.content, self.surroundings);
+        }
+    }
 }
 
 impl State {
@@ -207,7 +257,9 @@ impl State {
             let Some(window) = handle(shown.ui.window()) else {
                 break 'setup Err("no window handle".to_owned());
             };
-            OverlayStyle::apply(window, self.opacity.get())
+            let clear = wants_clear(&shown.content, shown.surroundings);
+            let percent = window_percent(self.opacity.get(), shown.surroundings);
+            OverlayStyle::apply(window, percent, clear)
                 .map_err(|error| error.to_string())
                 .map(|style| {
                     if let Some(at) = self.at.get()
@@ -215,7 +267,11 @@ impl State {
                     {
                         tracing::warn!(%error, "overlay not placed");
                     }
+                    let refused = clear && !style.per_pixel();
                     shown.style = Some((style, window));
+                    if refused {
+                        shown.compose_window(self.opacity.get());
+                    }
                     shown.ui.window().request_redraw();
                     size_of_window(window)
                 })
@@ -252,13 +308,8 @@ impl State {
 /// A new hidden panel, shown where `state` wants it and styled once its window exists.
 fn create(id: u64, state: &State, content: &Content) -> Result<Shown, slint::PlatformError> {
     let ui = create_tool_window(ToolWindow::Inactive, OverlayPanel::new)?;
-    let weak = ui.as_weak();
-    ui.on_content_changed(move || {
-        if let Some(ui) = weak.upgrade() {
-            fit(&ui);
-        }
-    });
-    draw(&ui, content);
+    let surroundings = surroundings();
+    draw(&ui, content, surroundings);
     if let Some(at) = state.at.get() {
         ui.window().set_position(PhysicalPosition::new(at.x, at.y));
     }
@@ -283,7 +334,12 @@ fn create(id: u64, state: &State, content: &Content) -> Result<Shown, slint::Pla
         }
     });
     // without its setup it must not stay; dropping it hides it
-    let shown = Shown { style: None, ui };
+    let shown = Shown {
+        style: None,
+        ui,
+        surroundings,
+        content: content.clone(),
+    };
     spawned.map_err(|error| slint::PlatformError::Other(error.to_string()))?;
     Ok(shown)
 }
@@ -303,6 +359,7 @@ impl OverlayWindow for NativeOverlay {
             .map(|display| Screen {
                 path: display.id,
                 bounds: display.monitor.bounds,
+                dpi: display.monitor.dpi,
                 primary: display.primary,
             })
             .collect()
@@ -310,25 +367,33 @@ impl OverlayWindow for NativeOverlay {
 
     fn show(&mut self, content: &Content) -> Result<(i32, i32), OverlayError> {
         let mut shown = self.state.shown.borrow_mut();
-        let (ui, logical, window) = match shown.as_mut() {
+        let (shown, logical) = match shown.as_mut() {
             Some(shown) => {
-                let logical = draw(&shown.ui, content);
-                let window = shown.style.as_ref().map(|(_, window)| *window);
-                (&shown.ui, logical, window)
+                let changed = shown.content.background != content.background;
+                if changed {
+                    shown.surroundings = surroundings();
+                }
+                shown.content = content.clone();
+                let logical = draw(&shown.ui, content, shown.surroundings);
+                if changed {
+                    shown.compose_window(self.state.opacity.get());
+                }
+                (shown, logical)
             }
             None => {
                 let new = create(self.id, &self.state, content)
                     .map_err(|error| OverlayError(error.to_string()))?;
                 let new = shown.insert(new);
-                let logical = draw(&new.ui, content);
-                (&new.ui, logical, None)
+                let logical = draw(&new.ui, content, new.surroundings);
+                (new, logical)
             }
         };
-        let scale = ui.window().scale_factor();
+        let scale = shown.ui.window().scale_factor();
         let estimate = (
             (logical.0 * scale).round() as i32,
             (logical.1 * scale).round() as i32,
         );
+        let window = shown.style.as_ref().map(|(_, window)| *window);
         Ok(window.and_then(size_of_window).unwrap_or(estimate))
     }
 
@@ -357,9 +422,10 @@ impl OverlayWindow for NativeOverlay {
         match self.state.shown.borrow().as_ref() {
             Some(Shown {
                 style: Some((style, _)),
+                surroundings,
                 ..
             }) => style
-                .set_opacity(percent)
+                .set_opacity(window_percent(percent, *surroundings))
                 .map_err(|error| OverlayError(error.to_string())),
             _ => Ok(()),
         }

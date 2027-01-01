@@ -12,7 +12,7 @@ use crate::adapters::Dpapi;
 use crate::jobs::fake::Answer;
 use crate::module::OPEN;
 use crate::module::tests::Setup;
-use tt_core::Module;
+use tt_core::{Module, ModuleId};
 
 const JSON: &[(&str, &str)] = &[("Content-Type", "application/json")];
 
@@ -221,6 +221,18 @@ fn history_opens_an_entry_again() {
     assert_eq!(history(&setup), 0);
     setup.module.on_action(OPEN);
     assert_eq!(setup.host.failures.get(), 0);
+}
+
+#[test]
+fn the_settings_button_opens_the_tool_page_and_leaves_the_window_open() {
+    let setup = Setup::opened();
+    setup
+        .find("http-app-settings")
+        .expect("the button")
+        .invoke_accessible_default_action();
+    setup.settle();
+    assert_eq!(setup.host.pages.borrow()[..], [ModuleId::HttpClient]);
+    assert!(setup.is_open());
 }
 
 fn chord(setup: &Setup, keys: &[Key]) {
